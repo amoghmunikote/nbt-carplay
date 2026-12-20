@@ -1,120 +1,84 @@
 # NBT Android Auto Installer
 
-Installiert Android Auto auf einem originalen BMW NBT (QNX). Danach gibt es unter **Multimedia** den
-Eintrag **Android Auto**. Der Installer braucht nur SSH-Zugang zum NBT: IP-Adresse und root-Passwort.
-Das Passwort wird nirgends gespeichert.
+Installs Android Auto on a BMW NBT head unit (QNX). Afterwards **Multimedia** has an **Android Auto** entry. The
+installer only needs SSH access to the NBT: its IP address and the root password. The password is never stored.
 
-## Vorher: SSH-Zugang freischalten
+The installer's language follows the computer's language (German or English).
 
-Ab Werk nimmt das NBT keine SSH-Anmeldung an. SSH muss deshalb zuerst einmal gepatcht werden.
+## Before you start: enable SSH
 
-- **So hat es der Entwickler gemacht:** mit dem **FeatureInstaller**.
-  - Das braucht teils **mehrere Anläufe**.
-  - Der letzte Schritt meldet teils **Fehler, obwohl SSH geklappt hat**. Deshalb danach einfach die Verbindung testen,
-    z. B. `ssh root@169.254.199.99`.
-- **Root-Passwort:** steht in diesem Forum-Thread:
-  [SSH access guide (supramkv.com)](https://www.supramkv.com/threads/ssh-access-guide-supra-nbtevo-headunit.24190/).
-  Der Thread dreht sich um das NBT Evo im Toyota Supra, das root-Passwort steht dort.
+The stock NBT does not accept SSH logins, so SSH has to be enabled once.
 
-Das Freischalten verändert die Konfiguration des Geräts. Wie alles hier geschieht es auf eigene Gefahr.
+- **FeatureInstaller** works but can take **several attempts**. The last step sometimes reports **errors even though
+  SSH was enabled**, so test the connection afterwards, e.g. `ssh root@169.254.199.99`.
+- **Root password:** given in this thread:
+  [SSH access guide (supramkv.com)](https://www.supramkv.com/threads/ssh-access-guide-supra-nbtevo-headunit.24190/)
+  (the thread is about the NBT Evo in the Toyota Supra).
 
-## Benutzung
+Enabling SSH changes the head unit's configuration; as with everything here, you do it at your own risk.
 
-1. Laptop per ENET-Kabel mit dem Auto verbinden, Zündung an. Die übliche NBT-Adresse ist `169.254.199.99`.
-2. Installer starten:
+## Usage
+
+1. Connect the laptop to the car with an ENET cable and switch the ignition on. The NBT usually answers at
+   `169.254.199.99`.
+2. Start the installer:
    - Windows: `NBT-AndroidAuto-Installer.exe`
-   - macOS: `NBT-AndroidAuto-Installer.app`. Beim ersten Start mit Rechtsklick → Öffnen, weil die App nicht signiert ist.
-3. IP-Adresse und Passwort eingeben, dann **Installieren / Aktualisieren** klicken.
-4. Das NBT neu starten: die Frage des Installers mit Ja beantworten oder im Installer **NBT neu starten** klicken
-   (neu in 2026.11.28, noch nicht am Auto getestet). Ohne Neustart erscheint der Menüeintrag nicht.
-5. Telefon per USB anstecken und **Multimedia → Android Auto** wählen.
-6. Für den Ton das Telefon zusätzlich per Bluetooth mit dem Auto verbinden (siehe unten). Die Reihenfolge ist egal.
+   - macOS: `NBT-AndroidAuto-Installer.app`. Open it the first time with right-click → Open (the app is not notarized).
+3. Enter the IP address and password, then click **Install / Update**.
+4. Restart the NBT: answer the installer's question with yes, or click **Restart NBT**. The menu entry appears after
+   the restart.
+5. Plug in the phone by USB and choose **Multimedia → Android Auto**.
+6. For sound, also connect the phone to the car by Bluetooth (in any order).
 
-## Was das Paket auf dem NBT kann
+## Buttons
 
-- **Android Auto** mit jedem Android-Telefon und **CarPlay** mit dem iPhone, beides über das USB-Kabel.
-  Pro Start des NBT geht nur eine Art Telefon: Nach einem Android-Telefon läuft ein iPhone erst nach einem Neustart
-  des NBT und umgekehrt. Die Seite zeigt dann „Erst NBT neu starten“.
-- **Scharfes Bild:** 1280x480, jeder Bildpunkt des Displays kommt vom Telefon. Der Knopf **Decoder** auf der Seite
-  schaltet zwischen Hardware (Decoder des Autos, Standard nach der ersten Installation) und Software um. Der Wechsel
-  gilt nach einem Neustart des NBT.
-  - Bleibt das Bild auf deinem Auto aus: auf dem NBT die Datei `/var/opt/hmi/data/rw/NbtAndroidAutoRT/decoder.off`
-    anlegen und das NBT neu starten. Dann läuft der Bildweg der früheren Versionen (800x480). Bitte melden.
-- **Ton über die Lautsprecher als „iPod über Bluetooth“:** Unter Multimedia erscheint ein Apple-Gerät
-  **„Android Auto“** mit Titel, Interpret, Album, Cover und Länge, auch im Tacho. Weiter und Zurück gehen über iDrive
-  und das Lenkrad. Das gilt für Android Auto und für CarPlay.
-  - **iPhone (CarPlay):** das iPhone per Bluetooth mit dem Auto koppeln. Dann unter Einstellungen → Verbindungen →
-    Bluetooth das iPhone wählen, OPTION drücken, **Gerät einrichten**, und **nur „Audio“** aktivieren (Telefon 1 und
-    Telefon 2 aus). Am iPhone als Tonausgabe **CarPlay** wählen. Anrufe und Siri laufen dann über CarPlay und das
-    Mikrofon des Autos. Bilder dazu stehen im [README](../README.md#sound).
-  - Die Reihenfolge von Bluetooth und USB ist seit 2026.11.26 egal: Ist das Telefon nur per Bluetooth verbunden,
-    spielt es seine Musik wie gewohnt. Beim Einstecken kommt der Ton von Android Auto oder CarPlay von selbst, nach
-    dem Abziehen wieder der Bluetooth-Ton.
-  - Ohne Bluetooth-Verbindung gibt es keinen Android-Auto-Ton.
-  - Bisher nur mit einem Auto, einem Android-Telefon (OnePlus 7 Pro) und zwei iPhones (iPhone 17 Air, iPhone 16 Pro Max) getestet.
-  - Abschalten: auf dem NBT die Datei `/var/opt/hmi/data/rw/NbtAndroidAutoRT/iap.off` anlegen. Ein erneutes
-    „Installieren / Aktualisieren“ schaltet den Ton wieder ein.
-- **Bedienung** mit dem iDrive-Controller (drehen, drücken, kippen, BACK). Die Skip-Tasten am Radio steuern die
-  Android-Auto-Musik.
-- **Navigation im Tacho** (6WB-Kombiinstrument), solange Google Maps oder Apple Karten eine Route führt:
-  - Pfeil, Entfernung mit Balken und Straße,
-  - bei Android Auto zusätzlich Autobahn- und Bundesstraßenschild und Fahrspuren.
+- **Install / Update** writes the package and checks every file.
+- **Uninstall** removes exactly the two installed folders.
+- **Save diagnostic logs** downloads the logs, the software version and the NBT's clock as a ZIP for bug reports.
+- **Restart NBT** sends the same restart as the button on the Android Auto page (the package must be installed).
+- **Gateway** / **Search**: *Restart NBT* goes through the car's gateway. *Search* finds the gateway and fills in its
+  address; if the field is empty, the installer searches by itself during installation. If nothing is found, the log
+  window says so and the page shows "Gateway not reachable". Then enter the gateway's IP address by hand (shown by
+  ISTA, E-Sys or the SSH patcher, for example) and install again. An address entered here replaces the stored one.
+- **Credits / licenses** shows who wrote which part and under which license.
 
-  Sobald die BMW-Navigation selbst führt, hat sie Vorrang.
-- **Android Auto neu starten** (Knopf auf der Seite) startet nur den Dienst neu, nicht das NBT. Vorher wird ein
-  Diagnose-Schnappschuss gespeichert. Den holt **Diagnose-Logs speichern** mit ab.
-- **NBT neu starten** (Knopf auf der Seite) startet nach einer Rückfrage das ganze NBT neu. Dafür braucht die Seite
-  die Adresse des Gateways im Auto. Im Installer gibt es dafür das Feld **Gateway** mit dem Knopf **Suchen**: Der
-  Knopf sucht das Gateway im Auto und trägt die gefundene Adresse ein. Bleibt das Feld leer, sucht der Installer
-  beim Installieren selbst. Findet er nichts, steht das im Protokollfenster, und die Seite meldet „Gateway nicht
-  erreichbar“. Dann die IP-Adresse des Gateways (zeigen z. B. ISTA, E-Sys oder der SSH-Patcher an) von Hand ins
-  Feld schreiben und noch einmal installieren. Eine eingetragene Adresse ersetzt die im Auto gespeicherte.
+## What gets written to the NBT
 
-Es empfiehlt sich, in iDrive den Split-Screen auszuschalten (OPTION → Split-Screen aus): Das Bild nutzt das ganze
-Display.
-
-**Deinstallieren** entfernt genau die beiden installierten Ordner. **Diagnose-Logs speichern** lädt die Protokolle als
-ZIP herunter, z. B. für Fehlermeldungen. Seit 2026.11.28 stehen darin auch die Software-Version und die Uhr des NBT
-(`versions.txt`). **NBT neu starten** schickt nach einer Rückfrage denselben Neustart wie der Knopf auf der Seite; das
-Paket muss dafür installiert sein.
-
-## Was auf das NBT geschrieben wird
-
-| Ort | Inhalt |
+| Location | Content |
 |---|---|
-| `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` | Dienst, Bild (`nbt_decoder`), CarPlay (`nbt_carplay`, Kopplung in `carplay/`), Neustart (`nbt_reset`, `gateway`), Tacho-Navigation, Ton (`nbt_aa_wms`, `nbt_ipod_tap`, `nbt_aa_ipod`, `iap.sh`), Tastenbelegung `mfl.map`, Zertifikate, `boot.sh`, `restart.sh`, `vid.dpi`, `decoder.hw`, `logs/`, `journal/`, `snapshots/` |
-| `/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/` | iDrive-Plugin (Menüeintrag) |
+| `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` | The service and its programs (session, picture `nbt_decoder`, controller, cluster/HUD guidance, sound, restart `nbt_reset` with the `gateway` file), key map `mfl.map`, certificates, `boot.sh`, `restart.sh`, settings files, `logs/`, `journal/`, `snapshots/` |
+| `/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/` | The iDrive plugin (menu entry and page) |
 
-Jede Datei wird erst als `.tmp` geschrieben, zurückgelesen und Byte für Byte verglichen und erst dann umbenannt. Weitere
-Systemdateien werden nicht verändert.
+Each file is first written as `.tmp`, read back, compared byte by byte and only then renamed. Known leftovers of
+older versions are removed from the package folder. No other system files are changed.
 
-## Ohne fertige App (Windows, macOS, Linux)
+Settings files (for example `decoder.30fps` or `hud-off`) are described in the main [README](../README.md#settings).
+
+## Without the packaged app (Windows, macOS, Linux)
 
 ```
-pip3 install "paramiko>=3.4,<4"   # paramiko 4+ kann das alte ssh-rsa des NBT nicht mehr
-python3 nbt_aa_installer.py                  # Fenster
-python3 nbt_aa_installer.py --cli install    # Terminal
+pip3 install "paramiko>=3.4,<4"   # paramiko 4+ no longer supports the NBT's old ssh-rsa
+python3 nbt_aa_installer.py                  # window
+python3 nbt_aa_installer.py --cli install    # terminal (also: uninstall, logs, restart, credits)
 ```
 
-Der Ordner `payload/` muss neben dem Skript liegen.
+The `payload/` folder must be next to the script.
 
-## Für Entwickler
+## For developers
 
-- `python installer/make_payload.py [version]` sammelt die am Auto getesteten Build-Dateien in `installer/payload/`.
-  Die Datei `manifest.json` enthält SHA-256 je Datei. Der Ordner wird nicht eingecheckt.
-- `installer/build_windows.ps1` baut die Windows-.exe. `installer/build_mac.sh` baut die App auf einem Mac.
-- Für Tests in einer QNX-VM gibt es versteckte Optionen: `--key <ssh-key>` und `--root <testverzeichnis>`. Damit wird
-  unterhalb eines Testordners installiert statt im System.
+- `python installer/make_payload.py <version> --built <build dir>` collects the built files into `installer/payload/`
+  with a `manifest.json` holding the SHA-256 of every file. The folder is not checked in.
+- `installer/build_windows.ps1` builds the Windows .exe; `installer/build_mac.sh` builds the macOS app on a Mac.
+- For tests in a QNX VM there are hidden options: `--key <ssh key>` and `--root <test directory>` install below a test
+  folder instead of into the system.
 
-## Credits und Lizenzen
+## Credits and licenses
 
-Der Knopf **Credits / Lizenzen** im Installer zeigt, von wem welcher Teil stammt:
+- The full-screen picture with hardware decoding (`nbt_decoder`) and the head unit restart (`nbt_reset`) are by
+  **Valentin Radu** ([valinet/nbt-aacp](https://github.com/valinet/nbt-aacp)), under the GPL version 3. The payload
+  carries the license text (`LICENSE-GPL-3.0.txt`) next to them.
+- The Android Auto core and the controller code come from **NBT-AAD** by nanaisu.
 
-- Scharfes Bild mit Hardware-Decoder (`nbt_decoder`), CarPlay (`nbt_carplay`) und NBT-Neustart (`nbt_reset`) stammen
-  von **Valentin Radu** ([valinet](https://github.com/valinet/nbt-android-auto)). Er hat diesem Projekt erlaubt, seine
-  Programme in den Releases mitzuliefern. Der volle Text seiner Erlaubnis liegt als
-  `PERMISSION-valinet-binary-releases.txt` im Paket und wird mit auf das NBT geschrieben.
-- Der Android-Auto-Kern und der Controller-Code stammen aus **NBT-AAD** von nanaisu.
-
-Die fertigen Dateien eines Release stehen unter der PolyForm Noncommercial License 1.0.0: keine kommerzielle Nutzung.
-Der Quelltext liegt auf <https://github.com/JayJay3071/nbt-android-auto>, Einzelheiten in `NOTICE.md`.
+Release files are under the PolyForm Noncommercial License 1.0.0 (no commercial use); the GPL programs inside keep the
+GPL. Source:
+<https://github.com/amoghmunikote/nbt-android-auto>.

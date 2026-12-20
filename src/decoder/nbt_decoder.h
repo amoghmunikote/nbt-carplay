@@ -1,7 +1,7 @@
 /* nbt_decoder.h: what the parts of nbt_decoder share (nbt_decoder.c, nbt_decoder_overlay.c, nbt_decoder_hw.c).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
- * (license and the author's additional permissions: NOTICE.md, "GPLv3 parts by Valentin Radu")
+ * (GPL-3.0-only, with the additional permission under GPLv3 section 7 in README.md, "License"; text: LICENSE-GPL-3.0.txt)
  *
  * Not a library interface: one program in three files. How it works is described at the top of nbt_decoder.c. */
 #ifndef NBT_DECODER_H

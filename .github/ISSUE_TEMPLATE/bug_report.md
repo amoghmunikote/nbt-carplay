@@ -10,7 +10,7 @@ assignees: ''
 A clear description. What did you do, what did you expect, what did you see?
 
 **Car and phone**
-- Car model and build year (e.g. F07 2014):
+- Car model and build year (e.g. F15 2015):
 - NBT software level (I-Stufe), if known:
 - Phone model and Android version:
 - Installer / package version:

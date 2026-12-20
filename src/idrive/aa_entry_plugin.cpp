@@ -74,7 +74,7 @@ const char* const kHidden=NBT_RAM_HIDDEN;
 const char* const kState=NBT_RAM_STATE;
 const char* const kLeave=NBT_RAM_LEAVE;
 const unsigned kEntryState=10, kHoldState=13, kEvHold=52, kFocus=1, kVisible=11, kStatusModel=4;
-const unsigned kRestartState=32;                     // "Android Auto neu starten" -> inert page 32, back to 10
+const unsigned kRestartState=32;                     // "Restart Android Auto" -> inert page 32, back to 10
 // Why iDrive "ignored" focus events for the rest of a drive (found by valinet, his car 2026-11-18, HmiMain3D
 // CFocusEvent::perform): every focus event of the page file counts how often it was performed and refuses from the
 // 12th time on ("FocusEvent counter > 10"; never reset before the next start of the HMI). So the page file has a pool
@@ -177,7 +177,7 @@ unsigned readStatus(bool* running) {
     return kTxtConnectUsb;
 }
 class Entry;
-// --- car data (ported from valinet's fork, car-tested there on an F30; PolyForm NC / GPLv3 as in NOTICE.md) ----------
+// --- car data (ported from valinet's project, car-tested there on an F30; PolyForm NC / GPLv3, README.md "License") 
 // CDS properties are subscribed 3 s after create(); every change goes to the plugin log and to a RAM file.
 // Car (valinet 2026-11-17): '{"PDCStatus":1}' = parking assistant on screen, 2 = off; controls.headlights '{"headlights":N}'.
 void cdsText(const bmw::BasicString<unsigned short>& v,char* out,size_t size) {
@@ -586,7 +586,7 @@ public:
     unsigned evIdx, evUses;   // the pool event in use and how often it was sent (kept for the whole HMI run)
     long long entrySinceMs;   // when the entry page last got the focus
     // Car 2026-11-11: BACK / tilt left in Android Auto shows the entry page for a moment before iDrive is put back on a
-    // hold state. A push meant for the phone then pressed "Android Auto neu starten" (or a picture mode, which restarts
+    // hold state. A push meant for the phone then pressed "Restart Android Auto" (or a picture mode, which restarts
     // too): the session ended and the phone had to be replugged - the "crash" of that evening. While Android Auto runs,
     // a button pressed within 4 s after the entry page appeared is not carried out.
     bool accidental() { readStatus(&running); return running&&nbt_now_ms()-entrySinceMs<4000; }
@@ -789,7 +789,7 @@ void Verifier::run() {
     ++e->ignoredHolds;
     touch(kHidden);
 }
-// --- "NBT neu starten" (taken from valinet's fork, https://github.com/valinet/nbt-android-auto, PolyForm NC) ----------
+// --- "Restart NBT" (taken from valinet's project, https://github.com/valinet/nbt-aacp, PolyForm NC) ------------------
 // Page 33 asks, its only button leads to the inert page 34. When page 34 gets the focus, nbt_reset from the package
 // sends UDS 11 01 (hardReset) to the head unit through the gateway's HSFZ port, the same request as Tool32's
 // STEUERGERAETE_RESET. No HMI process is touched.

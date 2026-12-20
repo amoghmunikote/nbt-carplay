@@ -160,26 +160,28 @@ def tr(key):
     return T[key][0 if GERMAN else 1]
 
 
-# Who wrote what. Valentin Radu's permission for binary releases wants his notice, the full text of the permission and
-# the link to the source wherever the software shows such information: at the start and under "Credits".
-SOURCE_URL = 'https://github.com/JayJay3071/nbt-android-auto'
+# Who wrote what, under which license, and where the source is: shown at the start and under "Credits".
+SOURCE_URL = 'https://github.com/amoghmunikote/nbt-android-auto'
 CREDITS = ('Sharp picture and hardware decoding (nbt_decoder) and the head unit reset '
            '(nbt_reset): Copyright (c) 2026 Valentin Radu <valentin.radu@valinet.ro>, '
-           'https://github.com/valinet/nbt-android-auto\n'
+           'https://github.com/valinet/nbt-aacp, GPL-3.0-only\n'
            'Android Auto core and controller code: NBT-AAD, Copyright (c) 2026 nanaisu, '
-           'https://github.com/Sq00ky/Supra-iDrive6-Android-Auto\n'
+           'https://github.com/Sq00ky/Supra-iDrive6-Android-Auto, PolyForm Noncommercial 1.0.0\n'
            'Source of everything, licenses: ' + SOURCE_URL)
 
 
 def credits_text():
-    """CREDITS plus the full text of Valentin Radu's permission from the payload."""
-    path = payload_dir() / 'rt' / 'PERMISSION-valinet-binary-releases.txt'
-    try:
-        permission = path.read_text(encoding='utf-8')
-    except OSError:
-        permission = '(PERMISSION-valinet-binary-releases.txt is missing in the payload; see %s)' % SOURCE_URL
-    return ('%s\n\nRequired Notice: Copyright (c) 2026 Valentin Radu <valentin.radu@valinet.ro>\n\n%s\n'
-            'Source: %s (his programs in source form under GPL-3.0-only)' % (CREDITS, permission, SOURCE_URL))
+    """CREDITS plus the license notices (the GPL text itself is in the payload, next to the GPL programs)."""
+    return ('%s\n\n'
+            'nbt_decoder and nbt_reset are free software under the GNU General Public License version 3 '
+            '(GPL-3.0-only), with the additional permission under GPLv3 section 7 given in the README of the source; '
+            'the license text is LICENSE-GPL-3.0.txt in the package (also on the head unit, in %s). '
+            'Their complete source: %s\n\n'
+            'The NBT-AAD parts are under the PolyForm Noncommercial License 1.0.0: '
+            'https://polyformproject.org/licenses/noncommercial/1.0.0/ (no commercial use).\n\n'
+            'Required Notice: Copyright (c) 2026 Valentin Radu <valentin.radu@valinet.ro>\n'
+            'Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)'
+            % (CREDITS, RT_DIR, SOURCE_URL))
 
 
 class InstallError(Exception):

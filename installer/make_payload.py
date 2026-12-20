@@ -43,14 +43,12 @@ FILES = [
     (ENTRY / 'nbt_ipod_tap', 'rt/nbt_ipod_tap', RT + '/nbt_ipod_tap', '700'),
     (ENTRY / 'nbt_aa_ipod', 'rt/nbt_aa_ipod', RT + '/nbt_aa_ipod', '700'),
     (REPO / 'scripts' / 'car' / 'nbt-aa-iap.sh', 'rt/iap.sh', RT + '/iap.sh', '700'),
-    # 1280-wide picture (nbt_decoder), and "Restart NBT" on the page (nbt_reset): the two
-    # GPLv3 programs from valinet's fork, see NOTICE.md. boot.sh uses nbt_decoder when it is present.
+    # 1280-wide picture (nbt_decoder), and "Restart NBT" on the page (nbt_reset): the two GPL-3.0-only programs by
+    # Valentin Radu (README.md, License). boot.sh uses nbt_decoder when it is present.
     (ENTRY / 'nbt_decoder', 'rt/nbt_decoder', RT + '/nbt_decoder', '700'),
     (ENTRY / 'nbt_reset', 'rt/nbt_reset', RT + '/nbt_reset', '700'),
-    # Valentin Radu's permission for binary releases: its conditions want the full text in every binary release, so it
-    # goes into the payload and onto the head unit next to his programs (the installer shows it under "Credits")
-    (REPO / 'PERMISSION-valinet-binary-releases.txt', 'rt/PERMISSION-valinet-binary-releases.txt',
-     RT + '/PERMISSION-valinet-binary-releases.txt', '644'),
+    # the GPL text goes with the GPL programs above (GPLv3 section 6): into the payload and onto the head unit
+    (REPO / 'LICENSE-GPL-3.0.txt', 'rt/LICENSE-GPL-3.0.txt', RT + '/LICENSE-GPL-3.0.txt', '644'),
     # radio panel skip keys -> Android Auto media keys (read by nbt_knob)
     (REPO / 'config' / 'mfl.map', 'rt/mfl.map', RT + '/mfl.map', '644'),
     (ENTRY / 'NbtAndroidAuto' / 'libNbtAndroidAuto.so', 'plugin/libNbtAndroidAuto.so', PLUGIN + '/libNbtAndroidAuto.so', '755'),
@@ -74,8 +72,8 @@ def built_files(built, pem_dir):
             source = pem_dir / leaf
         elif name.startswith('plugin/') and leaf != 'libNbtAndroidAuto.so':
             source = resources / leaf
-        elif leaf in ('boot.sh', 'restart.sh', 'iap.sh', 'mfl.map', 'PERMISSION-valinet-binary-releases.txt'):
-            pass  # straight from scripts/ and config/
+        elif leaf in ('boot.sh', 'restart.sh', 'iap.sh', 'mfl.map', 'LICENSE-GPL-3.0.txt'):
+            pass  # straight from scripts/, config/ and the repository root
         else:
             source = programs / leaf
         result.append((source, name, target, mode))

@@ -2,7 +2,7 @@
  * subpicture in our own stream's video mixer. Part of nbt_decoder (see nbt_decoder.c, shared state: nbt_decoder.h).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
- * (license and the author's additional permissions: NOTICE.md, "GPLv3 parts by Valentin Radu") */
+ * (GPL-3.0-only, with the additional permission under GPLv3 section 7 in README.md, "License"; text: LICENSE-GPL-3.0.txt) */
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>

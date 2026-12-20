@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Copyright (C) 2026 Valentin Radu (NOTICE.md, "GPLv3 parts")
+# Copyright (C) 2026 Valentin Radu (GPL-3.0-only, see README.md, "License")
 """Mbed TLS overlay for the CarPlay work: accept an empty X.509 Name.
 
 The lockdown pair record (as libimobiledevice and xcertplay make it) has certificates with an empty issuer and subject

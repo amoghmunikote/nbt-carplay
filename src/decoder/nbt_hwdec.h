@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Valentin Radu. GNU GPL version 3 with the additional permission in NOTICE.md (GPLv3 parts). */
+ * Copyright (C) 2026 Valentin Radu. GNU GPL version 3 with the additional permission under section 7 in README.md (License). */
 /* nbt_hwdec.h: the car's hardware H.264 decoder (libnmsdk) behind FFmpeg's VDPAU interface, for nbt_decoder.c.
  *
  * FFmpeg (hwaccel h264_vdpau) parses the stream, keeps the reference pictures and hands every picture over as
