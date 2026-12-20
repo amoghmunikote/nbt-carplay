@@ -18,15 +18,20 @@
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
 // TextID(unsigned) = ID(id, 0x28) (libCoreFramework.A.so); focusEvent/parentId are known to this HmiMain3D.
 #include "nbt_image_abi.hpp"
+#include "pdc_state.hpp"
 #include <fcntl.h>
+#include <errno.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
+#include <sys/procfs.h>
 #include <spawn.h>
 #include <signal.h>
+#include <setjmp.h>
 #include <pthread.h>
 #include <new>
 #include "nbt_common.h"
@@ -191,7 +196,14 @@ void cdsLog(const char* name,const char* file,const bmw::BasicString<unsigned sh
 // Night mode: this NBT has no day/night car data, so the headlights stand in. The session (aa_video_capture, car_night)
 // reads /fs/ram3/nbt-aa-headlights: headlights on = night, and tells the phone (Android Auto's night mode: dark maps).
 // Gear (valinet ddd808a): the decoder (camera_coming) hides our picture at once when reverse (2) is engaged.
-bool onGear(void*,const bmw::BasicString<unsigned short>& v){cdsLog("driving.gear",NBT_RAM_GEAR,v);return true;}
+volatile int g_gear=-1;   // the last driving.gear number (pdc_state.hpp), -1 not known yet
+bool onGear(void*,const bmw::BasicString<unsigned short>& v){
+    cdsLog("driving.gear",NBT_RAM_GEAR,v);
+    char text[160];cdsText(v,text,sizeof(text));
+    const int g=carNumber(text);
+    if(g>=0)g_gear=g;
+    return true;
+}
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights",NBT_RAM_HEADLIGHTS,v);return true;}
 // Parking assistant over Android Auto (valinet, car 2026-11-19..28):
 // - on: the Checker could see the hold page still visible under it and take the focus back, so the picture covered the
@@ -220,19 +232,40 @@ const char* const kCall=NBT_RAM_CALL;
 const long long kCallMenuAfterMs=2500;
 long long g_callStartMs=0,g_callEndMs=0,g_callShowMs=-100000,g_callShowAtMs=0,g_lostSinceMs=0;
 bool g_callUp=false,g_callOverAa=false;
+long long g_pdcOnMs=0;        // when the parking assistant last came on
+// the parking assistant on (CDS PDCStatus 1, or iDrive opening its display, which can come first: pdc_state.hpp)
+void pdcOn(const char* why){
+    if(!g_pdcActive){
+        g_pdcFromAa=access(kHidden,F_OK)!=0||nbt_now_ms()-g_aaLeftMs<3000||nbt_now_ms()-g_pdcOffMs<3000;
+        g_pdcOnMs=nbt_now_ms();
+        plog(why,g_pdcFromAa?1:0);
+    }
+    g_pdcActive=true;
+    touch(kHidden);
+}
+// the value nbt_decoder sees (camera_coming, every 20 ms), ahead of the car's: 1 = on, the picture goes at once; 2 = off
+void pdcFile(int st){
+    const int fd=open(NBT_RAM_PDC,O_WRONLY|O_CREAT|O_TRUNC,0644);
+    if(fd<0)return;
+    char t[32];const int n=snprintf(t,sizeof t,"{\"PDCStatus\":%d}\n",st);
+    write(fd,t,(size_t)n);close(fd);
+}
+// one of our pages got the focus while the parking assistant still counts as on and the gear is not R (valinet's car
+// 2026-12-13: R, N, P and no off came; the picture and the keys stayed blocked until the engine went off): over. Matters
+// more now that the park display hook can turn it on before the car does (pdc_state.hpp). Called from the entry page's
+// focus too, not only the hold states' as in valinet's fork: here Multimedia -> Android Auto lands on page 10 first, and
+// hold() refuses while the parking assistant is on, so a hold state would never get the focus.
+void pdcEndIfStuck(){
+    if(!pdcOverOnOurFocus(g_pdcActive,g_gear,nbt_now_ms()-g_pdcOnMs))return;
+    g_pdcActive=false;g_pdcFromAa=false;g_pdcBack=false;
+    pdcFile(2);
+    plog("pdc: our page focused, gear not R, no off came: taken as off; gear",g_gear);
+}
 bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
     cdsLog("sensors.PDCStatus",NBT_RAM_PDC,v);
     char text[160];cdsText(v,text,sizeof(text));
-    const char* d=text;while(*d&&(*d<'0'||*d>'9'))++d;
-    const int st=*d?atoi(d):-1;
-    if(st==1){
-        if(!g_pdcActive){
-            g_pdcFromAa=access(kHidden,F_OK)!=0||nbt_now_ms()-g_aaLeftMs<3000||nbt_now_ms()-g_pdcOffMs<3000;
-            plog("parking assistant on, Android Auto was on screen",g_pdcFromAa?1:0);
-        }
-        g_pdcActive=true;
-        touch(kHidden);
-    }
+    const int st=carNumber(text);
+    if(st==1)pdcOn("parking assistant on, Android Auto was on screen");
     else if(st==2){
         g_pdcActive=false;
         if(g_pdcFromAa){
@@ -265,6 +298,211 @@ bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
     }
     return true;
 }
+// --- park display hook (valinet/nbt-aacp 8e26d43 by ghreyy59, hook code from valinet's OE takeover) -------------------
+// Why (car-docs PDC-CRASH.md, valinet ddd808a / docs DECODER.md "Reverse and the head unit reset"): our picture has to be
+// silent for ~0.25 s before the camera's stream starts, or the window server asserts on window 1024 when the camera
+// closes and the head unit resets. CDS driving.gear can say R only after iDrive has opened its park display (valinet's
+// car: 0.37 s later), and PDCStatus 1 comes later still (~0.9 s on this car). iDrive opens that display through
+// CHmiApplicationManager::activateMacroApplication(int macroApp, bool open), vtable slot 6, macroApp 10 = parking
+// assistant / camera. We swap the live singleton's vtable pointer for a copy in our .data whose slot 6 is ours; it marks
+// the parking assistant on (hidden flag, /fs/ram3/nbt-aa-pdc = 1 for nbt_decoder) and always calls iDrive's own method.
+// No BMW binary is changed on disk. Everything is found at runtime by RTTI name and code pattern (no build addresses);
+// any failure just leaves the hook out (logged). destroy() puts the original vtable back.
+// Not taken from valinet: the return to the hold page on close (needs their OE takeover); ours returns on PDCStatus 2.
+struct PhMap { unsigned long long start,end; int x,w; };
+sigjmp_buf g_phJump;
+void phSegvGuard(int) { siglongjmp(g_phJump,1); }
+pthread_mutex_t g_phMu=PTHREAD_MUTEX_INITIALIZER;
+unsigned long g_phMgrObj=0,g_phMgrVtOrig=0,g_phOrigActivate=0;
+unsigned long g_phMgrVtNew[2+16];   // [0] offset_to_top, [1] type_info*, [2..] slots
+bool g_phHooked=false,g_phGiveUp=false;
+int phMaps(PhMap* out,int omax){
+    static procfs_mapinfo info[2048];
+    int as=open("/proc/self/as",O_RDONLY); if(as<0)return 0;
+    int total=0; if(devctl(as,DCMD_PROC_MAPINFO,NULL,0,&total)!=EOK||total<=0){close(as);return 0;}
+    if(total>2048)total=2048; int got=0;
+    if(devctl(as,DCMD_PROC_MAPINFO,info,total*sizeof(info[0]),&got)!=EOK){close(as);return 0;}
+    close(as);
+    if(got>total)got=total;
+    int n=0;
+    for(int i=0;i<got&&n<omax;++i){
+        if(info[i].vaddr>=0xc0000000ULL)continue;
+        if(!(info[i].flags&PROT_READ))continue;
+        out[n].start=info[i].vaddr; out[n].end=info[i].vaddr+info[i].size;
+        out[n].x=(info[i].flags&PROT_EXEC)?1:0; out[n].w=(info[i].flags&PROT_WRITE)?1:0; ++n;
+    }
+    return n;
+}
+int phInMaps(const PhMap* m,int n,unsigned long a,int needExec){
+    for(int i=0;i<n;++i) if(a>=m[i].start&&a<m[i].end&&(!needExec||m[i].x))return 1;
+    return 0;
+}
+int phInRodata(const PhMap* m,int n,unsigned long a){
+    for(int i=0;i<n;++i) if(a>=m[i].start&&a<m[i].end) return !m[i].w;
+    return 0;
+}
+int phIsFunc(unsigned long f){
+    return f&&*(unsigned char*)f==0x55&&*(unsigned char*)(f+1)==0x89&&*(unsigned char*)(f+2)==0xe5;
+}
+const unsigned char* phFindBytes(const unsigned char* s,const unsigned char* e,const unsigned char* pat,size_t L){
+    if(!L||s+L>e)return 0;
+    const unsigned char* p=s;
+    while(p+L<=e){
+        const unsigned char* hit=(const unsigned char*)memchr(p,pat[0],(size_t)(e-L-p+1));
+        if(!hit)return 0;
+        if(L==1||memcmp(hit+1,pat+1,L-1)==0)return hit;
+        p=hit+1;
+    }
+    return 0;
+}
+// a NUL-terminated string in a read-only map, HmiMain3D's own image (< 0x10000000) first
+unsigned long phFindStr(const PhMap* m,int n,const char* s){
+    const size_t L=strlen(s)+1;
+    for(int pass=0;pass<2;++pass)
+        for(int i=0;i<n;++i){
+            if(m[i].w||(pass==0)!=(m[i].start<0x10000000ULL))continue;
+            const unsigned char* hit=phFindBytes((const unsigned char*)(unsigned long)m[i].start,
+                                                 (const unsigned char*)(unsigned long)m[i].end,(const unsigned char*)s,L);
+            if(hit)return (unsigned long)hit;
+        }
+    return 0;
+}
+int phVtableValid(const PhMap* m,int n,unsigned long vt){
+    if(!vt||!phInRodata(m,n,vt)||!phInRodata(m,n,vt-8))return 0;
+    if(*(int*)(vt-8)!=0)return 0;   // primary vtable: offset_to_top 0
+    const unsigned long f=*(unsigned int*)vt;
+    return phInMaps(m,n,f,1)&&phInMaps(m,n,f+2,1)&&phIsFunc(f);
+}
+// Itanium C++ ABI RTTI: mangled name -> type_info (its word +4 points at the name) -> vtable (word -4 is the type_info)
+unsigned long phVtableForTi(const PhMap* m,int n,unsigned long ti){
+    for(int pass=0;pass<2;++pass)
+        for(int i=0;i<n;++i){
+            if(m[i].w||(pass==0)!=(m[i].start<0x10000000ULL))continue;
+            const unsigned int* p=(const unsigned int*)(unsigned long)((m[i].start+3ULL)&~3ULL);
+            const unsigned int* e=(const unsigned int*)(unsigned long)(m[i].end&~3ULL);
+            for(;p<e;++p) if(*p==(unsigned int)ti&&phVtableValid(m,n,(unsigned long)p+4))return (unsigned long)p+4;
+        }
+    return 0;
+}
+unsigned long phVtableByRtti(const PhMap* m,int n,unsigned long nameAddr){
+    for(int pass=0;pass<2;++pass)
+        for(int i=0;i<n;++i){
+            if(m[i].w||(pass==0)!=(m[i].start<0x10000000ULL))continue;
+            const unsigned int* p=(const unsigned int*)(unsigned long)((m[i].start+3ULL)&~3ULL);
+            const unsigned int* e=(const unsigned int*)(unsigned long)(m[i].end&~3ULL);
+            for(;p<e;++p){
+                if(*p!=(unsigned int)nameAddr||!phInRodata(m,n,(unsigned long)p-4))continue;
+                const unsigned long vt=phVtableForTi(m,n,(unsigned long)p-4);
+                if(vt)return vt;
+            }
+        }
+    return 0;
+}
+// the vtable with its 2-word header into dst; the number of slots
+int phCopyVtable(const PhMap* m,int n,unsigned long vt,unsigned long* dst,int maxSlots){
+    if(!phInRodata(m,n,vt-8)||!phInRodata(m,n,vt))return 0;
+    dst[0]=*(unsigned int*)(vt-8);
+    dst[1]=*(unsigned int*)(vt-4);
+    int cnt=0;
+    for(;cnt<maxSlots;++cnt){
+        if(!phInRodata(m,n,vt+4*(unsigned long)cnt+3))break;
+        const unsigned long f=*(unsigned int*)(vt+4*(unsigned long)cnt);
+        if(!phInMaps(m,n,f,1))break;
+        dst[2+cnt]=f;
+    }
+    return cnt;
+}
+// iDrive's thread: the park display (macroApp 10) opening hides our picture now, before the camera's stream starts
+void phActivateMacroApplication(void* self,int macroApp,bool open){
+    if(parkDisplayOpening(macroApp,open)){
+        if(!g_pdcActive)pdcFile(1);
+        pdcOn("pdc: iDrive opens the park display, picture hidden at once");
+    }
+    if(g_phOrigActivate)((void(*)(void*,int,bool))g_phOrigActivate)(self,macroApp,open);
+}
+// 1: hooked, 0: try again later (singleton not made yet), -1: give up
+int phInstall(){
+    static PhMap maps[1024];
+    pthread_mutex_lock(&g_phMu);
+    if(g_phHooked){pthread_mutex_unlock(&g_phMu);return 1;}
+    const long long t0=nbt_now_ms();
+    // volatile: read after a longjmp from the SIGSEGV guard
+    volatile const int n=phMaps(maps,1024);
+    if(!n){pthread_mutex_unlock(&g_phMu);plog("park hook: no memory map");return -1;}
+    volatile int res=-1,sites=0;
+    volatile unsigned long vt=0,obj=0;
+    struct sigaction sa,old; memset(&sa,0,sizeof sa); sa.sa_handler=phSegvGuard; sigaction(SIGSEGV,&sa,&old);
+    if(sigsetjmp(g_phJump,1)==0){
+        const unsigned long name=phFindStr(maps,n,"22CHmiApplicationManager");
+        vt=name?phVtableByRtti(maps,n,name):0;
+        // the Meyers singleton in .bss is set up by `movl $vt, addr` (c7 05 <addr> <vt>): exactly one such site
+        for(int pass=0;vt&&pass<2&&!sites;++pass)
+            for(int i=0;i<n;++i){
+                if(!maps[i].x||(pass==0)!=(maps[i].start<0x10000000ULL))continue;
+                const unsigned char* p=(const unsigned char*)(unsigned long)maps[i].start;
+                const unsigned char* e=(const unsigned char*)(unsigned long)maps[i].end;
+                while(p+10<=e){
+                    const unsigned char* hit=(const unsigned char*)memchr(p,0xc7,(size_t)(e-10-p+1));
+                    if(!hit)break;
+                    if(hit[1]==0x05&&*(const unsigned int*)(hit+6)==(unsigned int)vt){
+                        const unsigned long a=*(const unsigned int*)(hit+2);
+                        if(a!=obj){obj=a;++sites;}
+                    }
+                    p=hit+1;
+                }
+            }
+        int writable=0;
+        for(int i=0;obj&&i<n;++i) if(maps[i].w&&obj>=maps[i].start&&obj+0x20<=maps[i].end){writable=1;break;}
+        if(!vt||sites!=1||!writable)res=-1;
+        else if(*(volatile unsigned int*)obj!=(unsigned int)vt)res=0;   // the singleton is made on first use
+        else{
+            const int slots=phCopyVtable(maps,n,vt,g_phMgrVtNew,16);
+            if(slots>=7&&phIsFunc(g_phMgrVtNew[2+6])){
+                g_phOrigActivate=g_phMgrVtNew[2+6];
+                g_phMgrVtNew[2+6]=(unsigned long)&phActivateMacroApplication;
+                g_phMgrObj=obj;g_phMgrVtOrig=vt;
+                *(volatile unsigned int*)obj=(unsigned int)(unsigned long)&g_phMgrVtNew[2];
+                g_phHooked=true;
+                res=1;
+            }
+        }
+    } else res=-1;
+    sigaction(SIGSEGV,&old,NULL);
+    pthread_mutex_unlock(&g_phMu);
+    char msg[96];
+    snprintf(msg,sizeof msg,"park hook: vt %lx sites %d obj %lx -> %s, ms",vt,sites,obj,
+             res>0?"hooked":res==0?"not made yet":"FAIL");
+    plog(msg,(int)(nbt_now_ms()-t0));
+    return res;
+}
+void phRestore(){
+    pthread_mutex_lock(&g_phMu);
+    if(g_phHooked){
+        struct sigaction sa,old; memset(&sa,0,sizeof sa); sa.sa_handler=phSegvGuard; sigaction(SIGSEGV,&sa,&old);
+        if(sigsetjmp(g_phJump,1)==0){
+            if(*(volatile unsigned int*)g_phMgrObj==(unsigned int)(unsigned long)&g_phMgrVtNew[2])
+                *(volatile unsigned int*)g_phMgrObj=(unsigned int)g_phMgrVtOrig;
+            plog("park hook: original vtable back");
+        } else plog("park hook: fault while putting the vtable back");
+        sigaction(SIGSEGV,&old,NULL);
+        g_phHooked=false;
+    }
+    pthread_mutex_unlock(&g_phMu);
+}
+// HMI thread: from 4 s after create(), every 2 s until hooked, at most 30 tries; package file park-hook.off leaves it out
+class ParkHookInstall : public bmw::Runnable {
+public:
+    bmw::PluginApp* app; int tries;
+    ParkHookInstall():app(0),tries(0) {}
+    void run() {
+        if(!app||g_phHooked||g_phGiveUp)return;
+        if(access(NBT_PKG_DIR "/park-hook.off",F_OK)==0){g_phGiveUp=true;plog("park hook: off (package file park-hook.off)");return;}
+        const int r=phInstall();
+        if(r<0||++tries>=30){g_phGiveUp=true;if(r==0)plog("park hook: singleton never made, given up");return;}
+        if(r==0)app->post(this,2000);
+    }
+};
+ParkHookInstall g_parkHook;
 class CdsSubscribe : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
@@ -407,6 +645,7 @@ public:
         if(focused)e->entrySinceMs=e->lastFocusMs;
         plog("entry focus",focused);
         if(focused&&!e->stopping){
+            pdcEndIfStuck();                   // else hold() refuses while the parking assistant counts as on
             unlink(kLeave);                    // the driver came back on purpose
             touch(kRequest);
             if(readStatus(&e->running)==kTxtServiceDown)launchService();   // service not running: start it now
@@ -432,7 +671,7 @@ public:
         if(focused)e->focusMask|=1u<<s->idx; else e->focusMask&=~(1u<<s->idx);
         e->lastFocusMs=nbt_now_ms();
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
-        if(focused){unlink(kLeave);if(!g_pdcActive)unlink(kHidden);e->ignoredHolds=0;e->startPolling(500);}
+        if(focused){pdcEndIfStuck();unlink(kLeave);if(!g_pdcActive)unlink(kHidden);e->ignoredHolds=0;e->startPolling(500);}
         else{
             if(access(kHidden,F_OK)!=0)g_aaLeftMs=nbt_now_ms();   // lost the focus with the picture on screen (see onPdc)
             e->check(150);
@@ -689,6 +928,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     plog("app start at create",app->start()?1:0); // valinet: nothing post()ed runs before the page was first opened otherwise
     g_show.app=app;g_show.e=&entry;g_show.active=true;g_show.pdcStep=0;g_show.retryAtMs=0;app->post(&g_show,5000);
     g_cds.app=app;app->post(&g_cds,3000);
+    g_parkHook.app=app;g_parkHook.tries=0;g_phGiveUp=false;app->post(&g_parkHook,4000);
     {
         pthread_attr_t at; pthread_t th;
         pthread_attr_init(&at); pthread_attr_setdetachstate(&at,PTHREAD_CREATE_DETACHED);
@@ -701,6 +941,8 @@ void destroy(bmw::IPluginApp* p) {
     if(!created)return;
     entry.stopping=true;
     touch(kHidden);
+    g_parkHook.app=0;
+    phRestore();   // before this library can go: iDrive must not call into it any more
     entry.checker.e=0;entry.verifier.e=0;entry.quick.e=0;entry.back.app=0;g_sysApp=0;g_show.e=0;g_show.app=0;g_show.active=false;g_cds.app=0;
     delete reinterpret_cast<bmw::PluginApp*>(p);   // native handler drops the queued runnable (entry is static)
     entry.app=0;

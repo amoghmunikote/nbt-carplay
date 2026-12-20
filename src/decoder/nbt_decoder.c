@@ -1068,8 +1068,14 @@ static int run(void)
         return 2;
     if (g_opt.dummy)
         return run_dummy();
-    if (!g_opt.bench && access(RT_DIR "/dummy.off", F_OK) != 0)
+    /* One stream by default, as valinet's decoder always runs (2026-12-20): with the placeholder the window server's two
+     * stream slots were both ours and the reversing camera overwrote our stream (car-docs PDC-CRASH.md); valinet's reverse
+     * fix (camera_coming) was proven on a single stream only. The package file dummy.on brings the placeholder back for a
+     * car where the first stream does not show (see DUMMY_STREAM_ID). dummy.off (the earlier opt-out) means nothing now. */
+    if (!g_opt.bench && access(RT_DIR "/dummy.on", F_OK) == 0)
         dummy_start();
+    else if (!g_opt.bench)
+        say("single stream (no placeholder; package file dummy.on brings it back)");
 
     for (;;) {
         if (g_opt.ready) {

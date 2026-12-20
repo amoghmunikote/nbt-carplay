@@ -73,9 +73,10 @@ rm -f $R/decoder.30fps $R/bg-focus $R/pdc-release
 if test -e $P/decoder.30fps; then touch $R/decoder.30fps; fi
 if test -e $P/pdc-release; then touch $R/pdc-release; echo 'video: pdc-release (our stream is closed during the parking assistant and built again afterwards)'; fi
 if test -e $P/bg-focus; then touch $R/bg-focus; echo 'video: bg-focus (no decoding while the picture is hidden)'; fi
-# single stream (test for the reversing camera reset): a file dummy.off in $P makes nbt_decoder skip the placeholder stream, as
-# valinet's decoder always does, so the window server's second stream slot stays free for the camera. Needs a reboot.
-if test -e $P/dummy.off; then echo 'video: dummy.off (single stream, no placeholder)'; fi
+# single stream by default (2026-12-20), as valinet's decoder always runs: the window server's second stream slot stays free for
+# the reversing camera. A file dummy.on in $P brings the placeholder stream back (a car where the first stream gives no picture).
+# Needs a reboot. dummy.off (the earlier opt-out) is not read any more.
+if test -e $P/dummy.on; then echo 'video: dummy.on (placeholder stream, two streams)'; fi
 # COM hard key -> CALL key code to the phone ($P/com-call may hold another key code), off by default
 rm -f $R/com-call
 if test -e $P/com-call; then cp $P/com-call $R/com-call; fi

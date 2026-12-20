@@ -24,7 +24,10 @@
  * VideoFrame failed 0x800f0053 from the 5th picture on, no picture at all. As manakievska-source described in
  * issue #8, a placeholder stream has to exist first. It is made by a second process (nbt_decoder --dummy, started
  * by the main one; valinet's second stream in the same process took over the window): a small stream on the
- * stock VIDEO layer (id 0 -> 1052), kept hidden and never fed. */
+ * stock VIDEO layer (id 0 -> 1052), kept hidden and never fed.
+ * Since 2026-12-20 only with the package file dummy.on: the placeholder filled the window server's second stream slot and
+ * the reversing camera then overwrote our stream (car-docs PDC-CRASH.md). If the single stream loses its picture again,
+ * dummy.on is the way back. */
 #define DUMMY_STREAM_ID 0
 
 /* ---- the car's interfaces ---- */
