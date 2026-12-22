@@ -38,22 +38,6 @@ password over Bluetooth and starts CarPlay; Bluetooth is needed for every start,
 menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.off` turns CarPlay off. Logs:
 `wifi.log`, `btlink.log`, `iapgate.log`, `carplay-N.log`.
 
-### When CarPlay may run
-
-The key is inside the car, **or** the car is on (ignition; auto start-stop counts as on).
-
-| | CarPlay |
-|---|---|
-| Car off, key not inside (also locked) | No; a running session ends after 3 s and the Wi-Fi goes off |
-| Car off, key inside | Yes, while the head unit is awake (**needs `key.inside`, below**) |
-| Car on, the key's battery empty | Yes |
-| Car on, key outside | Yes |
-
-BMW's software has a message for the key (`KeySearchState`, MOST 05/CDE, 7 bytes), but not what its values mean, and it
-is not known whether every car sends it. `nbt_knob` logs every change (`logs/key.log`, with the time and the ignition). Once a log shows the value
-with the key inside, put it into `/var/opt/hmi/data/rw/NbtAppleCarplayRT/key.inside`, one pattern a line, `..` for any
-byte (for example `02 .. .. .. .. .. ..`), and restart the service. Without that file CarPlay runs only with the car on.
-
 `src/carplay/`, `src/wireless-bt/` and `src/wifi/` come from [nbt-aacp](https://github.com/valinet/nbt-aacp) (branch
 `next`, a2c385d).
 

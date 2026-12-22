@@ -6,12 +6,12 @@ What runs on the head unit, which source files it is built from, and how the par
 
 ```
 boot.sh (src/service/nbt-cp-boot.sh, started by the HMI plugin 15 s after the HMI)
- ├─ native_service ............ supervisor: key inside or car on? then one session after the other
+ ├─ native_service ............ supervisor: one session after the other
  │   ├─ accessory_window ...... keeps iDrive's iPod driver off a charging iPhone (whole service life)
  │   ├─ nbt_knob .............. iDrive controller (MOST, observe-only) ──▶ input.fifo
  │   ├─ nbt_decoder ........... annexb.fifo ▶ the picture on iDrive (kept across sessions)
  │   ├─ nbt_iapgate, nbt_btlink  the car's Bluetooth channel to the iPhone (/dev/IAP1)
- │   ├─ nbt_wifi .............. access point on the car's Wi-Fi module (while CarPlay is allowed) ◀▶ wifi.sock
+ │   ├─ nbt_wifi .............. access point on the car's Wi-Fi module (whole service life) ◀▶ wifi.sock
  │   └─ per session: nbt_carplay
  │             Bluetooth ▶ iAP2; wifi.sock ▶ AirPlay ▶ H.264 ▶ annexb.fifo, sound ▶ the amplifier
  │             input.fifo ▶ controller ▶ iPhone
@@ -46,7 +46,7 @@ Build and development scripts are in
 
 | Program | Sources | Start reading at |
 |---|---|---|
-| `native_service` | `service/nbt_native_service.c`, `service/car_guard.h` (when CarPlay may run) | Its file header: the session flow and the mode files. |
+| `native_service` | `service/nbt_native_service.c` | Its file header: the session flow and the mode files. |
 | `accessory_window` | `service/accessory_window.c` | |
 | `nbt_carplay` | `carplay/` | `carplay/nbt_carplay.c` |
 | `nbt_wifi` | `wifi/` | `wifi/nbt_wifi.c`, `wifi/wifi_onboard.c` |
@@ -77,7 +77,6 @@ manifest and texts come from `hmi/NbtAppleCarplay.xml`, `.manifest` and `make_cp
 | File | Feature |
 |---|---|
 | `link.cpp`, `keys.cpp`, `wheel.cpp`, `volume.cpp` | Controller keys, steering wheel, volume and radio panel. |
-| `key_search.cpp` | Where the car's key is, for `native_service`. |
 | `app_keys.cpp` | MEDIA / RADIO / TEL / NAV open CarPlay's apps. |
 | `audio_source.cpp`, `resume.cpp`, `session_start.cpp`, `bluetooth.cpp` | The car's audio source, pause and resume, session start and end, Bluetooth audio off. |
 | `car_call.cpp`, `telephone.cpp`, `voice_button.cpp`, `siri.cpp` | Calls, the car's telephone, voice control, Siri's microphone. |

@@ -4,10 +4,9 @@
  * media service and the HMI are never signalled.
  *
  * What it does, in a loop for as long as it runs:
- *   1. wait until the car is on or its key is inside (car_guard.h)
- *   2. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
- *   3. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the car's Wi-Fi module)
- *   4. run one nbt_carplay session, until the iPhone goes, the car is switched off or the session fails
+ *   1. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
+ *   2. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the car's Wi-Fi module)
+ *   3. run one nbt_carplay session, until the iPhone goes or the session fails
  * nbt_knob (iDrive controller) runs for the whole service life. A cable only charges the iPhone
  * (accessory_window keeps iDrive's own iPod driver off it).
  *
@@ -22,7 +21,6 @@
  * Exit status: 2 = wrong arguments, not root, runtime directory missing or service already running; otherwise 0.
  */
 #include "../common/nbt_paths.h"
-#include "car_guard.h"
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -527,24 +525,24 @@ static void drive_side(void)
 /* ---- wireless CarPlay ----------------------------------------------------------------------------------------------- */
 
 /* nbt_iapgate (keeps iDrive's iPod driver off the iPhone's Bluetooth channel /dev/IAP1; first, so that driver never gets
- * it) and nbt_btlink (opens that channel) run for the whole service life; nbt_wifi (the access point, which outlives the
- * sessions) while CarPlay is allowed. A program that ended is started again after 10 s. */
+ * it), nbt_btlink (opens that channel) and nbt_wifi (the access point, which outlives the sessions) run for the whole
+ * service life. A program that ended is started again after 10 s. */
 static Child g_iapgate, g_btlink, g_wifi;
 
-static void wireless_up(int wifi)
+static void wireless_up(void)
 {
     static const char* const prog[3][2] = {{"./nbt_iapgate", "iapgate.log"}, {"./nbt_btlink", "btlink.log"},
                                            {"./nbt_wifi", "wifi.log"}};
     static long long next[3];
     Child* c[3] = {&g_iapgate, &g_btlink, &g_wifi};
     int i;
-    for (i = 0; i < (wifi ? 3 : 2); ++i) {
+    for (i = 0; i < 3; ++i) {
         char* args[2] = {0, 0};
         if (alive(c[i]) || ms() < next[i])
             continue;
         if (c[i] == &g_wifi) {
             unlink(NBT_RAM_WIFI_SOCKET);   /* a stale one of a run that crashed */
-            rename("wifi.log", "wifi.log.1");   /* what the run before said: the access point goes off and on with the car */
+            rename("wifi.log", "wifi.log.1");   /* what the run before said */
         }
         args[0] = (char*)prog[i][0];
         *c[i] = spawn(args, 0, prog[i][1]);
@@ -560,53 +558,6 @@ static void wifi_down(const char* why)
     printf("[native] wireless: the access point off (%s)\n", why);
     end(&g_wifi);
     unlink(NBT_RAM_WIFI_SOCKET);
-}
-
-/* ---- CarPlay only with the key in the car or the car on (car_guard.h) ------------------------------------------------ */
-
-#define KEY_INSIDE_FILE "key.inside"   /* the key search values that mean "inside"; in the runtime directory */
-
-static struct car_guard g_guard;
-
-static const char* text_of(const char* path, char* b, size_t size)
-{
-    size_t n = 0;
-    FILE* f = fopen(path, "r");
-    if (f) {
-        n = fread(b, 1, size - 1, f);
-        fclose(f);
-    }
-    b[n] = 0;
-    return b;
-}
-
-/* 1 = CarPlay may run. Looks at the car once a second */
-static int allowed(void)
-{
-    static int may = 1, said = -1;
-    static long long looked;
-    char ignition[160], key[80], patterns[512];
-    int now_may, state;
-    if (looked && ms() - looked < 1000)
-        return may;
-    looked = ms();
-    text_of(NBT_RAM_KEYPOSITION, ignition, sizeof(ignition));
-    text_of(NBT_RAM_KEY_SEARCH, key, sizeof(key));
-    text_of(KEY_INSIDE_FILE, patterns, sizeof(patterns));
-    now_may = guard_allows(&g_guard, ms(), ignition, key, patterns);
-    state = now_may | guard_car_on(ignition) << 1 | guard_key_inside(key, patterns) << 2 |
-            (guard_number(ignition, "running") >= 0) << 3 | (key[0] != 0) << 4 | (patterns[0] != 0) << 5;
-    if (state != said) {
-        key[strcspn(key, "\n")] = 0;
-        printf("[native] CarPlay %s: the car is %s%s, the key %s (%s)\n", now_may ? "allowed" : "not allowed",
-               state & 2 ? "on" : "off", state & 8 ? "" : " (not known, taken as on)",
-               state & 4 ? "is inside" : !(state & 16) ? "is not reported" : !(state & 32) ? "has no " KEY_INSIDE_FILE
-                                                                                          : "is not inside",
-               key[0] ? key : "-");
-        said = state;
-    }
-    may = now_may;
-    return may;
 }
 
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
@@ -804,13 +755,7 @@ int main(int argc, char** argv)
             sleep(1);
             continue;
         }
-        wireless_up(allowed());
-        if (!allowed()) {
-            wifi_down("neither the key inside nor the car on");
-            report("waiting_for_phone", session);
-            sleep(1);
-            continue;
-        }
+        wireless_up();
         /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only taken after the CarPlay
          * page in the HMI was opened, which creates /fs/ram3/nbt-cp-request (see src/hmi/cp_entry_plugin.cpp). */
         if ((gate || access(GATE_FILE, F_OK) == 0) && access(HMI_REQUEST_FILE, F_OK)) {
@@ -852,9 +797,7 @@ int main(int argc, char** argv)
                 report(up ? "running" : "connecting", session);
             }
             keep_reported(session);
-            if (!allowed())
-                break;
-            wireless_up(1);
+            wireless_up();
             usleep(200000);
         }
         report("draining", session);
@@ -865,7 +808,7 @@ int main(int argc, char** argv)
         /* manual connection: the press on "Use ..." was for that session; the next one waits for another */
         if (was_up && access(GATE_FILE, F_OK) == 0 && unlink(HMI_REQUEST_FILE) == 0)
             printf("[native] session over: the HMI request is used up\n");
-        if (!stopping && allowed())
+        if (!stopping)
             sleep(3);
     }
 

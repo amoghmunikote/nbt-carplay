@@ -108,14 +108,12 @@ if test -f $S/nbt_decoder; then
   echo "video: nbt_decoder (`test -e $R/decoder.60fps && echo 60 || echo 30` fps)"
 fi
 # CarPlay (wireless only): nbt_carplay, the access point on the car's own Wi-Fi module (nbt_wifi) and the car's Bluetooth
-# (nbt_btlink, nbt_iapgate). touch $P/carplay.off = no CarPlay. $P/key.inside: which key search values mean "the key is in
-# the car" (src/service/car_guard.h); read at every service start.
-rm -f $R/nbt_carplay $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate $R/key.inside
+# (nbt_btlink, nbt_iapgate). touch $P/carplay.off = no CarPlay.
+rm -f $R/nbt_carplay $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
   for f in nbt_carplay nbt_wifi nbt_btlink nbt_iapgate; do
     test -f $S/$f && cp $S/$f $R/$f && chmod 700 $R/$f
   done
-  test -f $P/key.inside && cp $P/key.inside $R/key.inside
   echo "CarPlay: wireless with the car's own Wi-Fi"
 fi
 # picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
@@ -190,11 +188,8 @@ fi
 # writes per session. The newest log of each session program as <kind>-last.log (carplay and nbt_decoder since
 # 2026-12-07: CarPlay's logs were never copied); not with persistent logging, which has them in $L already.
 (
-  last='' lastk=''
+  last=''
   while test -e $R/service.lock -o -z "$last"; do
-    # where the car's key is (nbt_knob, key_search.cpp): kept at once, a locked car's head unit goes off soon
-    k=`ls -l /fs/ram3/nbt-cp-key.log 2>/dev/null`
-    if test -n "$k" -a "$k" != "$lastk"; then lastk="$k"; cp /fs/ram3/nbt-cp-key.log $L/key.log; fi
     s=`cat /fs/ram3/nbt-cp-state 2>/dev/null | tr '\n' ' '`
     if test "$s" != "$last"; then
       last="$s"

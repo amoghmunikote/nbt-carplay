@@ -314,9 +314,6 @@ void callIfNeeded();
 // motion.cpp: wheel counters and yaw rate for CarPlay's location
 void motionStart(nbt::most::Client& most);
 void motionIfNeeded();
-// key_search.cpp: where the car's key is, for native_service
-void keySearchStart(nbt::most::Client& most);
-void keySearchIfNeeded(nbt::most::Client& most);
 void onSource(const nbt::most::View& m, void*);
 extern uint16_t g_hmiDev, g_hmiSrc;
 void onE5Periodic(const nbt::most::View& m, void*);
