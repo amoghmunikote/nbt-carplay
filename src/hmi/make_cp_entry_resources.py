@@ -90,10 +90,6 @@ GERMAN = {
     110: 'vorherigen iDrive-Bildschirm.',
     # Advanced (2026-12-06): the row of the forwarded buttons and its page's title
     112: 'Tasten weiterleiten',
-    192: 'Audioquelle *: F3 (Online Entertainment)',
-    193: 'Audioquelle *: F6 (wie 2026.12.04)',
-    194: 'Audioquelle',
-    195: 'CarPlay als Quelle abspielen',
     # About (Settings, user 2026-12-06)
     144: 'Info',
     145: 'NBT CarPlay, CarPlay fuer BMW NBT',
@@ -181,10 +177,6 @@ ENGLISH = {
     109: 'Hold BACK to go to',
     110: 'previous screen in iDrive.',
     112: 'Forward buttons',
-    192: 'Audio source *: F3 (Online Entertainment)',
-    193: 'Audio source *: F6 (as in 2026.12.04)',
-    194: 'Audio source',
-    195: 'Play CarPlay sound as source',
     # About (Settings, user 2026-12-06; 145..148 the user's words, 2026-12-07)
     144: 'About',
     145: 'NBT CarPlay, CarPlay for BMW NBT',

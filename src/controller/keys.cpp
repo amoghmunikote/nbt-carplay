@@ -36,14 +36,6 @@ static bool g_backLong = false;         // ... and held long enough: it is iDriv
 
 static long long g_backDownMs = 0;
 
-// "Hold BACK to show" (unticked: hold-back-off in the package, looked at on every press): BACK held
-// NBT_BACK_LONG_MS while the picture is not on screen brings CarPlay to the front (show request). iDrive
-// acts on BACK only on the release, so the long press is seen first; by then the full screen hold page has the
-// controller.
-static bool g_backOutHeld = false;      // under g_backMx: BACK down with the picture not on screen
-
-static long long g_backOutDownMs = 0;
-
 static void leaveForIdrive(uint8_t bit, const char* name) {   // with g_backMx held
     g_rekeyBit = bit; g_rekeyName = name; g_rekeyAt = nowMs();
     int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -62,14 +54,6 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
         leaveForIdrive(0x02, "BACK");
         pthread_mutex_unlock(&g_backMx);
         printf("[Knob] BACK held %u ms: for iDrive, leave CarPlay\n", g_backLongMs);
-    } else if (g_backOutHeld && nowMs() - g_backOutDownMs >= (long long)g_backLongMs) {
-        g_backOutHeld = false;
-        pthread_mutex_unlock(&g_backMx);
-        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) {   // "back": also without a session
-            fputs("back", s);
-            fclose(s);
-        }
-        printf("[Knob] BACK held %u ms: CarPlay to the front (show request)\n", g_backLongMs);
     } else pthread_mutex_unlock(&g_backMx);
     if (unlink(NBT_RAM_REKEY) == 0) {
         pthread_mutex_lock(&g_backMx);
@@ -92,18 +76,10 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
 }
 
 // The car's icon: CarPlay's BMW icon (nbt_carplay, requestUI) or the phone's "exit to car"
-// (aa_video_capture) writes /fs/ram3/nbt-cp-oem. By default MENU, the way the driver's MENU on our page goes (the
-// plugin lets it through the full screen page, then it goes to iDrive: iDrive's menu); with "BMW to favourite 8"
-// (Advanced, bmw-to-fav8) favourite button 8, whatever the driver has put there. Not car-tested.
+// (aa_video_capture) writes /fs/ram3/nbt-cp-oem: MENU, the way the driver's MENU on our page goes (the
+// plugin lets it through the full screen page, then it goes to iDrive: iDrive's menu).
 void oemIfNeeded(nbt::most::Client& most) {
     if (unlink(NBT_RAM_OEM) != 0) return;
-    if (access(NBT_SET_BMW_TO_FAV8, F_OK) == 0) {
-        const uint16_t dst = g_hmiDev, src = g_hmiSrc;
-        if (!dst || !src) { printf("[Knob] car icon: favourite 8, but the HMI's address is not known yet\n"); return; }
-        printf("[Knob] car icon: favourite 8 (%04X->%04X)\n", src, dst);
-        pressFavourite(most, src, dst, 8);
-        return;
-    }
     pthread_mutex_lock(&g_backMx);
     leaveForIdrive(0x02, "BACK");
     pthread_mutex_unlock(&g_backMx);
@@ -158,7 +134,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         }
     }
     // BACK on the CarPlay page: short -> the phone (on the release), long -> iDrive (tuiKeysIfNeeded)
-    // BACK elsewhere: iDrive's; held long -> CarPlay to the front ("Hold BACK to show", tuiKeysIfNeeded)
+    // BACK elsewhere: iDrive's
     if (ev.keycode == nbt::CPK_BACK && ev.kind == 1) {
         // our own BACK (sendHmiKey, for the HMI plugin) comes back here too: iDrive's, never the phone's (car
         // 2026-12-03: the plugin's BACK after a call also went to the iPhone as a BACK of the driver's)
@@ -170,13 +146,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
             return;
         }
         const bool hidden = access(NBT_RAM_HIDDEN, F_OK) == 0;
-        // "Hold BACK button to open CarPlay": with or without a session (without one the
-        // page shows its status); the plugin has no menu entry any more, so this is the driver's way in
-        const bool mayShow = ev.down && !ev.cancel && hidden &&
-                             access(NBT_SET_HOLD_BACK_OFF, F_OK) != 0;
         pthread_mutex_lock(&g_backMx);
-        if (mayShow) { g_backOutHeld = true; g_backOutDownMs = nowMs(); }
-        else if (!ev.down) g_backOutHeld = false;
         if (ev.down && !ev.cancel && !hidden) {
             g_backHeld = true; g_backLong = false; g_backDownMs = nowMs();
             pthread_mutex_unlock(&g_backMx);

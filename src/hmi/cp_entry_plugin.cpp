@@ -152,26 +152,22 @@ void TargetPoll::run() {
         // in the CarPlay-only call mode: the call screen's state does that (CallScreen).
         if(running)e->showUntilMs=g_cs.on||!strncmp(showWhy,"redirect",8)?0:now_ms()+4000;   // redirect: see redirectJump
         unlink(kLeave);                    // an iDrive key from before this request (written also while hidden)
-        const bool backAsk=!strncmp(showWhy,"back",4);   // the driver's own way in
-        if(!running&&!backAsk)plog("show request ignored: CarPlay not running",0);
+        if(!running)plog("show request ignored: CarPlay not running",0);
         else if(e->holdFocused()){
             if(!g_pdcActive&&unlink(kHidden)==0)plog("show request: page still focused, picture shown again",0);
             else plog("show request: already on screen",0);
         }
         else{
-            e->showAnyway=!running;
-            e->showHold(running?"show request":"show request from the driver (long BACK), no session: the status page");
+            e->showHold("show request");
         }
     }
 
     if(e->showRetryAtMs&&now_ms()>=e->showRetryAtMs){
         e->showRetryAtMs=0;
-        const bool anyway=e->showAnyway;
-        e->showAnyway=false;
         // the driver left our page with an iDrive key in between (car: RADIO right after NAV was pulled
         // back): no retry, no follow-up
         if(access(kLeave,F_OK)==0){e->showUntilMs=0;plog("show request retry dropped: CarPlay left",0);}
-        else if((running||anyway)&&!e->holdFocused())
+        else if(running&&!e->holdFocused())
             e->showHold("show request not taken -> action event once more",false);
     }
     app->post(this,250);   // 250 ms: show requests (NAV key, parking assistant) take effect quickly

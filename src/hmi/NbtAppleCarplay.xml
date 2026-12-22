@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- "CarPlay": applicationType "CarSharing" (user 2026-12-06: no menu entry anywhere, and ConnectedDrive
-     left alone; the page is opened by a long BACK and "Open when connected"). Application 16 in
+     left alone; the page is opened by Multimedia's row and "Open when connected"). Application 16 in
      HmiMain3D's hmigen_generationrules.pbg, whose main-menu row only exists with car sharing coded, so no row of iDrive's
      leads to our page. Earlier the same day "TerminalUI" (application 7, as OnlineServices, the ConnectedDrive menu,
      2026-12-04 to 12-06): no entry either, but iDrive's ConnectedDrive row reopened our page (it reopens application 7's
@@ -33,23 +33,12 @@
       <raAction id="725"/>
       <!-- "Restore audio source" (Advanced, 2026-11-29): on by default, flag restore-source-off when unticked, used by nbt_knob -->
       <raAction id="733"/>
-      <!-- "Audio source" (Advanced, 2026-12-13): page 57, F3 / F6, package file audio-source "f6" (native_service) -->
-      <hmiAction id="1119" target="57"/>
-      <raAction id="1126"/>
-      <raAction id="1127"/>
       <!-- "Prefer rounded corners" (Advanced, 2026-12-03): off by default (square corners), flag carplay.rounded, read
            by nbt_carplay at each connection -->
       <raAction id="736"/>
       <!-- "Maintain Bluetooth" (Advanced, 2026-12-03): off by default (user 2026-12-03), flag maintain-bt-on when ticked,
            read by boot.sh at the next boot (unticked: the CarPlay-only call mode, no natp shim) -->
       <raAction id="737"/>
-      <!-- "Favourites before Recent calls" (Advanced, 2026-12-03; "CALL to CarPlay when BT off" before): off by default,
-           flag favourites-first, read by nbt_knob at each press (Maintain Bluetooth off: the steering wheel's PHONE key
-           shows the iPhone's favourites first in the cluster, else its recent calls) -->
-      <raAction id="739"/>
-      <!-- "BMW to favourite 8" (Advanced, 2026-12-03): off by default, flag bmw-to-fav8, read by nbt_knob at each press
-           of the car's icon in CarPlay (favourite button 8 instead of MENU) -->
-      <raAction id="741"/>
       <!-- "Resume playback when connected" (Advanced, 2026-12-06): on by default, flag resume-off when unticked, used by
            nbt_knob at each session start (the phone plays when the car's source is already its own) -->
       <raAction id="903"/>
@@ -155,9 +144,6 @@
       <textIdModel id="1008" textId="108" preinst="false"/>
       <textIdModel id="1010" textId="121" preinst="false"/>
       <textIdModel id="1024" textId="122" preinst="false"/>
-      <textIdModel id="1120" textId="192" preinst="false"/>
-      <textIdModel id="1121" textId="194" preinst="false"/>
-      <textIdModel id="1122" textId="195" preinst="false"/>
       <textIdModel id="912" textId="82" preinst="false"/>
       <textIdModel id="913" textId="105" preinst="false"/>
       <!-- "Audio gain": the gauge's text ("Audio gain: +3 dB", texts 175 .. 191, plugin) and its value in dB, as the stock
@@ -196,16 +182,11 @@
       <raBoolModel id="1116"/>
       <raBoolModel id="1131"/>
       <raBoolModel id="786"/>
-      <raBoolModel id="1128"/>
-      <raBoolModel id="1129"/>
       <raBoolModel id="788"/>
       <raBoolModel id="780"/>
-      <raBoolModel id="782"/>
-      <raBoolModel id="784"/>
       <raBoolModel id="790"/>
       <raBoolModel id="791"/>
       <raBoolModel id="792"/>
-      <raBoolModel id="793"/>
       <raBoolModel id="796"/>
       <raBoolModel id="797"/>
       <raBoolModel id="798"/>
@@ -263,8 +244,6 @@
           <checkbox id="828" action="703" model="791" textModel="757" text="Listen to Apple CarPlay"/>
           <!-- user 2026-12-08: resume playback when returning to CarPlay if it was playing when left -->
           <checkbox id="1110" action="1108" model="1109" text="Resume playback when coming back"/>
-          <!-- also without a session (2026-12-06): with no menu entry, this is the way in -->
-          <checkbox id="822" action="712" model="793" text="Hold BACK button to open CarPlay"/>
           <button id="825" action="715" model="752" text="Advanced"/>
           <!-- page 52 (user 2026-12-06) -->
           <button id="1025" action="1026" model="1027" text="About"/>
@@ -283,9 +262,6 @@
           <gauge action="931" changeAction="1111" id="930" model="933" textModel="932"/>
           <button id="961" action="962" model="963" text="Driver side: Automatic"/>
           <button id="974" action="975" model="976" text="Color scheme: Automatic"/>
-          <!-- the main audio source the phone's sound plays as (2026-12-13): F3 (Online Entertainment, the default) or F6
-               (as 2026.12.04); after a reboot, native_service -->
-          <button id="1118" action="1119" model="1120" text="Audio source *: F3 (Online Entertainment)"/>
           <!-- user 2026-12-07: Logging, the last row before the checkboxes -->
           <!-- Logging (user 2026-12-07): opens page 56, persistent logging -->
           <button id="1088" action="1089" model="1090" text="Logging"/>
@@ -302,11 +278,6 @@
           <checkbox id="838" action="736" model="788" text="Prefer rounded corners in CarPlay"/>
           <!-- unticked (the default): CarPlay calls through the car's own ring / call connections without Bluetooth (after a reboot) -->
           <checkbox id="839" action="737" model="780" text="Always keep telephone connected via Bluetooth *"/>
-          <!-- Maintain Bluetooth unticked only (greyed out while it is ticked, plugin): the steering wheel's PHONE key
-               shows the iPhone's favourites first in the cluster -->
-          <checkbox id="845" action="739" model="782" text="Steering wheel button shows Favourites first"/>
-          <!-- the car's icon in CarPlay: favourite button 8 instead of MENU -->
-          <checkbox id="847" action="741" model="784" text="BMW app in CarPlay opens button 8"/>
           <!-- when a session ends, the audio source it started on comes back (nbt_knob) -->
           <checkbox id="836" action="733" model="786" text="Restore audio source when disconnected"/>
           <!-- the picture stays hidden (nbt_decoder), to watch what iDrive does on our pages -->
@@ -342,15 +313,6 @@
           <radiobutton id="978" action="981" model="984" text="Automatic"/>
           <radiobutton id="979" action="982" model="985" text="Day"/>
           <radiobutton id="980" action="983" model="986" text="Night"/>
-        </components>
-      </hmiState>
-      <!-- the audio source (2026-12-13): radiobuttons as the other selection pages -->
-      <hmiState id="57" parentId="42" textModel="1121" text="Audio source">
-        <components>
-          <!-- the question of Advanced's row again, grey (user 2026-12-06) -->
-          <label id="1123" model="1122" text="Play CarPlay sound as source"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <radiobutton id="1124" action="1126" model="1128" text="F3 (Online Entertainment)"/>
-          <radiobutton id="1125" action="1127" model="1129" text="F6 (as in 2026.12.04)"/>
         </components>
       </hmiState>
       <hmiState id="44" parentId="42" textModel="753" text="Reset">

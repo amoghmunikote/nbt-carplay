@@ -659,29 +659,6 @@ static void drive_side(void)
     }
 }
 
-/* ---- "Audio source" (Advanced) --------------------------------------------------------------------------- */
-
-/* Which main audio source the phone's sound plays as (Advanced > Audio source, the plugin's selection page): F3, iDrive's
- * Online Entertainment 1 on io-amp input input_multich_0 (8 channels, 44.1 kHz; the default since 2026-12-06), or F6 on
- * input_stereo_1 (2 channels, 48 kHz; until 2026-12-06, as in 2026.12.04). A car where 2026.12.09 played no sound while
- * 2026.12.04 did can try F6 this way, without another build. Package file audio-source: "f6" = F6, else F3 (no file).
- * Read once at the start: the children (nbt_carplay, nbt_knob) take it from the
- * environment set below, so a change applies after a reboot (or a service restart). Variables set by the caller win, as
- * before. With F6 the plugin leaves Multimedia's Online Entertainment row alone (its source is F3). */
-#define AUDIO_SOURCE_PKG NBT_SET_AUDIO_SOURCE
-
-static int audio_source_f6(void)
-{
-    char b[16] = "";
-    FILE* f = fopen(AUDIO_SOURCE_PKG, "r");
-    if (f) {
-        if (!fgets(b, sizeof(b), f))
-            b[0] = 0;
-        fclose(f);
-    }
-    return !strncmp(b, "f6", 2) || !strncmp(b, "F6", 2);
-}
-
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
 
 int main(int argc, char** argv)
@@ -738,19 +715,17 @@ int main(int argc, char** argv)
     g_side_env = side_word(getenv("NBT_DRIVE_SIDE"));
     drive_side();
     {
-        /* Which main source and io-amp input the phone's sound plays as (audio_source_f6), for nbt_carplay and
-         * nbt_knob. nbt_knob treats that source as CarPlay's (play / NAV switch to it, leaving it pauses the phone). */
-        const int f6 = audio_source_f6();
-        setenv("NBT_CP_MEDIA_OUT", f6 ? "input_stereo_1" : "input_multich_0", 0);
+        /* The phone's sound plays as F3, iDrive's Online Entertainment (io-amp input input_multich_0), for nbt_carplay
+         * and nbt_knob. nbt_knob treats that source as CarPlay's (play / NAV switch to it, leaving it pauses the phone).
+         * Variables set by the caller win. */
+        setenv("NBT_CP_MEDIA_OUT", "input_multich_0", 0);
         /* prompts while another source plays: input_stereo_3 over connection b8 (nbt_knob builds it); file prompts-off
          * = only on CarPlay's own source */
         if (access("prompts-off", F_OK) != 0) setenv("NBT_CP_PROMPT_OUT", "input_stereo_3", 0);
         else { unsetenv("NBT_CP_PROMPT_OUT"); setenv("NBT_PROMPT_CONN", "0", 1); }
-        setenv("NBT_AUX_SOURCE", f6 ? "f6" : "f3", 0);
-        /* F6 has no row in iDrive's Multimedia: choosing it there opens nothing */
-        setenv("NBT_AUX_OPENS_AA", f6 ? "0" : "1", 0);
-        printf("[native] audio source %s: %s (package file audio-source%s)\n", f6 ? "F6" : "F3",
-               getenv("NBT_CP_MEDIA_OUT"), f6 ? " f6" : ": none, the default");
+        setenv("NBT_AUX_SOURCE", "f3", 0);
+        setenv("NBT_AUX_OPENS_AA", "1", 0);
+        printf("[native] audio source F3: %s\n", getenv("NBT_CP_MEDIA_OUT"));
     }
 
     /* ---- mode switches (files in the runtime directory) ---- */

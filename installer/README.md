@@ -2,7 +2,7 @@
 
 Installs CarPlay on an original BMW NBT (QNX, coded with REMOTE_HMI and TERMINALUI active).
 Afterwards CarPlay is in <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** (in place of BMW's Online Entertainment
-row), and holding <kbd>BACK</kbd> on any iDrive screen opens it. The installer only needs SSH access to the NBT: IP address and root password. The password
+row). The installer only needs SSH access to the NBT: IP address and root password. The password
 is not stored anywhere. Its window is in German or English, following the computer's language.
 
 ## First: SSH access
@@ -26,7 +26,7 @@ Unlocking SSH changes the head unit's configuration. Like everything here, you d
    - macOS: `NBT-CarPlay-Installer.app`; the first time open it with right-click → Open (the app is not signed).
 3. Enter the IP address and the password, click **Install / Update**.
 4. Restart iDrive — click **Reboot head unit** or hold the power button for about 30 s.
-5. Plug in the phone: it comes up by itself at the first connection after the car starts; later hold BACK.
+5. Plug in the phone: it comes up by itself at the first connection after the car starts; later open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
 
 **Update:** run the installer of the new build the same way; settings are kept. **Uninstall** removes exactly the
 two installed folders. **Save diagnostic logs** downloads the logs as a zip, e.g. for a bug report.

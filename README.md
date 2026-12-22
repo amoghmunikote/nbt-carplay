@@ -13,7 +13,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 |---|---|
 | **Phones** | iPhone, over a USB cable (no wireless) |
 | **Picture** | Full screen, 1280×480, up to 60 fps |
-| **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**, or hold <kbd>BACK</kbd> on any iDrive screen |
+| **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
 | **Buttons while CarPlay is open** | <kbd>MEDIA</kbd> and <kbd>RADIO</kbd>: Now Playing (elsewhere <kbd>RADIO</kbd> is the radio, as usual). <kbd>TEL</kbd>: Phone. <kbd>NAV</kbd>: Maps. <kbd>OPTION</kbd>: the option panel with **Settings** |
 | **Steering wheel** | Skip and pause tracks |
@@ -86,11 +86,11 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
      time: keep a USB stick with a file `disable_carplay.txt` at hand, which switches this project off.
 6. **Plug in your phone and wait.** The CarPlay screen opens and shows on two lines what it's doing,
    for example *waiting for the iPhone on USB* or *Tap Trust on the iPhone*. It's done when the phone's screen shows
-   up. If the CarPlay screen isn't there, hold <kbd>BACK</kbd>.
+   up. If the CarPlay screen isn't there, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
    - The **first** connection can take up to **3 minutes**: the NBT makes its security keys once, and an iPhone asks
      whether to **Trust** the car (tap Trust and enter your code). After that it usually connects in 10–30 seconds.
    - Keep the phone unlocked, and don't unplug or replug the cable while it's connecting, or it has to start over.
-   - Later, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**, or hold <kbd>BACK</kbd>.
+   - Later, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
 
 **Updating:** build the new version and run its installer the same way. Your settings stay.
 

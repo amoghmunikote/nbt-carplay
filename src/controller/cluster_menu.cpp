@@ -6,7 +6,6 @@ namespace knob {
 namespace kl {
 static void position(nbt::most::Client& most);
 
-static const char* const kFavFirst = NBT_SET_FAVOURITES_FIRST;
 
 static const char* const kKindName[] = { "none", "recent calls", "favourites", "incoming call", "dialling", "call",
                                   "call ended", "track" };
@@ -364,7 +363,7 @@ static void onPhone(nbt::most::Client& most) {
         act(most, g_cur.act[g_cur.focus - 1]);
         return;
     }
-    phoneList(access(kFavFirst, F_OK) == 0);
+    phoneList(false);   // recent calls; a long push: favourites
     show(most, "PHONE");
     g_cur.againAt = nowMs() + kAgainMs;   // after the HMI's "Connect telephone" in any case
     if (!g_hmiHeard) g_cur.lateAt = nowMs() + kLateMs;   // and after its close, unless its notifications come

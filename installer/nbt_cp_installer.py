@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """NBT CarPlay installer.
 
-Writes the CarPlay package (service + iDrive's "CarPlay" page, opened by holding BACK) to a BMW NBT head unit over
+Writes the CarPlay package (service + iDrive's "CarPlay" page, opened from MENU > Multimedia) to a BMW NBT head unit over
 SSH. The user only enters the head unit's IP address and the root password; nothing is stored on the computer.
 
 What it changes on the head unit (and nothing else):
@@ -242,9 +242,9 @@ T = {
     'confirm_uninstall': ('CarPlay wirklich vom NBT entfernen?', 'Really remove CarPlay from the NBT?'),
     'confirm_reboot': ('Head Unit wirklich neu starten?', 'Really reboot the head unit?'),
     'done_install': ('Fertig. Jetzt das iDrive neu starten (Knopf "Head Unit neu starten" oder Ein/Aus-Knopf ca. 30 s '
-                     'halten). Danach: BACK gedrueckt halten oeffnet CarPlay.',
+                     'halten). Danach: MENU > Multimedia > Apple CarPlay.',
                      'Done. Now restart iDrive (the "Reboot head unit" button, or hold the power button for about '
-                     '30 s). Then: hold BACK to open CarPlay.'),
+                     '30 s). Then: MENU > Multimedia > Apple CarPlay.'),
     'done_uninstall': ('Entfernt. Nach dem naechsten iDrive-Neustart ist alles weg.',
                        'Removed. Everything is gone after the next iDrive restart.'),
     'busy': ('Bitte warten ...', 'Please wait ...'),

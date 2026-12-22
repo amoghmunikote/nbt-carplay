@@ -95,7 +95,7 @@
 // own AUX stays factory. Without NBT_AUX_SOURCE the phone's source is AUX.
 // NAV: iDrive's alone, like MENU (it acts on the press, so a long press cannot be ours). The play /
 // pause on NAV in CarPlay, NAV bringing CarPlay to the front and long NAV cycling
-// the info overlay are gone: a long BACK brings the picture up ("Hold BACK to show"), "Show info
+// the info overlay are gone: "Show info
 // overlay" (Settings, also from OPTION's panel) shows / hides the overlay.
 //
 // usage: nbt_knob --probe                 only dlopen the DSI library and resolve its symbols (no connection)
