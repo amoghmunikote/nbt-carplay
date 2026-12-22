@@ -140,6 +140,10 @@ else
   rm -f /fs/ram3/nbt-cp-logging
 fi
 export NBT_CP_VERSION="${V:-unknown}" NBT_CP_SLOT="${S##*/}"
+# Advanced > "Use the car's GPS in CarPlay" (car-gps-on, off by default): nbt_carplay offers the iPhone the car's
+# position, nbt_knob passes it the wheel counters and yaw rate
+unset NBT_CAR_GPS
+if test -e $P/car-gps-on; then export NBT_CAR_GPS=1; echo "car GPS for CarPlay: on"; fi
 cd $R
 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
 echo "native_service started pid=$!"

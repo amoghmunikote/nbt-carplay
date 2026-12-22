@@ -22,6 +22,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
 | **Calls** | A call pauses the music and resumes it afterwards |
 | **Night mode** | Dark maps with the headlights on |
+| **Car GPS** | Off by default (**Settings** → **Advanced** → **Use the car's GPS in CarPlay**, then reboot). The iPhone gets the car's position and speed, and estimates from the wheels and turn rate where there is no GPS signal. Not tried in this fork in a car |
 | **Parking sensors** | Steps aside for the parking view and comes back after |
 | **Reconnecting** | Comes back by itself after unplugging the phone or restarting the car |
 

@@ -81,6 +81,9 @@
            when ticked, read live by cp_media_out and cp_audio (unticked: navigation prompts mix over CarPlay / Android
            Auto music and duck it to 25%; ticked: prompts always route over b8, muting music too) -->
       <raAction id="1115"/>
+      <!-- "Use the car's GPS in CarPlay" (Advanced): off by default, flag car-gps-on, read at boot (nbt-cp-boot.sh,
+           nbt_carplay, nbt_knob) and by the plugin at its car data subscription -->
+      <raAction id="1130"/>
       <hmiAction id="962" target="48"/>
       <raAction id="968"/>
       <raAction id="969"/>
@@ -201,6 +204,7 @@
       <textIdModel id="1103" textId="163" preinst="false"/>
       <raBoolModel id="789"/>
       <raBoolModel id="1116"/>
+      <raBoolModel id="1131"/>
       <raBoolModel id="786"/>
       <raBoolModel id="1020"/>
       <raBoolModel id="1021"/>
@@ -306,6 +310,7 @@
           <checkbox id="905" action="906" model="907" text="Hold voice button for Siri"/>
           <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay"/>
           <checkbox id="1117" action="1115" model="1116" text="Always mute audio when announcing navigation"/>
+          <checkbox id="1132" action="1130" model="1131" text="Use the car's GPS in CarPlay *"/>
           <checkbox id="824" action="714" model="795" text="Use large Trip / Vehicle overlay"/>
           <checkbox id="821" action="711" model="792" text="Use entire display width for CarPlay *"/>
           <checkbox id="831" action="721" model="796" text="Decode picture from device in software *"/>

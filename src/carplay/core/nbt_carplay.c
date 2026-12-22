@@ -66,6 +66,7 @@ static void* watch(void* arg)
             g_stop = 1;
         airplay_night_poll();
         audio_gain_poll();
+        location_poll();
         sleep_ms(50);
     }
     return 0;
@@ -267,6 +268,7 @@ int main(int argc, char** argv)
         return 1;
     }
     airplay_identity();
+    location_start();   /* before watch(), which polls it */
     if (pthread_create(&t, 0, watch, 0))
         return 1;
     cp_step(STEP_USB, "CarPlay: waiting for the iPhone on USB");
@@ -306,6 +308,7 @@ int main(int argc, char** argv)
     carkit_close();
     tel_stop();
     audio_stop();
+    location_end();
     usb_close(&g_usb);
     say("nbt_carplay: over");
     return r ? 1 : 0;

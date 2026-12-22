@@ -155,6 +155,7 @@ int main(int argc, char** argv) {
     if (!trace) if (FILE* f = fopen(kAuxSourceFile, "w")) { fprintf(f, "%04x\n", g_auxSource); fclose(f); }
     if (!trace) unlink(NBT_RAM_CAR_CALL);
     if (trace && !most.setTap(&onTap, NULL)) return 3;
+    if (!trace) motionStart(most);   // before most.start: the wheel counters and yaw rate for CarPlay's location
     // iDrive's current screen, for the redirected keys (see g_scr)
     if (!trace && (!most.addRoute(0xCF, nbt::most::kAny, nbt::most::kAny, nbt::most::kAny, &onScrStatus, NULL) ||
                    !most.setInfoTap(&onScrInfo, NULL)))
@@ -234,6 +235,7 @@ int main(int argc, char** argv) {
         voiceIfNeeded();
         if (!trace) callSourceIfNeeded(most);
         callIfNeeded();
+        motionIfNeeded();
         clock_gettime(CLOCK_MONOTONIC, &t);
         long el = (long)(t.tv_sec - t0.tv_sec);
         if (seconds && el >= seconds) break;

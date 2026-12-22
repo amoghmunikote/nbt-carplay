@@ -125,6 +125,7 @@
 #include "log_stamp.hpp"
 #include "call_after_ring.hpp"
 #include "panel_keys.hpp"
+#include "motion_feed.hpp"
 
 namespace knob {
 #define printf stamped
@@ -309,6 +310,10 @@ void telStatusIfNeeded(nbt::most::Client& most);
 void telAsk(nbt::most::Client& most);
 void callSourceIfNeeded(nbt::most::Client& most);
 void callIfNeeded();
+
+// motion.cpp: wheel counters and yaw rate for CarPlay's location
+void motionStart(nbt::most::Client& most);
+void motionIfNeeded();
 void onSource(const nbt::most::View& m, void*);
 extern uint16_t g_hmiDev, g_hmiSrc;
 void onE5Periodic(const nbt::most::View& m, void*);

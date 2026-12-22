@@ -48,6 +48,9 @@ struct link {
     int basic;   /* the identification without the cluster's messages (PHONE_MSGS), after the iPhone rejected them */
     long long lists_at;   /* StartListUpdates once more then (0: done) */
     int lists_seen;       /* a ListUpdate came */
+    int loc_offer;        /* the car's position in the identification (LOC_*; 0: not offered, also with the setting off) */
+    int loc_less;         /* identifications rejected with it: 1 = without the speed and yaw, 2 = not at all */
+    struct loc_link loc;  /* this link's request for it (0xFFFA) */
 };
 
 /* The cluster's messages: StartListUpdates / ListUpdate (the iPhone's recent calls and favourites),
@@ -192,6 +195,7 @@ static int send_identification(struct link* l)
     const struct iap2_carplay* cp = l->cp;
     unsigned char b[2048], g[256];
     unsigned at = 0, gn;
+    l->loc_offer = location_enabled() && l->loc_less < 2 ? LOC_GGA | LOC_RMC | (l->loc_less ? 0 : location_offers()) : 0;
     at = prm_str(b, at, 0, "BMW NBT");
     at = prm_str(b, at, 1, "NBT");
     at = prm_str(b, at, 2, "BMW");
@@ -209,6 +213,11 @@ static int send_identification(struct link* l)
             for (i = 0; i < sizeof(PHONE_SENT) / sizeof(PHONE_SENT[0]); ++i)
                 s[sn++] = PHONE_SENT[i];
             t[tn++] = PHONE_TAKEN;
+        }
+        if (l->loc_offer) {
+            s[sn++] = 0xfffb;   /* LocationInformation */
+            t[tn++] = 0xfffa;   /* Start / StopLocationInformation */
+            t[tn++] = 0xfffc;
         }
         at = prm_u16s(b, at, 6, s, sn);
         at = prm_u16s(b, at, 7, t, tn);
@@ -231,6 +240,21 @@ static int send_identification(struct link* l)
     gn = prm_str(g, gn, 1, "Media Playback Remote");
     gn = prm_u8(g, gn, 2, 1);
     at = prm(b, at, 18, g, gn);
+    /* The car's position (Advanced "Use the car's GPS in CarPlay"): GGA 17, RMC 18, the speed PASCD 20 and the yaw rate
+     * PAGCD 21 only when the car gives them now; 16 + the component id of the iPhone's 0xFFFA */
+    if (l->loc_offer) {
+        gn = prm_u16(g, 0, 0, 0);
+        gn = prm_str(g, gn, 1, "BMW NBT");
+        gn = prm(g, gn, 17, 0, 0);
+        gn = prm(g, gn, 18, 0, 0);
+        if (l->loc_offer & LOC_PASCD)
+            gn = prm(g, gn, 20, 0, 0);
+        if (l->loc_offer & LOC_PAGCD)
+            gn = prm(g, gn, 21, 0, 0);
+        at = prm(b, at, 22, g, gn);
+        say("%s: location: offered to the iPhone: GGA RMC%s%s", l->name, l->loc_offer & LOC_PASCD ? " PASCD" : "",
+            l->loc_offer & LOC_PAGCD ? " PAGCD" : "");
+    }
     /* A route guidance display (iOS 27.0.1, F07): without one in the identification the iPhone accepts
      * 5200 but never sends 5201 / 5202. Group 30: 0 identifier, 1 name, 2..5 the longest road / destination /
      * road-after / description text, 6 how many manoeuvres it keeps. */
@@ -840,6 +864,64 @@ static void route_guidance(const unsigned char* p, unsigned n)
     nav_write();
 }
 
+/* StartLocationInformation (fffa): its parameters' ids are the sentences asked for. An iPhone's (iOS 27.0.1, DiPlay
+ * PR #157): 0 (which component, a u16), 1, 2, 4 and 8001 (an interval; once a second whatever it says) */
+static void location_asked(struct link* l, const unsigned char* p, unsigned n)
+{
+    unsigned a = 0, kinds = 0, k = 0;
+    char ids[80] = "";
+    if (!l->loc_offer)
+        return;
+    while (a + 4 <= n) {
+        const unsigned pl = get16(p + a), id = get16(p + a + 2);
+        if (pl < 4 || a + pl > n)
+            break;
+        if (id && id < 32)
+            kinds |= 1u << id;
+        if (k + 8 < sizeof(ids))
+            k += (unsigned)snprintf(ids + k, sizeof(ids) - k, id < 32 ? " %u" : " 0x%x", id);
+        a += pl;
+    }
+    say("%s: location: the iPhone asks for the car's position (components%s, kinds 0x%x%s)", l->name, k ? ids : " none",
+        kinds, kinds & ~(unsigned)(LOC_GGA | LOC_RMC | LOC_PASCD | LOC_PAGCD) ? ", some not sent" : "");
+    location_request(&l->loc, kinds);
+}
+
+static void location_send(struct link* l)
+{
+    char s[LOC_MAX][LOC_SENTENCE];
+    unsigned char b[LOC_SENTENCE + 8];
+    const unsigned n = location_due(l->name, &l->loc, s);
+    unsigned i;
+    for (i = 0; i < n; ++i)
+        csm_send(l, 0xfffb, b, prm_str(b, 0, 0, s[i]));
+}
+
+/* IdentificationRejected (1d03): its parameters are the ones refused, the message lists 6 / 7 with the messages refused in
+ * them. 1 = the car's position is among them (22, or fffa / fffb / fffc), 0 = it is not, -1 = not said */
+static int location_refused(const unsigned char* p, unsigned n)
+{
+    unsigned a = 0, i;
+    int said = 0, vague = 0;
+    while (a + 4 <= n) {
+        const unsigned pl = get16(p + a), id = get16(p + a + 2);
+        if (pl < 4 || a + pl > n)
+            break;
+        if (id == 22)
+            return 1;
+        if (id == 6 || id == 7) {
+            if (pl < 6)
+                vague = 1;   /* a list as a whole */
+            for (i = 4; i + 2 <= pl; i += 2)
+                if (get16(p + a + i) >= 0xfffa && get16(p + a + i) <= 0xfffc)
+                    return 1;
+        }
+        said = 1;
+        a += pl;
+    }
+    return said && !vague ? 0 : -1;
+}
+
 static void on_message(struct link* l, unsigned id, const unsigned char* p, unsigned n)
 {
     unsigned char out[1400], sig[128];
@@ -886,6 +968,14 @@ static void on_message(struct link* l, unsigned id, const unsigned char* p, unsi
             if (k < 4)
                 break;
             a += k;
+        }
+        /* the car's position first: without the speed and yaw, then without all of it; not when the iPhone says that
+         * something else is refused: the cluster's messages then, the position only if that did not help */
+        if (l->loc_offer && (l->basic || location_refused(p, n))) {
+            l->loc_less = l->loc_offer & (LOC_PASCD | LOC_PAGCD) ? 1 : 2;
+            say("%s: location: identification again without %s", l->name, l->loc_less == 1 ? "the speed and yaw" : "it");
+            send_identification(l);
+            break;
         }
         if (!l->basic) {   /* once more without the cluster's messages: CarPlay as before, no cluster phone lists */
             l->basic = 1;
@@ -947,6 +1037,14 @@ static void on_message(struct link* l, unsigned id, const unsigned char* p, unsi
         carplay_start(l);
         break;
     }
+    case 0xfffa:
+        location_asked(l, p, n);
+        break;
+    case 0xfffc:
+        if (l->loc.on)
+            say("%s: location: the iPhone stopped asking for the car's position", l->name);
+        l->loc.on = 0;
+        break;
     case 0x5001:
         now_playing(l, p, n);
         break;
@@ -1099,7 +1197,7 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp)
     }
     while (!g_stop && !l->failed && !usb_gone()) {
         unsigned char b[16384];
-        const int n = io->read(io->ctx, b, sizeof(b), 300);
+        const int n = io->read(io->ctx, b, sizeof(b), (unsigned)location_wait(&l->loc, 300));
         const long long now = ms_now();
         if (n < 0) {
             say("%s: the connection ended", l->name);
@@ -1113,6 +1211,7 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp)
             link_in(l);
         }
         commands(l);
+        location_send(l);
         /* nbt_cluster shows the guidance only while nav.state is younger than 15 s; the iPhone sends nothing while
          * nothing changes (standing at a light), so the file is written again every 5 s (car: the arrow
          * went on and off) */
