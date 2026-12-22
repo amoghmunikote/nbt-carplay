@@ -7,11 +7,6 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 
 [![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white)](#install)
 
-A CarPlay-only fork of [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp), itself a fork of
-[JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto). Android Auto and wireless CarPlay were
-removed here. There are no releases to download: you build the installer yourself
-([how](installer/README.md#building)). The code has been restructured and **has not been tried in a car yet**.
-
 ## Features
 
 | | |
