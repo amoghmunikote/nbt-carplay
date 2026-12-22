@@ -336,7 +336,8 @@ LWIP = ["core/init.c", "core/def.c", "core/inet_chksum.c", "core/ip.c", "core/me
 # nbt_carplay's sources, under src/carplay; CARPLAY_FOLDERS is its include path (the headers are included by name)
 CARPLAY = ["core/nbt_carplay", "core/cp_util", "core/cp_input", "usb/cp_usb", "usb/cp_ncm", "usb/cp_net_lwip",
            "usb/lwip_port/sys_arch", "iap2/cp_acp", "iap2/cp_lockdown", "iap2/cp_iap2", "iap2/cp_bplist",
-           "airplay/cp_crypto", "airplay/cp_airplay", "airplay/cp_screen", "audio/cp_audio", "audio/cp_codec",
+           "airplay/cp_crypto", *("airplay/cp_airplay" + part for part in ("", "_identity", "_tlv", "_wire", "_info", "_pairing",
+                                              "_events", "_timing", "_setup", "_control")), "airplay/cp_screen", "audio/cp_audio", "audio/cp_codec",
            "audio/cp_mic", "phone/cp_tel", "phone/cp_callplan"]
 CARPLAY_FOLDERS = ["core", "usb", "usb/lwip_port", "iap2", "airplay", "audio", "phone"]
 
