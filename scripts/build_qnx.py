@@ -426,7 +426,8 @@ def compile_all(b, work, out, hmi_libs):
 
     b.section("HMI plugin: the real plugin libNbtAppleCarplayMain.so (in a slot) and its loader libNbtAppleCarplay.so")
     b.must([b.qcc, "-V4.4.2,gcc_ntox86_cpp-ne", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-fno-exceptions",
-            "-fno-rtti", "-Wl,-z,defs", "cp_entry_plugin.cpp", "-o", o("libNbtAppleCarplayMain.so"),
+            "-fno-rtti", "-Wl,-z,defs", "cp_entry_plugin.cpp",
+                     *sorted(p.name for pattern in ("plugin_*.cpp", "oe_*.cpp") for p in (w / "src/hmi").glob(pattern)), "-o", o("libNbtAppleCarplayMain.so"),
             "-L" + hmi_libs.as_posix(), "-lAppFramework.A", "-lCoreFramework.A"], w / "src/hmi")
     # the loader (src/hmi/cp_loader.c): no library at all, no start files; its few functions come from the libc
     # iDrive runs on
