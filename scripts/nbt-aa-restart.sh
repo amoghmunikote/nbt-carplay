@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restart of the Android Auto service only (not the head unit). Started by the HMI plugin from the Android Auto page:
+# Restart of the CarPlay service only (not the head unit). Started by the HMI plugin from its page:
 # "Restart service" (no argument) or a picture mode change ($1 = new mode flag: split800 | anamorph).
 # First a diagnostic snapshot (car 2026-11-09: rarely "connected" but the picture does not come; sometimes the media tab
 # has no sound after switching between media and radio) into $P/snapshots, the newest 5 are kept.
@@ -21,9 +21,9 @@ S=$D/restart-`date +%d%H%M%S`.txt
   # the session logs of this boot: boot.sh rotates logs/ right after this snapshot (car 2026-11-10: the reason for a
   # drop-out before the restart was lost that way); in RAM, or in $P/logs with persistent logging (2026-12-07)
   L=$P/logs
-  for f in `ls -t $R/capture-*.log $L/capture-*.log $R/carplay-*.log $L/carplay-*.log 2>/dev/null | sed 3q`; do echo "--- $f"; tail -60 $f; done
-  for f in `ls -t $R/decoder-*.log $L/decoder-*.log $R/nbt_decoder-*.log $L/nbt_decoder-*.log 2>/dev/null | sed 2q` `ls -t $R/hwvideo-*.log $L/hwvideo-*.log 2>/dev/null | sed 1q` $R/switch.log; do echo "--- $f"; tail -20 $f; done
-  echo '--- processes'; pidin arg | grep -i -e nme -e media -e audio -e amp -e nbt -e oneplus -e native -e decode -e hwvideo -e mm
+  for f in `ls -t $R/carplay-*.log $L/carplay-*.log 2>/dev/null | sed 3q`; do echo "--- $f"; tail -60 $f; done
+  for f in `ls -t $R/decoder-*.log $L/decoder-*.log $R/nbt_decoder-*.log $L/nbt_decoder-*.log 2>/dev/null | sed 2q` ; do echo "--- $f"; tail -20 $f; done
+  echo '--- processes'; pidin arg | grep -i -e nme -e media -e audio -e amp -e nbt -e native -e decode -e mm
   echo '--- system log'; sloginfo | tail -400
 } > $S 2>&1
 n=0

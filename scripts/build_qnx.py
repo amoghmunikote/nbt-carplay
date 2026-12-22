@@ -403,39 +403,18 @@ def compile_all(b, work, out, hmi_libs):
     tlsinc = ["-I" + (w / "mbedtls-3.6.7/include").as_posix()]
     tlslibs = [(w / "mbedtls-3.6.7/library" / n).as_posix() for n in ("libmbedtls.a", "libmbedx509.a",
                                                                      "libmbedcrypto.a")]
-    aainc = tlsinc + ["-I" + (w / "reference/src").as_posix(), "-I" + (w / "reference/include").as_posix()]
 
     b.section("Mbed TLS 3.6.7 static libraries (a few minutes)")
     mbedtls(b)
 
-    b.section("NBT-AAD core: libnbt_aa_core.a")
-    core = w / "core"
-    core.mkdir(exist_ok=True)
-    b.must_all([(b.cxx(*aainc, "-c", "reference/src/%s.cpp" % c, "-o", "core/%s.o" % c.split("/")[-1]), w)
-                for c in ("aa_session", "aa_cryptor", "audio/audio_acks", "sdr_builder", "crash_handler")])
-    core_objects = ["core/%s.o" % n for n in ("aa_session", "aa_cryptor", "audio_acks", "sdr_builder",
-                                              "crash_handler")]
-    b.must([b.ar, "rcs", "libnbt_aa_core.a", *core_objects], w)
-
-    b.section("oneplus_native (USB/AOA + TLS + Android Auto session)")
-    b.must(b.cc("-Wall", "-Wextra", "-DNBT_AA_TLS_HANDSHAKE", "-DNBT_AA_CAPTURE", "-c", "oneplus_aoa.c",
-                "-o", (w / "oneplus_aoa.o").as_posix()), a)
-    b.must(b.cxx(*aainc, "aa_video_capture.cpp", "aa_media_out.cpp", "aa_mic.cpp", "tls_usb_probe.cpp",
-                 (w / "oneplus_aoa.o").as_posix(), (w / "core/aa_cryptor.o").as_posix(),
-                 (w / "libnbt_aa_core.a").as_posix(), *tlslibs, "-lsocket", "-lm", "-lusbdi",
-                 "-o", o("oneplus_native")), a)
-
-    b.section("native_service, decode_runner, fifo_http, accessory_window")
+    b.section("native_service, accessory_window")
     b.must_all([(b.cc("-O2", "-Wall", "-Wextra", "nbt_native_service.c", "-o", o("native_service")), a),
-                (b.cc("-O2", "-Wall", "-Wextra", "nbt_decode_runner.c", "-o", o("decode_runner")), a),
-                (b.cc("-Wall", "-Wextra", "nbt_fifo_http.c", "-lsocket", "-o", o("fifo_http")), a),  # no -O
                 (b.cc("-Wall", "-Wextra", "accessory_window.c", "-o", o("accessory_window")), a)])
 
-    b.section("nbt_knob, nbt_hwvideo, nbt_cluster (MOST/DSI)")
+    b.section("nbt_knob, nbt_cluster (MOST/DSI)")
     knob = a / "knob"
     ref = ["ref/dsi_client.cpp", "ref/most/client.cpp"]
     b.must_all([(b.cxx("-Iref", "nbt_knob.cpp", *ref, "ref/car/ccs_input.cpp", "-o", o("nbt_knob")), knob),
-                (b.cxx("-Iref", "nbt_hwvideo.cpp", *ref, "-o", o("nbt_hwvideo")), knob),
                 (b.cxx("-Iref", "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), knob),
                 (b.cxx("-Iref", "nbt_key.cpp", *ref, "-o", o("nbt_key")), knob)])
 

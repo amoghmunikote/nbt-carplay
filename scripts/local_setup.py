@@ -5,7 +5,6 @@
                                  Software Systems (or QNX_CONFIGURATION)
   hmi-libs/libAppFramework.A.so  from the NBT's HMI library folder
   hmi-libs/libCoreFramework.A.so
-  pem/cert.pem, pem/key.pem, pem/ca.pem   Android Auto TLS identity for the payload
   password.txt                   the car's SSH password (first line, usually ts&SK412), for --install
 
 Fetched by the build itself: NBT-AAD, Mbed TLS, FFmpeg, the CarPlay libraries (build_all.py), and on Windows MinGit
@@ -25,7 +24,6 @@ import build_qnx
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "local"
 HMI_LIBS = LOCAL / "hmi-libs"
-AA_PEM = LOCAL / "pem"
 PASSWORD = LOCAL / "password.txt"   # optional: the head unit's root password for build_all.py --install
 # MinGit (Git for Windows without the shell and GUI): git for the build on Windows, which has none by default
 MINGIT_VERSION = "2.56.1"
@@ -96,9 +94,6 @@ def checklist():
          % build_qnx.CONFIGURATION_VARIABLE),
         ((HMI_LIBS / "libAppFramework.A.so").is_file(), "local/hmi-libs/libAppFramework.A.so"),
         ((HMI_LIBS / "libCoreFramework.A.so").is_file(), "local/hmi-libs/libCoreFramework.A.so"),
-        ((AA_PEM / "cert.pem").is_file(), "local/pem/cert.pem  (Android Auto identity)"),
-        ((AA_PEM / "key.pem").is_file(), "local/pem/key.pem"),
-        ((AA_PEM / "ca.pem").is_file(), "local/pem/ca.pem"),
         (PASSWORD.is_file(), "local/password.txt  (the car's SSH password)"),
     ]
     if not windows:

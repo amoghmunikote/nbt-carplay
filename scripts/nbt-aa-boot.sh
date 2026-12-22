@@ -1,11 +1,11 @@
 #!/bin/sh
-# Android Auto and CarPlay on the original NBT: start the service from the persistent package.
+# CarPlay on the original NBT: start the service from the persistent package.
 # Started by the HMI plugin (libNbtAndroidAutoMain.so) as soon as the HMI created it, and again when the page is opened
 # while the service is not running. The plugin runs the boot.sh of the slot it was loaded from (user 2026-12-06:
 # NbtAndroidAutoRT/slot-a or slot-b, each a complete version; the loader libNbtAndroidAuto.so picks one, see
 # src/idrive/aa_loader.c): the programs come from this script's own folder ($S), the settings from the package folder
 # ($P), shared by both slots. By hand: sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a/boot.sh
-# Hardware video path (VideoApp, car-proven 2026-11-07), iDrive controller (nbt_knob), RAM only at runtime.
+# nbt_decoder shows the picture, iDrive controller (nbt_knob), RAM only at runtime.
 # Disable everything: touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/disabled (the loader then loads no plugin either)
 P=/var/opt/hmi/data/rw/NbtAndroidAutoRT
 case $0 in */*) S=${0%/*} ;; *) S=. ;; esac
@@ -72,42 +72,30 @@ if test -e $R/service.lock; then
   esac
   if kill -0 $pid 2>/dev/null; then echo "service already running (lock, pid $pid)"; exit 0; fi
   echo "service.lock left by native_service pid $pid, which is gone: its programs stopped, the lock removed"
-  slay -f -Q oneplus_native nbt_carplay nbt_knob nbt_hwvideo decode_runner fifo_http accessory_window 2>/dev/null
+  slay -f -Q nbt_carplay nbt_knob accessory_window 2>/dev/null
   sleep 1
   rm -f $R/service.lock
 fi
 mkdir -p $R
 chmod 700 $R
-for f in native_service oneplus_native nbt_knob nbt_hwvideo decode_runner accessory_window fifo_http; do
+for f in native_service nbt_knob accessory_window; do
   cp $S/$f $R/$f && chmod 700 $R/$f
 done
-# io-nme's global options as they are at boot, saved by decode_runner on its first start (2026-11-12, see
-# nbt_decode_runner.c): a new boot takes a new copy
-rm -f $R/nme-options.saved $R/nme-options.saved.tmp
-cp $S/cert.pem $S/key.pem $S/ca.pem $R/ && chmod 600 $R/*.pem
-cp /opt/mm/bin/NmeCmdLine /opt/mm/lib/cinemo/cinemo_classes.xml /opt/mm/lib/cinemo/cinemo_links.xml $R/
-chmod 700 $R/NmeCmdLine
-touch $R/hw.mode
-# optional sharper picture: phone sends 1280x720 (touch $P/res720 to enable, rm to go back to 800x480)
-rm -f $R/res720
-if test -e $P/res720; then touch $R/res720; echo 'res720 on'; fi
-rm -f $R/wal.args $R/shadow.path
 # No gate (user 2026-11-12): the phone is taken at once, the session runs in the background and the picture stays hidden
-# (/fs/ram3/nbt-aa-hidden) until the Android Auto page is opened. The old behaviour (phone only after the page was opened
+# (/fs/ram3/nbt-aa-hidden) until the CarPlay page is opened. The old behaviour (phone only after the page was opened
 # once): touch $P/gate-on ("Connect automatically" unticked in iDrive's menu; native_service looks at it before every
 # connection, so this copy only matters for older native_service builds)
 rm -f $R/gate.mode
 if test -e $P/gate-on; then touch $R/gate.mode; echo 'gate on'; fi
-# Decoder mode (2026-11-18): nbt_decoder (FFmpeg decoder, the car's video path, src/android_auto/decoder), used whenever
-# it is installed, at 60 fps. touch $P/decoder.off = old picture path (Cinemo), touch $P/decoder.30fps = ask the phone for
-# 30 fps, $P/decoder.args = extra arguments, $P/decoder.stale = ms without a picture before its window hides (default
-# 5000). In $R, decoder.mode and decoder.60fps tell native_service and nbt_knob.
+# nbt_decoder (FFmpeg or the car's hardware decoder, the car's video path, src/android_auto/decoder) shows the picture,
+# at 60 fps. touch $P/decoder.30fps = 30 fps, $P/decoder.args = extra arguments, $P/decoder.stale = ms without a picture
+# before its window hides (default 5000). In $R, decoder.mode and decoder.60fps tell native_service and nbt_knob.
 # A running nbt_decoder (decoder.pid, native_service) outlives service restarts (2026-11-24: its car stream works once per
 # boot): its program file stays, a new one in the package runs after a reboot.
 rm -f $R/decoder.mode $R/decoder.60fps $R/decoder.bgvideo $R/decoder.args $R/decoder.stale $R/decoder.delay $R/decoder.720
 test -e $R/decoder.pid || rm -f $R/nbt_decoder
 rm -f $R/decoder.hw $R/decoder.hwfail
-if test -f $S/nbt_decoder -a ! -e $P/decoder.off; then
+if test -f $S/nbt_decoder; then
   test -e $R/decoder.pid || { cp $S/nbt_decoder $R/nbt_decoder && chmod 700 $R/nbt_decoder; }
   test -x $R/nbt_decoder && touch $R/decoder.mode
   test -e $P/decoder.30fps || touch $R/decoder.60fps
@@ -119,36 +107,16 @@ if test -f $S/nbt_decoder -a ! -e $P/decoder.off; then
   test -f $P/decoder.delay && cp $P/decoder.delay $R/decoder.delay   # seconds after "MARKER HMIReady" at boot (default 2)
   echo "video: nbt_decoder (`test -e $R/decoder.60fps && echo 60 || echo 30` fps)"
 fi
-# CarPlay mode (2026-11-23, docs/CARPLAY.md): with nbt_carplay installed, an iPhone gets CarPlay through the same
-# decoder and window (decoder mode only). touch $P/carplay.off = Apple devices left alone, as before.
+# CarPlay (docs/CARPLAY.md): with nbt_carplay installed, an iPhone gets CarPlay through that decoder and window.
+# touch $P/carplay.off = Apple devices left alone.
 rm -f $R/nbt_carplay
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
   cp $S/nbt_carplay $R/nbt_carplay && chmod 700 $R/nbt_carplay && echo "CarPlay: nbt_carplay"
 fi
-DPI=140
-if test -f $P/vid.dpi; then DPI=`sed 1q $P/vid.dpi`; fi
-# picture mode (car-tested 2026-11-08), one flag file in $P, none = classic 800x300 stretched to the whole display:
-#   anamorph   whole 800x480 canvas, phone told pixels are 1.6x wide, stretched to 1280 horizontally only
-#   center800  whole 800x480 canvas 1:1 in the middle, black bars left/right
-#   split800   whole 800x480 canvas 1:1 at the left edge, iDrive split screen visible on the right
-# These modes use the full 800x480 canvas: DPI 150 by default (the 800x300 DPI of 100 would make everything tiny),
-# own value in $P/mode.dpi.
-# Default without any flag: anamorph ("Breitbild" in the Android Auto page, which writes split800 or anamorph);
-# $P/classic restores the old 800x300 picture.
-rm -f $R/center800 $R/anamorph $R/split800
-MODE=anamorph
-for m in split800 center800 anamorph classic; do
-  if test -e $P/$m; then MODE=$m; break; fi
-done
-if test $MODE != classic; then
-  touch $R/$MODE; DPI=150                    # 140 -> 150 (user 2026-11-09: everything a bit bigger)
-  if test -f $P/mode.dpi; then DPI=`sed 1q $P/mode.dpi`; fi
-fi
-echo "picture mode $MODE, dpi $DPI"
-# Android Auto's DPI as native_service starts with it: Advanced > Android Auto DPI (user 2026-12-08) shows it while the
-# package has no interface-dpi; native_service takes that file before every session (nbt_native_service.c)
-echo $DPI > /fs/ram3/nbt-aa-dpi-boot
-# Diagnostic logs on PERSISTENT storage (car 2026-11-07: after an Android Auto drop-out SSH only worked again after a
+# picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
+rm -f $R/split800
+if test -e $P/split800; then touch $R/split800; fi
+# Diagnostic logs on PERSISTENT storage (car 2026-11-07: after a drop-out SSH only worked again after a
 # restart, and the RAM logs were gone). This start's set in logs, the one before kept as logs.prev; turned over here,
 # before native_service starts, so that persistent logging (below) writes into this start's folder.
 L=$P/logs
@@ -156,7 +124,7 @@ rm -r $L.prev 2>/dev/null
 if test -d $L; then mv $L $L.prev; fi
 mkdir -p $L
 # Persistent logging (Advanced > Logging, user 2026-12-07; session-logs in the package, off by default): the session
-# programs' logs (nbt_carplay, nbt_decoder, oneplus_native, ...) and native.log are written straight into $L instead
+# programs' logs (nbt_carplay, nbt_decoder, ...) and native.log are written straight into $L instead
 # of RAM, line by line, so they reach a crash or a sudden restart (car 2026-12-07: a graphics driver crash restarted
 # the head unit and the session's logs were gone with the RAM). native_service writes them there (NBT_AA_LOG_DIR) and
 # keeps logs + logs.prev under 20 MB. Decided per service start: /fs/ram3/nbt-aa-logging tells the Logging page.
@@ -173,10 +141,10 @@ else
 fi
 export NBT_AA_VERSION="${V:-unknown}" NBT_AA_SLOT="${S##*/}"
 cd $R
-NBT_VID_DPI=$DPI NBT_VID_INSETS=0,180,0,0 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
+LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
 echo "native_service started pid=$!"
 
-# Android Auto turn-by-turn in the instrument cluster (arrow, distance, street, road shield, lanes; nbt_cluster draws only
+# CarPlay turn-by-turn in the instrument cluster (arrow, distance, street, road shield, lanes; nbt_cluster draws only
 # while the phone guides and yields to the iDrive navigation). Disable: touch $P/cluster-off
 if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
   # stop a running copy first: a running binary cannot be overwritten (car 2026-11-10: "cp: Resource busy")
@@ -230,7 +198,7 @@ fi
       cp /fs/ram3/nbt-aa-plugin.log /fs/ram3/nbt-aa-boot.log $L/ 2>/dev/null
       if test -z "$NBT_AA_LOG_DIR"; then
         cp $R/native.log $L/ 2>/dev/null
-        for k in capture decoder hwvideo carplay nbt_decoder; do
+        for k in carplay nbt_decoder; do
           f=`ls -t $R/$k-*.log 2>/dev/null | sed 1q`
           if test -n "$f"; then cp $f $L/$k-last.log; fi
         done

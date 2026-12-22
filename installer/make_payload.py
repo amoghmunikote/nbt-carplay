@@ -1,16 +1,14 @@
 """Collect the car-tested build outputs into installer/payload (+ manifest.json with SHA-256 per file).
 Usage: python installer/make_payload.py [version]
-       python installer/make_payload.py [version] --built build/qnx-build-<time> [--pem-dir <folder>]
+       python installer/make_payload.py [version] --built build/qnx-build-<time>
 version: as given; without it build_version() (user 2026-12-07): <date>-<commit>+CLEAN or +DIRTY.
-The payload contains binaries and the head-unit TLS identity; it is not committed (see .gitignore) but bundled into the
+The payload contains binaries; it is not committed (see .gitignore) but bundled into the
 release builds. Slots (user 2026-12-06): the files of one version (the real plugin libNbtAndroidAutoMain.so, its XML and
 texts, boot.sh and the programs) are in slot/ and have the target {slot}/<name>, which the installer puts into
 NbtAndroidAutoRT/slot-a or slot-b; plugin/ holds only the loader libNbtAndroidAuto.so and the manifest, the files of
 Plugins/NbtAndroidAuto; rt/ the files shared by both slots (CarPlay's car icon). Rebuild libNbtAndroidAuto.so in the QNX VM after any change to src/idrive/aa_entry_plugin.cpp first.
 --built takes the programs and plugin files from a scripts/build_all.py run instead of the developer's build folders,
-plus nbt_reset (Advanced > Reboot);
-the PEM files (public NBT-AAD head-unit identity) then come from --pem-dir (default: slot/ of an existing payload, rt/
-before the slots, e.g. unpacked from a release ZIP).
+plus nbt_reset (Advanced > Reboot).
 """
 import argparse
 import hashlib
@@ -31,16 +29,9 @@ PROTO = REPO / 'build' / 'native-prototype-20261106' / 'package'
 # (local source, payload name, target path on the car, mode)
 FILES = [
     (ENTRY / 'native_service', 'slot/native_service', SLOT + '/native_service', '700'),
-    (ENTRY / 'oneplus_native', 'slot/oneplus_native', SLOT + '/oneplus_native', '700'),
     (ENTRY / 'nbt_knob', 'slot/nbt_knob', SLOT + '/nbt_knob', '700'),
-    (ENTRY / 'nbt_hwvideo', 'slot/nbt_hwvideo', SLOT + '/nbt_hwvideo', '700'),
-    (ENTRY / 'decode_runner', 'slot/decode_runner', SLOT + '/decode_runner', '700'),
     (ENTRY / 'nbt_cluster', 'slot/nbt_cluster', SLOT + '/nbt_cluster', '700'),
     (PROTO / 'accessory_window', 'slot/accessory_window', SLOT + '/accessory_window', '700'),
-    (PROTO / 'fifo_http', 'slot/fifo_http', SLOT + '/fifo_http', '700'),
-    (PROTO / 'cert.pem', 'slot/cert.pem', SLOT + '/cert.pem', '600'),
-    (PROTO / 'key.pem', 'slot/key.pem', SLOT + '/key.pem', '600'),
-    (PROTO / 'ca.pem', 'slot/ca.pem', SLOT + '/ca.pem', '600'),
     (REPO / 'scripts' / 'nbt-aa-boot.sh', 'slot/boot.sh', SLOT + '/boot.sh', '700'),
     (REPO / 'scripts' / 'nbt-aa-restart.sh', 'slot/restart.sh', SLOT + '/restart.sh', '700'),
     (REPO / 'scripts' / 'nbt-gpu-watch.sh', 'slot/gpu-watch.sh', SLOT + '/gpu-watch.sh', '700'),
@@ -59,15 +50,13 @@ FILES = [
 ]
 
 
-def built_files(built, pem_dir):
+def built_files(built):
     """FILES with the sources replaced by a scripts/build_all.py output folder."""
     programs, resources = built / 'programs', built / 'plugin-resources'
     result = []
     for source, name, target, mode in FILES:
         leaf = Path(name).name
-        if leaf.endswith('.pem'):
-            source = pem_dir / leaf
-        elif leaf.startswith('NbtAndroidAuto'):   # the XML, the manifest, the texts and images
+        if leaf.startswith('NbtAndroidAuto'):   # the XML, the manifest, the texts and images
             source = resources / leaf
         elif leaf.endswith('.sh'):
             pass  # boot.sh, restart.sh, gpu-watch.sh: straight from scripts/
@@ -106,21 +95,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('version', nargs='?', help='the package version (default: build_version())')
     parser.add_argument('--built', type=Path, help='output folder of scripts/build_all.py')
-    parser.add_argument('--pem-dir', type=Path, default=OUT / 'slot' if (OUT / 'slot' / 'cert.pem').is_file() else OUT / 'rt',
-                        help='folder with cert.pem, key.pem, ca.pem')
     parser.add_argument('--decoder', type=Path,
                         help='nbt_decoder to include (decoder mode). Default: the one --built has '
                              '(src/android_auto/decoder/nbt_decoder.c)')
     args = parser.parse_args()
     version = args.version or build_version()
     if args.built:
-        files = built_files(args.built.resolve(), args.pem_dir.resolve())
-        pems = {}
-        for source, name, _, _ in files:   # read the PEMs before OUT is replaced (they may live in it)
-            if name.endswith('.pem'):
-                pems[name] = source.read_bytes()
+        files = built_files(args.built.resolve())
     else:
-        files, pems = FILES, {}
+        files = FILES
         plugin_src = REPO / 'src' / 'idrive' / 'aa_entry_plugin.cpp'
         plugin_bin = ENTRY / 'NbtAndroidAuto' / 'libNbtAndroidAutoMain.so'
         if plugin_bin.stat().st_mtime < plugin_src.stat().st_mtime:
@@ -152,7 +135,7 @@ def main():
         shutil.rmtree(OUT)
     entries = []
     for source, name, target, mode in files:
-        data = pems[name] if name in pems else source.read_bytes()
+        data = source.read_bytes()
         if name.endswith('.sh'):
             data = data.replace(b'\r\n', b'\n')     # the car's shell does not accept CR
         destination = OUT / name
