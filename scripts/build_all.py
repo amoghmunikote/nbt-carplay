@@ -106,7 +106,7 @@ def add_mbedtls(archive):
 
 
 def add_repo_sources(archive):
-    for folder in ("src/android_auto", "src/idrive", "src/carplay"):
+    for folder in ("src/headunit", "src/idrive", "src/carplay"):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
                 archive.add(path.relative_to(ROOT).as_posix(), text(path))

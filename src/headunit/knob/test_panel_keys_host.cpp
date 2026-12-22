@@ -3,7 +3,7 @@
 //     then previous: as many skips as presses, the right way;
 //   - the release (00) and a byte repeated without the release skip nothing; unknown bytes and empty messages nothing;
 //   - the skip goes to the phone only with its session running, our source playing and no call.
-//   g++ -Wall -Wextra -Isrc/android_auto/knob src/android_auto/knob/test_panel_keys_host.cpp -o /tmp/tpk && /tmp/tpk
+//   g++ -Wall -Wextra -Isrc/headunit/knob src/headunit/knob/test_panel_keys_host.cpp -o /tmp/tpk && /tmp/tpk
 #include "panel_keys.hpp"
 #include <stdio.h>
 #include <vector>

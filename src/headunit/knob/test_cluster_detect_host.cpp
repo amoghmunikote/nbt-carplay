@@ -4,7 +4,7 @@
 //   - a 6WB (C01 listed, C04 ResultAck) stays 6WB and is not held up;
 //   - a 6WA without C01 (4355f6b's C03..C0A) is still 6WA; no answers at all is 6WB after a bounded wait;
 //   - an ErrorAck (op 9, discussion 38's F10) counts like the Error (op F); ProcessingAck is no answer.
-//   g++ -Wall -Wextra -Isrc/android_auto/knob src/android_auto/knob/test_cluster_detect_host.cpp -o /tmp/tcd && /tmp/tcd
+//   g++ -Wall -Wextra -Isrc/headunit/knob src/headunit/knob/test_cluster_detect_host.cpp -o /tmp/tcd && /tmp/tcd
 #include "cluster_detect.hpp"
 #include <stdio.h>
 #include <string>

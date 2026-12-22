@@ -13,12 +13,12 @@ Required Notice: Copyright (c) 2026 the NBT Android Auto contributors
 Parts of this project are taken from or based on NBT-AAD by nanaisu,
 <https://github.com/Sq00ky/Supra-iDrive6-Android-Auto>, licensed under the PolyForm Noncommercial License 1.0.0:
 
-- `src/android_auto/knob/ref/` (MOST/DSI client, CCS controller decoding)
-- `src/android_auto/accessory_window.c`
+- `src/headunit/knob/ref/` (MOST/DSI client, CCS controller decoding)
+- `src/headunit/accessory_window.c`
 
 Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 
-The license text is also kept next to the code in [src/android_auto/LICENSE.NBT-AAD.md](src/android_auto/LICENSE.NBT-AAD.md).
+The license text is also kept next to the code in [src/headunit/LICENSE.NBT-AAD.md](src/headunit/LICENSE.NBT-AAD.md).
 
 ## Mbed TLS
 
@@ -33,12 +33,12 @@ download the release archive.
 H.264 decoder and no GPL or non-free parts, licensed under the GNU Lesser General Public License 2.1 or later
 (<https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html>). FFmpeg is not included in this repository; the build
 scripts download that tag, and [scripts/ffmpeg_qnx.py](scripts/ffmpeg_qnx.py),
-[scripts/build_qnx.py](scripts/build_qnx.py) and `src/android_auto/decoder/ffmpeg/` (configuration,
+[scripts/build_qnx.py](scripts/build_qnx.py) and `src/headunit/decoder/ffmpeg/` (configuration,
 list of files with their SHA-256) rebuild the same libraries, so `nbt_decoder` can be relinked against a modified
 FFmpeg. The assembly is built with yasm 1.3.0 (BSD), which is not part of the binaries.
 
 FFmpeg's VDPAU interface is built in (for the car's hardware decoder, `--hw`); it needs libvdpau's header
-`vdpau/vdpau.h`, kept in `src/android_auto/decoder/ffmpeg/vdpau/` under its MIT licence (Copyright (c) 2008-2015
+`vdpau/vdpau.h`, kept in `src/headunit/decoder/ffmpeg/vdpau/` under its MIT licence (Copyright (c) 2008-2015
 NVIDIA Corporation, notice in the file). libvdpau itself is not used.
 
 ## lwIP and Monocypher
@@ -75,7 +75,7 @@ code is included.
 
 ## DejaVu fonts
 
-`src/android_auto/decoder/nbt_panel_font.h` and `src/android_auto/decoder/nbt_notice.font` hold glyph bitmaps
+`src/headunit/decoder/nbt_panel_font.h` and `src/headunit/decoder/nbt_notice.font` hold glyph bitmaps
 rendered from DejaVu Sans and DejaVu Sans Bold (<https://dejavu-fonts.github.io/>). Fonts are (c) Bitstream (see below); DejaVu changes are in public domain.
 Bitstream Vera Fonts Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of
 Bitstream, Inc. Permission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying
@@ -103,14 +103,14 @@ These files are licensed under the GNU General Public License version 3 (see
 [LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt), `SPDX-License-Identifier: GPL-3.0-only`), with the additional
 permission below. They contain no code from NBT-AAD or the rest of this project:
 
-- the decoder `nbt_decoder`: `src/android_auto/decoder/nbt_decoder.c`, `src/android_auto/decoder/ffmpeg/objects.txt`
-  and `src/android_auto/decoder/ffmpeg/sources.txt`, and the FFmpeg build scripts `scripts/ffmpeg_qnx.py` and
+- the decoder `nbt_decoder`: `src/headunit/decoder/nbt_decoder.c`, `src/headunit/decoder/ffmpeg/objects.txt`
+  and `src/headunit/decoder/ffmpeg/sources.txt`, and the FFmpeg build scripts `scripts/ffmpeg_qnx.py` and
   `scripts/build_qnx.py`
-- its hardware decoding path: `src/android_auto/decoder/nbt_hwdec.h`
-- its trip computer box: the icons in `src/android_auto/decoder/nbt_panel_font.h` (the glyph bitmaps rendered from
+- its hardware decoding path: `src/headunit/decoder/nbt_hwdec.h`
+- its trip computer box: the icons in `src/headunit/decoder/nbt_panel_font.h` (the glyph bitmaps rendered from
   DejaVu Sans stay under the DejaVu / Bitstream Vera font license, see [DejaVu fonts](#dejavu-fonts)) and their
   generator `scripts/gen_panel_font.py`
-- its stability notice: `src/android_auto/decoder/nbt_notice.h`, `src/android_auto/decoder/nbt_boot_picture.h`, the
+- its stability notice: `src/headunit/decoder/nbt_notice.h`, `src/headunit/decoder/nbt_boot_picture.h`, the
   generator `scripts/gen_notice_font.py` (the glyphs in `nbt_notice.font` stay under the DejaVu / Bitstream Vera
   font license, see [DejaVu fonts](#dejavu-fonts)) and the emulator's `scripts/emulator/notice_emu.c`
 - `src/idrive/reboot/nbt_reset.c`, `src/idrive/reboot/hsfz.h`
@@ -118,7 +118,7 @@ permission below. They contain no code from NBT-AAD or the rest of this project:
 - the CarPlay work: everything in `src/carplay/` (`nbt_carplay`, its parts and host tests, `lwip_port/`, the probe),
   `scripts/mbedtls_empty_name.py`, `scripts/carplay_deps.py`, `scripts/carplay_test.py`
 
-The other files in `src/android_auto/decoder/ffmpeg/` (`config.h`, `config.asm`, `avconfig.h`, `ffversion.h`) are
+The other files in `src/headunit/decoder/ffmpeg/` (`config.h`, `config.asm`, `avconfig.h`, `ffversion.h`) are
 generated by FFmpeg's configure and stay under FFmpeg's license (LGPL 2.1 or later); `vdpau/vdpau.h` and
 `vdpau/vdpau_x11.h` stay under libvdpau's MIT license (see [FFmpeg](#ffmpeg)).
 

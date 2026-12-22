@@ -6,7 +6,7 @@
 //   - an outgoing call (no ring before it) is not held up; nor is a call long after an earlier ring;
 //   - a car that never takes 093 out: asked 2 s after the release, not never;
 //   - the ring's focus still up or releasing: never.
-//   g++ -Wall -Wextra -Isrc/android_auto/knob src/android_auto/knob/test_call_after_ring_host.cpp -o /tmp/tcr && /tmp/tcr
+//   g++ -Wall -Wextra -Isrc/headunit/knob src/headunit/knob/test_call_after_ring_host.cpp -o /tmp/tcr && /tmp/tcr
 #include "call_after_ring.hpp"
 #include <stdio.h>
 

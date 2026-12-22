@@ -87,7 +87,7 @@ done
 # connection, so this copy only matters for older native_service builds)
 rm -f $R/gate.mode
 if test -e $P/gate-on; then touch $R/gate.mode; echo 'gate on'; fi
-# nbt_decoder (FFmpeg or the car's hardware decoder, the car's video path, src/android_auto/decoder) shows the picture,
+# nbt_decoder (FFmpeg or the car's hardware decoder, the car's video path, src/headunit/decoder) shows the picture,
 # at 60 fps. touch $P/decoder.30fps = 30 fps, $P/decoder.args = extra arguments, $P/decoder.stale = ms without a picture
 # before its window hides (default 5000). In $R, decoder.mode and decoder.60fps tell native_service and nbt_knob.
 # A running nbt_decoder (decoder.pid, native_service) outlives service restarts (2026-11-24: its car stream works once per

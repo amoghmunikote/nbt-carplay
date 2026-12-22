@@ -754,7 +754,7 @@ int main(int argc, char** argv)
 
     /* ---- mode switches (files in the runtime directory) ---- */
     gate = access("gate.mode", F_OK) == 0;
-    /* decoder mode: the picture is decoded and shown by nbt_decoder (src/android_auto/decoder: the car's hardware
+    /* decoder mode: the picture is decoded and shown by nbt_decoder (src/headunit/decoder: the car's hardware
      * H.264 decoder or FFmpeg on the CPU, shown through the car's INvVideo in iDrive's EARLYVIDEO window); the window
      * hides itself while /fs/ram3/nbt-aa-hidden exists. decoder.args: extra arguments for nbt_decoder (one line, after
      * ours). */

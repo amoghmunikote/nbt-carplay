@@ -4,7 +4,7 @@
 //     on the distance bar, and an exit back towards the car lay on the way in;
 //   - every maneuver number, every roundabout angle and exit list, on the 6WB and on the 6WA: all points in the box;
 //   - left and right are mirror images, and an arrow is not shrunk to nothing.
-//   g++ -std=gnu++0x -Wall -Wextra -Isrc/android_auto/knob src/android_auto/knob/test_cluster_arrows_host.cpp -o /tmp/tca && /tmp/tca
+//   g++ -std=gnu++0x -Wall -Wextra -Isrc/headunit/knob src/headunit/knob/test_cluster_arrows_host.cpp -o /tmp/tca && /tmp/tca
 #include "cluster_arrows.hpp"
 #include <stdio.h>
 

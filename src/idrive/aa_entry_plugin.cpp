@@ -461,7 +461,7 @@ void* autostartThread(void*) { launchService(); return 0; }
 // removes it when the slot is complete, and the slot is not proven.
 // The stability notice (user 2026-12-11): during those 2 minutes nbt_decoder shows "Checking new version for stability
 // (m:ss)..." in red over iDrive and over the phone's picture, then "Successfully validated..." in green for 10 s
-// (src/android_auto/decoder/nbt_decoder.c, "the stability notice"). kNoticeFile tells it which and until when, in
+// (src/headunit/decoder/nbt_decoder.c, "the stability notice"). kNoticeFile tells it which and until when, in
 // CLOCK_MONOTONIC seconds (the same clock in every process): "checking <end>" or "validated <end>". No file: nothing
 // to show. In RAM, so a reboot ends it.
 const char* const kNoticeFile="/fs/ram3/nbt-aa-notice";

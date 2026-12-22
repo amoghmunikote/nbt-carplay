@@ -97,7 +97,7 @@ def main():
     parser.add_argument('--built', type=Path, help='output folder of scripts/build_all.py')
     parser.add_argument('--decoder', type=Path,
                         help='nbt_decoder to include (decoder mode). Default: the one --built has '
-                             '(src/android_auto/decoder/nbt_decoder.c)')
+                             '(src/headunit/decoder/nbt_decoder.c)')
     args = parser.parse_args()
     version = args.version or build_version()
     if args.built:
@@ -114,8 +114,8 @@ def main():
         files = list(files) + [(args.decoder, 'slot/nbt_decoder', SLOT + '/nbt_decoder', '700')]
         print('including', args.decoder, '(decoder mode)')
         # the stability notice's font (user 2026-12-11): a file next to nbt_decoder, read by it only while a new
-        # version is being checked (src/android_auto/decoder/nbt_notice.h)
-        font = REPO / 'src' / 'android_auto' / 'decoder' / 'nbt_notice.font'
+        # version is being checked (src/headunit/decoder/nbt_notice.h)
+        font = REPO / 'src' / 'headunit' / 'decoder' / 'nbt_notice.font'
         files = list(files) + [(font, 'slot/nbt_notice.font', SLOT + '/nbt_notice.font', '644')]
     carplay = args.built.resolve() / 'programs' / 'nbt_carplay' if args.built else None
     if carplay and carplay.is_file():

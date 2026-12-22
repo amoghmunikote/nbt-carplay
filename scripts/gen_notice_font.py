@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate src/android_auto/decoder/nbt_notice.font: DejaVu Sans Bold as 8-bit coverage bitmaps for nbt_decoder's
+"""Generate src/headunit/decoder/nbt_notice.font: DejaVu Sans Bold as 8-bit coverage bitmaps for nbt_decoder's
 stability notice (the first 2 minutes of a newly installed version, user 2026-12-11), larger than the trip box's font
 (nbt_panel_font.h, scripts/gen_panel_font.py) so it reads easily from the driver's seat.
 
@@ -42,5 +42,5 @@ out = bytearray(b"NBTF") + bytes([1, height, ascent, len(chars)])
 for advance, left, width, offset in glyphs:
     out += struct.pack("<bbBBI", advance, left, width, 0, offset)
 out += struct.pack("<I", len(data)) + data
-(ROOT / "src/android_auto/decoder/nbt_notice.font").write_bytes(bytes(out))
+(ROOT / "src/headunit/decoder/nbt_notice.font").write_bytes(bytes(out))
 print("%d glyphs, %d bytes, height %d" % (len(chars), len(data), height))

@@ -27,22 +27,22 @@ settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/
 
 | Program | Sources | Notes |
 |---|---|---|
-| `native_service` | `android_auto/nbt_native_service.c` | Start here: the file header explains the whole session flow and the mode files. |
+| `native_service` | `headunit/nbt_native_service.c` | Start here: the file header explains the whole session flow and the mode files. |
 | `nbt_carplay` | `carplay/` | CarPlay. |
-| `accessory_window` | `android_auto/accessory_window.c` | Adapted from NBT-AAD. |
-| `nbt_knob` | `android_auto/knob/nbt_knob.cpp` + `knob/ref/` | |
-| `nbt_decoder` | `android_auto/decoder/nbt_decoder.c` + FFmpeg 2.8.22 (`decoder/ffmpeg/`, `scripts/ffmpeg_qnx.py`, `scripts/build_qnx.py`) | |
-| `nbt_cluster` | `android_auto/knob/nbt_cluster.cpp` + `knob/ref/` | |
+| `accessory_window` | `headunit/accessory_window.c` | Adapted from NBT-AAD. |
+| `nbt_knob` | `headunit/knob/nbt_knob.cpp` + `knob/ref/` | |
+| `nbt_decoder` | `headunit/decoder/nbt_decoder.c` + FFmpeg 2.8.22 (`decoder/ffmpeg/`, `scripts/ffmpeg_qnx.py`, `scripts/build_qnx.py`) | |
+| `nbt_cluster` | `headunit/knob/nbt_cluster.cpp` + `knob/ref/` | |
 | `libNbtAndroidAutoMain.so` | `idrive/aa_entry_plugin.cpp`, `idrive/nbt_image_abi.hpp`, `idrive/NbtAndroidAuto.xml`, `idrive/make_aa_entry_resources.py` | The plugin, in a slot. Links against two libraries from the head unit (see DEVELOPMENT.md). |
 | `libNbtAndroidAuto.so` | `idrive/aa_loader.c`, `idrive/NbtAndroidAuto.manifest` | The loader iDrive loads: picks the slot, the USB stick, the broken mark; no library named. |
 
-`android_auto/knob/ref/` is the MOST/DSI client and iDrive controller decoder from NBT-AAD (PolyForm Noncommercial,
+`headunit/knob/ref/` is the MOST/DSI client and iDrive controller decoder from NBT-AAD (PolyForm Noncommercial,
 notices kept in every file), adapted to this NBT.
 
 ## Tests and diagnostics (VM)
 
-- `carplay/test_*_host.c`, `android_auto/knob/test_*_host.cpp`, `android_auto/decoder/test_*_host.c`: host tests.
-- `android_auto/usb_inventory.c`, `connection_inventory.c`: read-only diagnostics used while
+- `carplay/test_*_host.c`, `headunit/knob/test_*_host.cpp`, `headunit/decoder/test_*_host.c`: host tests.
+- `headunit/usb_inventory.c`, `connection_inventory.c`: read-only diagnostics used while
   exploring the head unit.
 - `idrive/check_plugin.c`: loads a plugin library in the VM to check its symbols, without starting it.
 - `hello_nbt.c`: toolchain smoke test (`build.cmd`).

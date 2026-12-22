@@ -380,7 +380,7 @@ def compile_all(b, work, out, hmi_libs):
         return (out / name).as_posix()
 
     w = work
-    a = w / "src" / "android_auto"
+    a = w / "src" / "headunit"
     tlsinc = ["-I" + (w / "mbedtls-3.6.7/include").as_posix()]
     tlslibs = [(w / "mbedtls-3.6.7/library" / n).as_posix() for n in ("libmbedtls.a", "libmbedx509.a",
                                                                      "libmbedcrypto.a")]

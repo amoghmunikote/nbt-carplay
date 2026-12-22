@@ -6,7 +6,7 @@ expect, don't change them for the emulator).
 In the car the controller sends its events on MOST, FBlock E5 instance 01 (the older CCS protocol): C10 knob turns,
 C20 keys {01, 1D, counter, status 1 pressed / 0 released, tilt 1 up 2 right 4 down 8 left, cluster 00 hard keys /
 1D tilt / 1E knob, sensor (hard key bit: 01 MENU, 02 BACK, 04 OPTION, 08 COM, 10 MEDIA, 20 NAV, 40 TEL)}
-(nbt_knob's decoder, src/android_auto/knob/ref/car/ccs_decoder.hpp). iDrive and nbt_knob both receive them. The
+(nbt_knob's decoder, src/headunit/knob/ref/car/ccs_decoder.hpp). iDrive and nbt_knob both receive them. The
 emulator's viewer instead posts its keys into HmiMain3D's own input queue ("keyboard HAL"), which nothing else sees.
 Its sources already have a controller on MOST (native_controls.NativeCcsPeripheral, sent through mtp2most), with the
 knob, push, BACK, OPTION and MENU. Imported by scripts/emulator.py's viewer start, this:

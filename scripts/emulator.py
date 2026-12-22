@@ -53,7 +53,7 @@ So, as for the NBT project's main-menu badge (2026-12-06), a copy of its GL brid
 /fs/ram3/nbt-overlay.bin to its Windows renderer, which lays it over iDrive's frame. The bridge is built from the
 emulator's sources with its Zig toolchain into local/emulator/bridge/ (the renderer needs ANGLE's import libraries,
 made here from its DLLs, and the Khronos EGL / GLES2 headers, fetched once into local/emulator/angle/). The picture
-comes from nbt_notice (scripts/emulator/notice_emu.c: nbt_decoder's drawing, src/android_auto/decoder/nbt_notice.h;
+comes from nbt_notice (scripts/emulator/notice_emu.c: nbt_decoder's drawing, src/headunit/decoder/nbt_notice.h;
 nbt_decoder itself, FFmpeg included, made the image too large to boot, emulator 2026-12-11): the box as the car shows
 it alone over iDrive (NBT_EMULATOR_NOTICE_LOOK=picture: as over the phone's picture), its lines (NBT_NOTICE) and the
 overlay thread's (NBT_OVERLAY) in serial_com1.log. Every emulator start is a version's first one (its RAM disk is new), so
@@ -101,7 +101,7 @@ KHRONOS = {"EGL/egl.h": "EGL-Registry/main/api/EGL/egl.h",
            "GLES2/gl2platform.h": "OpenGL-Registry/main/api/GLES2/gl2platform.h"}
 OVERLAY_FILE = "/fs/ram3/nbt-overlay.bin"  # scripts/emulator/overlay_guest.c
 # the stability notice's font (nbt_notice.h; in the car a file in the slot, next to nbt_decoder), for nbt_notice
-NOTICE_FONT = ("src/android_auto/decoder/nbt_notice.font", "/boot/aa/nbt_notice.font")
+NOTICE_FONT = ("src/headunit/decoder/nbt_notice.font", "/boot/aa/nbt_notice.font")
 # the emulator's own guest programs and ours it runs (QNX toolchain, scripts/build_qnx.py's flags): name -> source,
 # path in the image. nbt_reset (src/idrive/reboot) is copied into slot a as the installer puts it.
 GUEST = {"nbt_hmi_start": ("scripts/emulator/hmi_start.c", "/boot/aa/nbt_hmi_start", []),
@@ -109,10 +109,10 @@ GUEST = {"nbt_hmi_start": ("scripts/emulator/hmi_start.c", "/boot/aa/nbt_hmi_sta
          "nbt_reset": ("src/idrive/reboot/nbt_reset.c", "/boot/aa/nbt_reset", ["-lsocket"]),
          "sh_wrapper": ("scripts/emulator/sh_wrapper.c", "/boot/aa/sh_wrapper", ["-static"]),
          "nbt_notice": ("scripts/emulator/notice_emu.c", "/boot/aa/nbt_notice",
-                        ["-I" + str(ROOT / "src/android_auto/decoder")])}
+                        ["-I" + str(ROOT / "src/headunit/decoder")])}
 KNOB = "/boot/aa/nbt_knob"
 EMULATED_PHONE = "carplay"                # the session nbt-aa-state says runs: carplay or none
-# the session's stages as the programs write them (src/android_auto/nbt_native_service.c, src/carplay/*.c),
+# the session's stages as the programs write them (src/headunit/nbt_native_service.c, src/carplay/*.c),
 # in their order; "ready" last
 EMULATED_STEPS = {
     "carplay": ["iPhone found: starting the picture decoder", "CarPlay: starting",
@@ -355,7 +355,7 @@ def build_knob(folder):
     import build_qnx
     build_qnx.use_toolchain()
     folder.mkdir(parents=True, exist_ok=True)
-    knob_dir = ROOT / "src/android_auto/knob"
+    knob_dir = ROOT / "src/headunit/knob"
     ref = [str(knob_dir / "ref/dsi_client.cpp"), str(knob_dir / "ref/most/client.cpp")]
     knob = folder / "nbt_knob"
     subprocess.run([build_qnx.tool("qcc"), *build_qnx.CXX, "-Iref", "nbt_knob.cpp", *ref, "ref/car/ccs_input.cpp",

@@ -4,13 +4,13 @@
  * notice_emu.c - emulator only: the stability notice (user 2026-12-11) for the emulator's overlay. In the car
  * nbt_decoder draws it into its video window (nbt_decoder.c, "the stability notice"); the emulator has no video
  * window, and nbt_decoder (FFmpeg included) made its boot image too large to boot. So this draws the same picture with
- * the same code (src/android_auto/decoder/nbt_notice.h) into /fs/ram3/nbt-overlay.bin, which overlay_guest.c lays over
+ * the same code (src/headunit/decoder/nbt_notice.h) into /fs/ram3/nbt-overlay.bin, which overlay_guest.c lays over
  * iDrive's frame. Built and started by scripts/emulator.py (QNX toolchain).
  *
  *   nbt_notice [--look idrive|picture] [--to FILE] [--font FILE]
  *     --look  as the car shows it alone over iDrive (default) or over the phone's picture
  *     --to    default /fs/ram3/nbt-overlay.bin
- *     --font  the notice's font (src/android_auto/decoder/nbt_notice.font), default nbt_notice.font
+ *     --font  the notice's font (src/headunit/decoder/nbt_notice.font), default nbt_notice.font
  */
 #include <fcntl.h>
 #include <signal.h>
