@@ -120,6 +120,17 @@ static int openMode() {
     return 1;
 }
 
+// the session's picture is about to come (nbt_carplay's stage, cp_step). "running" is said as soon as the iPhone is on
+// Bluetooth, about 12 s before: CarPlay opened then showed iDrive's page without a picture (car 2026-12-22)
+static bool pictureComes() {
+    char b[64] = {0};
+    if (FILE* f = fopen(NBT_RAM_STEP, "r")) {
+        if (!fgets(b, sizeof(b), f)) b[0] = 0;
+        fclose(f);
+    }
+    return !strncmp(b, "ready", 5) || strstr(b, "waiting for the picture") != 0;
+}
+
 // main thread, every 200 ms: a session that starts (see kSessionDone)
 void favouritesIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();
@@ -142,6 +153,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
         }
         if (d[0] && (unsigned)strtoul(d, 0, 10) == session) return;   // this session was taken already
     }
+    if (!pictureComes()) return;
     pthread_mutex_lock(&g_backMx);
     const uint16_t dst = g_hmiDev, src = g_hmiSrc;
     pthread_mutex_unlock(&g_backMx);

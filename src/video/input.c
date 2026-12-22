@@ -17,8 +17,10 @@ static void nal_unit(const uint8_t* nal, size_t len)
     if (len <= head)
         return;
     const int type = nal[head] & 0x1f;
-    if (type == 12)
-        return;   /* filler */
+    if (type == 12) {   /* CP_ALIVE (nbt_sn_readback.h), once a second: a still screen sends no pictures, the last one stays */
+        g_win.alive_at = now_ms();
+        return;
+    }
     const int slice = type == 1 || type == 5;
     if (g_au_slices && ((type >= 6 && type <= 9) || (type >= 14 && type <= 18) ||
                         (slice && len > head + 1 && (nal[head + 1] & 0x80)))) {

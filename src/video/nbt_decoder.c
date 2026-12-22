@@ -35,6 +35,7 @@ static int run(void)
         say("input: writer closed, %lu pictures so far; window hidden until the next session", g_stat.total);
         g_win.shown = 0;
         g_win.last_picture = 0;
+        g_win.alive_at = 0;
         g_win.stale_said = 0;
         if (g_car.ready)
             window_set(0);

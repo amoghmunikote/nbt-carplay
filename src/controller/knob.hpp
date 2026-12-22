@@ -324,7 +324,7 @@ const char* const kFavDone = NBT_RAM_FAV_DONE;                          // the f
 // only starts after the driver opened our page, which then is on screen already
 const char* const kFavOff = NBT_SET_GATE_ON;
 // A phone session starts (until then "start at boot", once per boot): each session native_service
-// starts (session=N in /fs/ram3/nbt-cp-state, once it says state=running) is taken once; the number taken is kept in
+// starts (session=N in /fs/ram3/nbt-cp-state, state=running, and its picture about to come) is taken once; the number taken is kept in
 // kSessionDone, so a restarted nbt_knob does not take the same session again.
 //   - "Open when connected" (Advanced, open-on-connect in the package: "never", "always"; none = "At startup", the
 //     first session of this boot, as start at boot did): the show request. Not with "Connect automatically" unticked

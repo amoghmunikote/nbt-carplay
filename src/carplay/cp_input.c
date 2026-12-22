@@ -18,7 +18,7 @@
  *   voice (84, the steering wheel button while CarPlay is on screen) -> Siri
  *   phone button (79, HEADSETHOOK; Android Auto drops it) -> the telephony HID (then 0): hook switch while a call
  *   rings or is held (answer / resume), drop while one is dialled or active (end); without a call nothing.
- *   Not while the car's own telephone has the call (nbt_knob: /fs/ram3/nbt-cp-call while its call connection is up):
+ *   Not while the car's own telephone has the call (nbt_knob: /fs/ram3/nbt-cp-car-call while its call connection is up):
  *   then iDrive answers / ends it over Bluetooth on the same button (car 2026-12-01: a call answered or made over
  *   CarPlay went to CarPlay, whose microphone the car's telephone holds during its call: no sound after ~4 s, no
  *   microphone; answered or made in iDrive, the call stays on Bluetooth and works)
@@ -209,7 +209,7 @@ static void line(const char* l)
         }
         break;
     case 79:
-        if (value && access("/fs/ram3/nbt-cp-call", F_OK) == 0)
+        if (value && access("/fs/ram3/nbt-cp-car-call", F_OK) == 0)
             say("input: phone button, call %d: the car's telephone has it, iDrive answers / ends it", g_call_status);
         else if (value) {
             const int st = g_call_status;

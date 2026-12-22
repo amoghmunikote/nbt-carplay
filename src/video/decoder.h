@@ -22,7 +22,7 @@
  *            any copy on the CPU (nbt_hwdec.h). If the car refuses the decoder at the start, the CPU path takes over;
  *            if hardware decoding keeps failing later, the program writes decoder.hwfail into the current folder and
  *            ends (native_service then starts the next session without --hw)
- * Files: decoder.stale in the current folder (ms without a new picture before the window is hidden, default 5000,
+ * Files: decoder.stale in the current folder (ms without a new picture or CP_ALIVE before the window is hidden, default 5000,
  *   0 = never); in /var/opt/hmi/data/rw/NbtAppleCarplayRT: decoder.timeout (NV_NMSDK_TASK_TIMEOUT_MS, default 3000),
  *   decoder.repeat (ms without a new picture before the last one is handed to the car again, default 50, 0 = never).
  *
@@ -184,6 +184,7 @@ extern clockid_t g_wait_clock;
 struct g_win_t {
     volatile int shown;   /* -1 not set yet */
     long long refresh_at, hide_from, last_picture, state_read, stopped_since;
+    long long alive_at;  /* the last "the phone is there" of nbt_carplay (CP_ALIVE): a still picture stays */
     long long away_at;   /* the last moment our page was not on the screen (nbt_picture_stale.h) */
     int running, stale_said;
 };

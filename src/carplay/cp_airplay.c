@@ -2221,7 +2221,7 @@ static void handle(struct session* s, const struct request* q, struct response* 
     }
     if (!strcmp(q->method, "RECORD")) {
         say("airplay: RECORD");
-        cp_step(STEP_PICTURE, "CarPlay: waiting for the picture");
+        cp_step(STEP_PICTURE, "CarPlay: waiting for the picture");   /* nbt_knob opens CarPlay at this text (resume.cpp) */
         return;
     }
     if (!strcmp(q->method, "TEARDOWN")) {

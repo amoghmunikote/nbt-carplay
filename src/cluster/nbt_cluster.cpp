@@ -1773,7 +1773,11 @@ int boxes(bool sixWb) {
     return found ? 0 : 1;
 }
 
+int classicHudMain(int argc, char** argv);   // hud_classic.cpp
+
 int main(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i)   // the classic head-up display instead of everything here
+        if (!strcmp(argv[i], "--topframe-hud")) return classicHudMain(argc, argv);
     long seconds = 0;
     bool demo = false, frames = false, doBench = false, doBench2 = false, doMapDemo = false; unsigned mapInst = 0x21;
     int forceCluster = 0;   // 0 auto, 1 = 6WA, 2 = 6WB

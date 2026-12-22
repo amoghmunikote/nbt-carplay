@@ -7,7 +7,9 @@
  *   1. wait for the USB Wi-Fi stick (TP-Link TL-WN725N); without it there is no CarPlay
  *   2. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
  *   3. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the stick)
- *   4. run one nbt_carplay session, until the iPhone goes, the stick is unplugged or the session fails
+ *   4. run one nbt_carplay session, until the iPhone goes, the stick is unplugged, the head unit sleeps or the session
+ *      fails
+ * While the head unit sleeps (car off, display off) all of the wireless programs are stopped, so the iPhone is let go.
  * nbt_knob (iDrive controller) runs for the whole service life. A cable only charges the iPhone
  * (accessory_window keeps iDrive's own iPod driver off it).
  *
@@ -596,6 +598,40 @@ static void wireless_down(const char* why)
     unlink(NBT_RAM_BT_WAIT);
 }
 
+/* ---- the head unit asleep ------------------------------------------------------------------------------------------- */
+
+/* The HMI plugin keeps CDS driving.keyPosition in this file: {"keyPosition":{"running":1,"starting":0,"accessory":1}}.
+ * accessory 0 = iDrive shuts its display down (car 2026-12-22: "ReadyForShutdown" in its log at the same moment); the
+ * programs here run on for a while. ASLEEP_MS: not for a short drop. Unknown or unreadable (it is rewritten in place) =
+ * as before, at first awake. */
+#define ASLEEP_MS 3000
+
+static int asleep(void)
+{
+    static int off, said;
+    static long long since;
+    char text[160];
+    const char* p;
+    int now_asleep;
+    FILE* f = fopen(NBT_RAM_KEYPOSITION, "r");
+    if (f) {
+        const size_t n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[n] = 0;
+        p = strstr(text, "\"accessory\":");
+        if (p && (p[12] == '0' || p[12] == '1')) {
+            if (p[12] == '0' && !off)
+                since = ms();
+            off = p[12] == '0';
+        }
+    }
+    now_asleep = off && ms() - since >= ASLEEP_MS;
+    if (now_asleep != said)
+        printf("[native] the head unit %s\n", now_asleep ? "sleeps: CarPlay disconnected until it wakes" : "is awake again");
+    said = now_asleep;
+    return now_asleep;
+}
+
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
 
 int main(int argc, char** argv)
@@ -792,6 +828,12 @@ int main(int argc, char** argv)
             sleep(1);
             continue;
         }
+        if (asleep()) {
+            wireless_down("the head unit sleeps");
+            report("waiting_for_phone", session);
+            sleep(1);
+            continue;
+        }
         if (!stick_ready()) {
             if (!g_stick_since)
                 wireless_down("no Wi-Fi stick");
@@ -832,7 +874,7 @@ int main(int argc, char** argv)
          * BT_WAIT file there while it waits for one */
         report("connecting", session);
         next_look = ms() + 2000;
-        while (!stopping && alive(&carplay) && alive(&ndec)) {
+        while (!stopping && alive(&carplay) && alive(&ndec) && !asleep()) {
             const int waits = access(NBT_RAM_BT_WAIT, F_OK) == 0;
             waited |= waits;
             if ((waited && !waits) != up) {

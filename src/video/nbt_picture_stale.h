@@ -8,6 +8,7 @@
  * last picture alone (until 2026-12-14), every return after more than 5 s showed the page underneath until the key
  * frame came (0.07 to 1 s in the logs of 11 cars), and a return after a little less showed the picture, took it away
  * and showed it again.
+ * last_picture: the last picture or, when later, the phone's last sign of life (CP_ALIVE): a still screen sends none.
  * stale_ms 0 = never. All times in ms on one clock; away_at 0 = the page has not been away.
  */
 #pragma once
