@@ -1,6 +1,6 @@
 /* QNX kernel-only connection inventory: no device opens, messages or fd names.
  * Avoids pidin fds / io_fdinfo calls into potentially unresponsive services.
- * API: QNX 6.5 ConnectServerInfo documentation (see ANDROID-AUTO.md).
+ * API: QNX 6.5 ConnectServerInfo documentation.
  * A connection is evidence of a client, NOT proof of exclusive ownership.
  */
 #include <sys/neutrino.h>

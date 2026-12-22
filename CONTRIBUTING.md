@@ -27,15 +27,11 @@ starts in [Discussions](../../discussions):
 
 ## Where help is needed
 
-1. **Android Auto audio.** Today music goes over Bluetooth. The plan and current findings are in
-   [docs/AA-AUDIO-PLAN.md](docs/AA-AUDIO-PLAN.md) (audio source switching over MOST, like the video path).
-2. **Build automation.** `scripts/build_all.py` builds everything with the QNX toolchain, CI on each push (see
+1. **Build automation.** `scripts/build_all.py` builds everything with the QNX toolchain, CI on each push (see
    [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
-3. **Other cars and NBT software levels**, and possibly NBT Evo (different DSI library).
-4. **Latency**: the Cinemo HTTP buffer adds controller delay. Hardware decoding (`-wd 1`) was tried and made it worse
-   (larger io-nme queue), see the comment in `src/android_auto/nbt_decode_runner.c`.
-5. **Signed release builds** (Windows code signing, macOS notarization).
-6. **Lane guidance** in the cluster has not been seen with a real phone yet.
+2. **Other cars and NBT software levels**, and possibly NBT Evo (different DSI library).
+3. **Signed release builds** (Windows code signing, macOS notarization).
+4. **Lane guidance** in the cluster has not been seen with a real phone yet.
 
 ## Before you start
 

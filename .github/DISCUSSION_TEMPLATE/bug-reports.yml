@@ -15,7 +15,6 @@ body:
       label: Area
       options:
         - CarPlay
-        - Android Auto
         - Picture
         - Sound
         - Phone calls and microphone

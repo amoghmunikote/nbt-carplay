@@ -25,7 +25,6 @@ check: there, red cross: missing) and stops. CI takes the same files from `local
 | `QNX650\` | the QNX SDP 6.5.0 toolchain, unless it is installed in `C:\QNX650` |
 | `qnxconfig\` | its license, unless it is installed in `C:\Program Files (x86)\QNX Software Systems` |
 | `hmi-libs\libAppFramework.A.so`, `hmi-libs\libCoreFramework.A.so` | the two HMI libraries from your car |
-| `pem\cert.pem`, `pem\key.pem`, `pem\ca.pem` | the Android Auto TLS identity, for the installer payload |
 | `password.txt` | the car's SSH password, for `--install` |
 
 Set the SSH shortcut of [WORKFLOW.md](WORKFLOW.md#ssh-shortcut) (`%CAR%`) for the commands below, and run them in
@@ -71,25 +70,6 @@ mkdir local\hmi-libs
 %CAR% "cat /opt/hmi/lib/libCoreFramework.A.so" > local\hmi-libs\libCoreFramework.A.so
 ```
 
-### `pem\`: the Android Auto identity
-
-The three files are in `payload/rt/` of an official release of the project this fork is based on, e.g.
-[NBT-AndroidAuto-Python-2026.11.28.zip](https://github.com/JayJay3071/nbt-android-auto/releases/download/v2026.11.28/NBT-AndroidAuto-Python-2026.11.28.zip)
-from [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto/releases).
-
-1. Download it:
-```
-curl -L -o local\jayjay.zip https://github.com/JayJay3071/nbt-android-auto/releases/download/v2026.11.28/NBT-AndroidAuto-Python-2026.11.28.zip
-```
-2. Make the folder:
-```
-mkdir local\pem
-```
-3. Take the three files out of it:
-```
-tar -xf local\jayjay.zip -C local\pem --strip-components=3 NBT-AndroidAuto-Python-2026.11.28/payload/rt/cert.pem NBT-AndroidAuto-Python-2026.11.28/payload/rt/key.pem NBT-AndroidAuto-Python-2026.11.28/payload/rt/ca.pem
-```
-
 ### `password.txt`: the car's SSH password
 
 For `--install`, which installs on the car without asking. The first line is the root password, usually `ts&SK412`:
@@ -99,8 +79,7 @@ echo ts^&SK412>local\password.txt
 
 ### Fetched by the build itself
 
-Once, into `local\`: NBT-AAD at commit 41975f2 (`reference-nbt-aad\`; keep it unmodified, the build applies our
-changes to a copy), Mbed TLS, FFmpeg (its compiled libraries are kept in `ffmpeg-lib-<key>\` and reused), yasm, the
+Once, into `local\`: Mbed TLS, FFmpeg (its compiled libraries are kept in `ffmpeg-lib-<key>\` and reused), yasm, the
 CarPlay libraries, and MinGit 2.56.1 (`mingit-2.56.1\`: Git for Windows' portable build, used for every git call of
 the build). All are pinned and checked (commit, SHA-256); nothing is installed. yasm (`yasm-1.3.0-win64.exe`) needs the
 Visual C++ 2010 x64 runtime (`MSVCR100.dll`); without it the build stops with that message instead of building
@@ -132,7 +111,7 @@ programs, the plugin resources and the build log as an artifact (the run's page,
 `local/` from one encrypted archive, `local.7z`, and runs `scripts/build_all.py`, as on a PC.
 
 `local.7z` holds the files of [The local folder](#the-local-folder) (not in the repository; at the top of the
-archive or in one folder): `QNX650\`, `qnxconfig\`, `hmi-libs\`, `pem\` and `password.txt`. An installed toolchain and license are copied into `local\` first (the `robocopy` lines
+archive or in one folder): `QNX650\`, `qnxconfig\`, `hmi-libs\` and `password.txt`. An installed toolchain and license are copied into `local\` first (the `robocopy` lines
 above). Packed in `local\` with 7-Zip into `local.7z` next to it (ignored by git), AES-encrypted, file names hidden too
 (`-mhe=on`; `-p` asks for the password):
 
@@ -140,7 +119,7 @@ above). Packed in `local\` with 7-Zip into `local.7z` next to it (ignored by git
 cd local
 ```
 ```
-"C:\Program Files\7-Zip\7z.exe" a -mhe=on -p ..\local.7z QNX650 qnxconfig hmi-libs pem password.txt
+"C:\Program Files\7-Zip\7z.exe" a -mhe=on -p ..\local.7z QNX650 qnxconfig hmi-libs password.txt
 ```
 
 Upload it where the runner can download it, e.g. as an asset of a release. To use it on a PC: extract it into
@@ -153,7 +132,7 @@ Actions > Secrets):
 | `RES_7Z_PASSWORD` | its password |
 
 On the default branch the workflow also publishes a release `v<date>.<run number>-<first 8 characters of the commit>`:
-the Windows installer `NBT-AndroidAuto-Installer-<version>.exe` (one file, the payload inside; built with
+the Windows installer `NBT-CarPlay-Installer-<version>.exe` (one file, the payload inside; built with
 `installer/build_windows.ps1`), the Python installer (`nbt_aa_installer.py`, `requirements.txt`, its README and
 the `payload/` made by `installer/make_payload.py --built`) as one ZIP, and `SHA256SUMS.txt`. The description links every commit since the previous release of the workflow.
 GitHub adds the source archives to every release itself.
@@ -193,7 +172,7 @@ CPU). It prints how long each part took and leaves:
 - `build/qnx-build-<time>/plugin-resources/` - plugin XML, manifest and the text/image ZIPs
 - `build/qnx-build-<time>/build.log` - every compiler command and its output, with the comparison table
 - `build/qnx-build-<time>/work/` - the sources as they were compiled
-- `installer/payload/` - the installer payload, with the three `.pem` files in `local\pem\`
+- `installer/payload/` - the installer payload
 
 ### Testing the menus in the BMW NBT Emulator
 
@@ -246,7 +225,7 @@ Or set the folder once (`set NBT_EMULATOR=D:\BMW-NBT-Emulator`) and pass `--emul
   is copied again at 260 s. nbt_knob is built with the QNX
   toolchain; its MOST client needs `libcpp.so.4`, which the emulator's image lacks: the SDK's copy is added. If
   nbt_knob does not build, only the plugin goes in. `--phone none` (on `build_all.py --emulator` or
-  `scripts\emulator.py`) plays native_service without a phone instead (`--phone android` an Android Auto session).
+  `scripts\emulator.py`) plays native_service without a phone instead.
 - The stability notice (docs/DECODER.md) shows over iDrive's frame through an overlay in a copy of the emulator's GL
   bridge (`scripts/emulator/overlay_*.c`, built into `local\emulator\bridge\` with the emulator's Zig toolchain;
   `scripts\emulator.py --no-overlay` leaves it out); `nbt_notice` (`scripts/emulator/notice_emu.c`) draws it with
@@ -280,10 +259,9 @@ set NBT_EMULATOR_SETUP=/boot/bin/cp -r /var/opt/hmi/data/rw/NbtAndroidAutoRT/slo
   program ("ldd:FATAL: Could not resolve all symbols"), so the emulator's `/bin/sh` is `scripts/emulator/sh_wrapper.c`
   (static), which drops it (the car's HmiMain3D has none) and logs each command (`SH_WRAPPER`). Emulator 2026-12-07:
   Reboot's 11 01 was accepted.
-- The session's stages on the main page (`/fs/ram3/nbt-aa-step`, written by native_service, nbt_carplay and
-  oneplus_native) are played by the emulator too, as those programs write them (`EMULATED_STEPS` in
+- The session's stages on the main page (`/fs/ram3/nbt-aa-step`, written by native_service and nbt_carplay) are played by the emulator too, as those programs write them (`EMULATED_STEPS` in
   `scripts/emulator.py`, one every 2 s from 36 s after the HMI start, then `ready`): the emulated phone's list by default,
-  `set NBT_EMULATOR_STEPS=all` for wired CarPlay, wireless CarPlay and Android Auto one after the other (`none`: no
+  `set NBT_EMULATOR_STEPS=all` for wired and then wireless CarPlay (`none`: no
   stages, "Device connected" at once). Emulator 2026-12-07 with `all`: every stage on one or two lines in place of the
   status line, then "Device connected"; a line of 34 characters lost its start (iDrive shows the end of a label too
   long for it), so the plugin wraps at 30.
@@ -292,35 +270,25 @@ What `build_all.py` puts together and `scripts/build_qnx.py` compiles:
 
 | Step | What |
 |---|---|
-| Mbed TLS 3.6.7 | release archive + `scripts/mbedtls_legacy_time.py` (old phone certificate dates) + QNX config (no AES-NI/ASM/PadLock), static libraries |
-| NBT-AAD core `libnbt_aa_core.a` | upstream `milestone-7/src` + `scripts/aa_session_overlay.py` + `patches/*.patch` + our `aa_cryptor_mbedtls.cpp` (Mbed TLS instead of OpenSSL) |
-| `oneplus_native` | `oneplus_aoa.c` (`-DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE`), `aa_video_capture.cpp`, `tls_usb_probe.cpp` + core + Mbed TLS, `-lsocket -lm -lusbdi` |
-| `native_service`, `decode_runner` | C, `-O2` |
-| `fifo_http`, `accessory_window` | C, no optimisation (as shipped) |
-| `nbt_knob`, `nbt_hwvideo`, `nbt_cluster` | C++ `-O1`, with the MOST/DSI client from `knob/ref/` |
+| Mbed TLS 3.6.7 | release archive + `scripts/mbedtls_empty_name.py` + QNX config (no AES-NI/ASM/PadLock), static libraries |
+| `native_service` | C, `-O2` |
+| `accessory_window` | C, no optimisation |
+| `nbt_knob`, `nbt_cluster` | C++ `-O1`, with the MOST/DSI client from `knob/ref/` |
+| `nbt_decoder`, `nbt_carplay` | C, with FFmpeg, lwIP, Monocypher, libopus, FAAD2 and Mbed TLS |
 | `libNbtAndroidAutoMain.so` | the iDrive plugin (in a slot): C++ shared library without exceptions/RTTI, linked against the two HMI libraries |
 | `libNbtAndroidAuto.so` | the loader iDrive loads (`src/idrive/aa_loader.c`): C, `-nostdlib`, no library named; `build_qnx.py` stops if it names one or imports more than `LOADER_IMPORTS` from the libc iDrive runs on |
 
-**Verified on 2026-11-11** against installer 2026.11.10.2: `native_service`, `decode_runner`, `fifo_http`,
-`accessory_window`, `nbt_knob`, `nbt_cluster` and `libNbtAndroidAuto.so` are byte-identical, `oneplus_native` is
-identical apart from the symbol table (file names). `nbt_hwvideo` differs on purpose: the source has one more
-read-only diagnostic option (`--registry-all`, 2026-11-08) than the shipped program.
-
 ## Installer and release
 
-1. `build_all.py` runs `python installer/make_payload.py <version> --built build/qnx-build-<time> --pem-dir local/pem`
-   itself (with the three PEM files): it collects everything into `installer/payload/` and writes `manifest.json` with SHA-256 per file. The PEM files are
-   the public NBT-AAD head-unit identity; take them from `rt/` of a release payload. (Without `--built` the script
-   uses the original developer's private build folders.)
+1. `build_all.py` runs `python installer/make_payload.py <version> --built build/qnx-build-<time>` itself: it
+   collects everything into `installer/payload/` and writes `manifest.json` with SHA-256 per file. (Without `--built`
+   the script uses the original developer's private build folders.)
 2. `installer/build_windows.ps1` builds the Windows .exe, `installer/build_mac.sh` the macOS app (on a Mac).
    paramiko must stay below 4 (the NBT only offers `ssh-rsa`).
 3. Test against the VM first: the installer has hidden options `--key <ssh key>` and `--root <test dir>` to install
    below a test folder instead of the system. Then test on a car.
 
 Release assets: the Windows .exe, the Python package ZIP (installer + payload), and SHA-256 sums.
-
-The older test scripts `scripts/Test-QnxTls.py`, `Test-AndroidAutoCore.py` and `Test-AndroidAutoSession.py` still run
-the offline TLS and protocol tests (simulated phone) in the VM.
 
 ## Working on the car
 

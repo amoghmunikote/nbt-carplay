@@ -1,7 +1,7 @@
-# NBT CarPlay / Android Auto installer
+# NBT CarPlay installer
 
-Installs CarPlay and Android Auto on an original BMW NBT (QNX, coded with REMOTE_HMI and TERMINALUI active).
-Afterwards **holding BACK** on any iDrive screen opens **CarPlay / Android Auto** (there is no menu entry). The installer only needs SSH access to the NBT: IP address and root password. The password
+Installs CarPlay on an original BMW NBT (QNX, coded with REMOTE_HMI and TERMINALUI active).
+Afterwards **holding BACK** on any iDrive screen opens **CarPlay** (there is no menu entry). The installer only needs SSH access to the NBT: IP address and root password. The password
 is not stored anywhere. Its window is in German or English, following the computer's language.
 
 ## First: SSH access

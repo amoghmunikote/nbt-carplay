@@ -2,7 +2,7 @@
 
 ## This project
 
-NBT Android Auto is licensed under the PolyForm Noncommercial License 1.0.0 (see [LICENSE](LICENSE),
+This project (NBT CarPlay, from NBT Android Auto) is licensed under the PolyForm Noncommercial License 1.0.0 (see [LICENSE](LICENSE),
 `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`), except the files listed under
 [GPLv3 parts](#gplv3-parts), which are licensed under the GNU General Public License version 3.
 
@@ -14,13 +14,7 @@ Parts of this project are taken from or based on NBT-AAD by nanaisu,
 <https://github.com/Sq00ky/Supra-iDrive6-Android-Auto>, licensed under the PolyForm Noncommercial License 1.0.0:
 
 - `src/android_auto/knob/ref/` (MOST/DSI client, CCS controller decoding)
-- `src/android_auto/aa_cryptor.hpp`, `src/android_auto/aa_cryptor_mbedtls.cpp`
-- `src/android_auto/accessory_window.c`, `src/android_auto/oneplus_aoa.c`, `src/android_auto/tls_usb_probe.cpp`
-- the Android Auto protocol core (`aa_session`, `sdr_builder`, `audio_acks`, `crash_handler`), which is built from the
-  upstream repository at commit `41975f2` plus `scripts/aa_session_overlay.py` and [patches/](patches/) (both are
-  modifications of NBT-AAD under the same license) and is contained in the `oneplus_native` binary
-- the head-unit TLS identity `cert.pem` / `key.pem` / `ca.pem` shipped in the installer payload (the well-known
-  Android Auto head-unit test identity, as embedded in upstream `aa_cryptor.cpp`; it is public and not a secret)
+- `src/android_auto/accessory_window.c`
 
 Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 

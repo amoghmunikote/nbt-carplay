@@ -171,18 +171,6 @@ body:
       required: true
 
   - type: dropdown
-    id: android_auto
-    attributes:
-      label: Android Auto
-      options:
-        - Works
-        - Partially works
-        - Does not work
-        - Not tested
-    validations:
-      required: true
-
-  - type: dropdown
     id: picture
     attributes:
       label: Picture (wide / 16:9)
