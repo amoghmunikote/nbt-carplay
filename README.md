@@ -50,7 +50,7 @@ The key is inside the car, **or** the car is on (ignition; auto start-stop count
 | Car on, key outside | Yes |
 
 BMW's software has a message for the key (`KeySearchState`, MOST 05/CDE, 7 bytes), but not what its values mean, and it
-is not known whether every car sends it. `nbt_knob` logs every change (`[Key]` in `knob.log`). Once a log shows the value
+is not known whether every car sends it. `nbt_knob` logs every change (`logs/key.log`, with the time and the ignition). Once a log shows the value
 with the key inside, put it into `/var/opt/hmi/data/rw/NbtAppleCarplayRT/key.inside`, one pattern a line, `..` for any
 byte (for example `02 .. .. .. .. .. ..`), and restart the service. Without that file CarPlay runs only with the car on.
 

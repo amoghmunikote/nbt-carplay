@@ -7,8 +7,27 @@
 // Only the notification and a Get are sent. KeySearchRequest (CDD), which would have the car search, is not.
 #include "knob.hpp"
 #include <pthread.h>
+#include <string.h>
+#include <time.h>
 
 namespace knob {
+
+// also in a small file of its own, with the clock and the ignition: boot.sh keeps it on flash (logs/key.log), as the RAM
+// is gone once the locked car's head unit went off
+static void keyLog(const char* line) {
+    static int lines = 0;
+    if (++lines > 1000) return;
+    char at[32] = "", ign[120] = "";
+    const time_t t = time(0);
+    struct tm tm;
+    if (localtime_r(&t, &tm)) strftime(at, sizeof(at), "%Y-%m-%d %H:%M:%S", &tm);
+    if (FILE* k = fopen(NBT_RAM_KEYPOSITION, "r")) {
+        if (!fgets(ign, sizeof(ign), k)) ign[0] = 0;
+        fclose(k);
+        ign[strcspn(ign, "\r\n")] = 0;
+    }
+    if (FILE* f = fopen(NBT_RAM_KEY_LOG, "a")) { fprintf(f, "%s %s %s\n", at, line, ign); fclose(f); }
+}
 
 static const uint16_t kKeyFkt[] = {0xCDE, 0xC82, 0xC81};
 enum { kKeyKinds = 3 };
@@ -65,6 +84,7 @@ void keySearchIfNeeded(nbt::most::Client& most) {
         for (int k = 0; k < kKeyKinds; ++k) { d[3 + 2 * k] = (uint8_t)(kKeyFkt[k] >> 8); d[4 + 2 * k] = (uint8_t)kKeyFkt[k]; }
         const bool ok = keySend(most, 0x001, 0x0, d, sizeof(d)) && keySend(most, 0xCDE, nbt::most::kOpGet, 0, 0);
         printf("[Key] key search, central locking, remote control asked for at 3002: %s\n", ok ? "sent" : "FAILED");
+        keyLog(ok ? "asked" : "asking FAILED");
         ++asks;
         next = now + 15000;
     }
@@ -72,7 +92,10 @@ void keySearchIfNeeded(nbt::most::Client& most) {
         if (!q[k].fresh) continue;
         char hex[3 * sizeof(q[k].d) + 1] = "";
         for (unsigned i = 0; i < q[k].n; ++i) snprintf(hex + 3 * i, 4, i + 1 < q[k].n ? "%02x " : "%02x", q[k].d[i]);
-        printf("[Key] t=%lld ms %s (05/%03X) %s: %s\n", now, kKeyName[k], kKeyFkt[k], q[k].op == 0xF ? "ERROR" : "is", hex);
+        char line[160];
+        snprintf(line, sizeof(line), "%s (05/%03X) %s: %s", kKeyName[k], kKeyFkt[k], q[k].op == 0xF ? "ERROR" : "is", hex);
+        printf("[Key] t=%lld ms %s\n", now, line);
+        keyLog(line);
         if (k) continue;
         if (q[k].op == 0xF) { unlink(NBT_RAM_KEY_SEARCH); continue; }
         if (FILE* f = fopen(NBT_RAM_KEY_SEARCH ".tmp", "w")) {

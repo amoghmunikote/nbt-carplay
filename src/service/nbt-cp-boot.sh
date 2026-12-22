@@ -190,8 +190,11 @@ fi
 # writes per session. The newest log of each session program as <kind>-last.log (carplay and nbt_decoder since
 # 2026-12-07: CarPlay's logs were never copied); not with persistent logging, which has them in $L already.
 (
-  last=''
+  last='' lastk=''
   while test -e $R/service.lock -o -z "$last"; do
+    # where the car's key is (nbt_knob, key_search.cpp): kept at once, a locked car's head unit goes off soon
+    k=`ls -l /fs/ram3/nbt-cp-key.log 2>/dev/null`
+    if test -n "$k" -a "$k" != "$lastk"; then lastk="$k"; cp /fs/ram3/nbt-cp-key.log $L/key.log; fi
     s=`cat /fs/ram3/nbt-cp-state 2>/dev/null | tr '\n' ' '`
     if test "$s" != "$last"; then
       last="$s"
