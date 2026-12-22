@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
     g_btAudio = wheelKey("NBT_BT_AUDIO", 1) != 0 && !trace;
     g_telMode = !trace && telModeOff();
     if (g_telMode && getenv("NBT_CP_TEL") && !strcmp(getenv("NBT_CP_TEL"), "0")) {
-        // the kill switch (2026-12-03): Maintain Bluetooth off behaves as on (only without the shim, linked at boot)
+        // the kill switch: Maintain Bluetooth off behaves as on (only without the shim, linked at boot)
         g_telMode = false;
         printf("[Tel] NBT_CP_TEL=0: Maintain Bluetooth off, but the CarPlay-only call mode is switched off\n");
     }
@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
                 nextCounterAsk = nowMs() + (counterAsks == 1 ? 5000 : 25000);
             }
         }
-        // any other hard key for the HMI plugin (2026-11-28, after the parking assistant): /fs/ram3/nbt-cp-hmi-key holds
+        // any other hard key for the HMI plugin (after the parking assistant): /fs/ram3/nbt-cp-hmi-key holds
         // its sensor bit in hex (01 MENU)
         if (!trace) {
             char kb[8] = "";

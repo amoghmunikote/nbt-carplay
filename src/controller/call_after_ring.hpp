@@ -2,7 +2,7 @@
 //
 // An answered incoming call goes ring -> call: nbt_knob releases the ring's focus (0x80, connection 093), then adds
 // natp's scenario, and natp opens /input_stereo_4 for the call's sound. On an F30 (NBT_B13322A, valinet/nbt-aacp
-// discussion 45, 2026-12-13) every answered call was silent one way: the caller unheard, the driver heard.
+// discussion 45) every answered call was silent one way: the caller unheard, the driver heard.
 //   - The car took 093 out of the 100E table 666 ms after the ring's ReleaseFocus (502.347 -> 503.013 s), and its
 //     ring process (RingWPProcess) closed /input_stereo_4 then (00:08:23 in the slog). The car's teardown after the
 //     outgoing call's ReleaseFocus took as long (472.548 -> 473.178 s).

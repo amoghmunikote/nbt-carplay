@@ -11,9 +11,9 @@
  * Until 2026-12-07 the request went to the car's gateway (ZGW), which passed it back to the head unit: its address was
  * stored by the installer, searched by broadcast and in the ARP table when it no longer answered, and still failed
  * when the gateway had picked a new one. The head unit's own server listens on every interface (hsfz.h), so now there
- * is nothing to find (user 2026-12-07: no search, no stored address, no fallback). Not car-tested.
+ * is nothing to find (no search, no stored address, no fallback). Not car-tested.
  *
- * Right before the reset (2026-12-06, user): the running slot's "unproven" mark goes (/fs/ram3/nbt-cp-slot/unproven,
+ * Right before the reset (user): the running slot's "unproven" mark goes (/fs/ram3/nbt-cp-slot/unproven,
  * through the loader's link, see src/hmi/cp_loader.c). A reboot of ours is no crash: without this, a reboot within
  * 2 minutes of iDrive's start would leave the mark, and the loader would take the slot for broken.
  *

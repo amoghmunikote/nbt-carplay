@@ -77,8 +77,8 @@ static void format(struct bp* list, int type, const char* audio_type, unsigned l
         bp_set(e, "audioInputFormats", bp_uint(in));
 }
 
-/* Wired media formats (2026-12-13). The main output on input_multich_0 (f3) plays 16-bit 44.1 kHz, and with both rates
- * offered the iPhone sent music at 44.1 kHz mostly, but at times at 48 kHz (a user's log, 2026-12-12: media switched
+/* Wired media formats. The main output on input_multich_0 (f3) plays 16-bit 44.1 kHz, and with both rates
+ * offered the iPhone sent music at 44.1 kHz mostly, but at times at 48 kHz (a user's log: media switched
  * to 48000 Hz in the middle of a drive), which then had to be converted. With 44.1 kHz only, the iPhone's music reaches
  * the amplifier bit for bit (cp_audio.c). Another media output (stereo, 48 kHz): both rates, as before. The package
  * file carplay.media-48k offers both again. Not car-tested. */
@@ -188,7 +188,7 @@ static unsigned char* oem_icon_drawn(unsigned size, unsigned* out_n)
     return png;
 }
 
-/* The car's own logo: the NBT keeps the logo it shows on an iPod in /opt/mm/data/ipodlogo (car 2026-12-03):
+/* The car's own logo: the NBT keeps the logo it shows on an iPod in /opt/mm/data/ipodlogo (seen in the car):
  * [width u16][height u16][row bytes u32], little endian, then RGB565 (little endian) rows; bmw_310_168.logo holds a
  * 206 x 168 picture, the round logo on a light grey ground. Its round logo is found by its dark outer ring (the
  * bounding box of the dark pixels), cut out as a circle (outside it transparent, the edge smoothed) and scaled to
@@ -332,7 +332,7 @@ struct bp* info_plist(void)
     const unsigned long long mic = !g_opt.mic ? 0 : F_MIC;
     const unsigned long long assistant = F_ASSISTANT, navigation = F_NAVIGATION;
     /* "Maintain Bluetooth" unticked: telephony and its microphone only at the car's NAD rate, 8 kHz mono (16 kHz
-     * with nad-16k), so the voice needs no resampling on its way to and from natp (2026-12-03, not car-tested; as the
+     * with nad-16k), so the voice needs no resampling on its way to and from natp (not car-tested; as the
      * knowledge base shared with us). Ticked: 8 / 16 / 24 kHz as before. */
     const int nad = tel_mode();
     const unsigned long long nad_fmt = tel_nad_rate() == 16000 ? F_16K_MONO : F_8K_MONO;
@@ -348,14 +348,14 @@ struct bp* info_plist(void)
     bp_add(list, bp_str(BT_ID));
     {   /* "Maintain Bluetooth" unticked: the car's own Bluetooth address too (nbt_knob reads it from 204C into
          * /fs/ram3/nbt-bt-own-addr), after ours, so the iPhone takes the car's Bluetooth for this CarPlay car and
-         * leaves it while CarPlay runs, as with a car that has CarPlay built in (car 2026-12-03: the iPhone stayed
+         * leaves it while CarPlay runs, as with a car that has CarPlay built in (car: the iPhone stayed
          * connected to it). CAR-INPUT(bt-own-id): whether the iPhone then
          * leaves it. The package file
          * carplay.no-car-btid leaves it out. 2026-12-03, not car-tested. */
         char own[24];
         const int use = tel_mode() && access(NBT_SET_CARPLAY_NO_CAR_BTID, F_OK) != 0;
         int n = use ? file_read(NBT_RAM_BT_OWN_ADDR, own, sizeof(own) - 1) : 0;
-        if (use && n < 17)   /* not read yet this boot (car 2026-12-03: /info can come first): the one kept before */
+        if (use && n < 17)   /* not read yet this boot (car: /info can come first): the one kept before */
             n = file_read(NBT_SET_BT_OWN_ADDR, own, sizeof(own) - 1);
         if (n >= 17) {
             own[17] = 0;
@@ -367,7 +367,7 @@ struct bp* info_plist(void)
             say("airplay: /info bluetoothIDs: %s only (the car's own address not read yet)", BT_ID);
     }
     bp_set(d, "name", bp_str("BMW NBT"));
-    bp_set(d, "rightHandDrive", bp_bool(g_opt.right_hand_drive));   /* the dock on the driver's side (2026-12-03) */
+    bp_set(d, "rightHandDrive", bp_bool(g_opt.right_hand_drive));   /* the dock on the driver's side */
     bp_set(d, "keepAliveLowPower", bp_bool(0));
     bp_set(d, "keepAliveSendStatsAsBody", bp_bool(0));
     modes = bp_set(d, "modes", bp_dict());

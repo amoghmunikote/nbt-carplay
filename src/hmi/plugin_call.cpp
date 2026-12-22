@@ -15,11 +15,11 @@ long long g_phoneJumpFromMs=0,g_phoneJumpVerifyAtMs=0;
 bool g_phoneJumpDone=false;
 
 // the last PHONE / TEL press with CarPlay in front ("5"): a call starting within 3 s of it started in CarPlay, even
-// while iDrive's jump has the screen (car 2026-12-03: a call dialled with PHONE from the cluster's list started during
+// while iDrive's jump has the screen (car: a call dialled with PHONE from the cluster's list started during
 // the jump, was taken as started in iDrive, and BACK went "back to iDrive" after it)
 long long g_phoneCpPressMs=-100000;
 
-// The screen around the iPhone's calls in the CarPlay-only call mode: ONE state per call (user 2026-12-03: the hooks
+// The screen around the iPhone's calls in the CarPlay-only call mode: ONE state per call (the hooks
 // before, each added for one case, clashed with each other and with iDrive's own reactions; the result depended on
 // timing). Decided once at the call's start: where the driver was (originCp: CarPlay on screen, or iDrive).
 //   During the call the call screen is CarPlay's (nbt_carplay brings it to the front at the ring). When our page loses
@@ -59,7 +59,7 @@ bool onCallInfo(void*,const bmw::BasicString<unsigned short>&){
     return true;
 }
 
-// Decoder mode at boot (car 2026-11-20): shown before about 34-40 s of uptime, nbt_decoder's window stalls for good
+// Decoder mode at boot (seen in the car): shown before about 34-40 s of uptime, nbt_decoder's window stalls for good
 // (boot timing). Only nbt_knob's "start at boot" waited; NAV at 33.5 s brought the picture up at 34.6 s and
 // iDrive's own screen stayed. Every show request now waits until decoder.showdelay (default 40) s of uptime: the request
 // file stays and is taken by the first poll after that.

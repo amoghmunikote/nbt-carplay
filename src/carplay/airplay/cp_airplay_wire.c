@@ -3,7 +3,7 @@
 
 pthread_mutex_t g_m = PTHREAD_MUTEX_INITIALIZER;   /* g_cur and event sends */
 
-/* The current session: the last one that finished pair-verify (2026-12-03; before, the last connection, also one that
+/* The current session: the last one that finished pair-verify (before, the last connection, also one that
  * only asked for /info). The screen, the audio streams and the microphone belong to the whole process: only the
  * current session sets them up (SETUP of streams), tears them down (TEARDOWN) or ends them with its own end; a SETUP of
  * streams from an older session is refused (403), its TEARDOWN ignored, as in the GPL fork of this code ("Modified by

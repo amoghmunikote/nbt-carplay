@@ -115,7 +115,7 @@ static void oeHookActivateMacroApplication(void* self,int macroApp,bool open){
                      macroApp,curApp,g_oeMacroSavedHold);
             plog(msg,0);
         }
-        // the park display can open before CDS says R (car 2026-12-13: 0.37 s): the picture goes now, not with the gear,
+        // the park display can open before CDS says R (car: 0.37 s): the picture goes now, not with the gear,
         // so the camera's picture never starts under ours (pdc_state.hpp, see "Reverse and the head unit
         // reset"); PDCStatus 1 from the car follows and changes nothing more
         if(parkDisplayOpening(macroApp,open)){

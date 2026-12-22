@@ -3,14 +3,14 @@
 
 namespace knob {
 
-// --- BMW's voice control over CarPlay music (2026-11-20) ---
+// --- BMW's voice control over CarPlay music ---
 // A short press of the steering-wheel voice button starts the car's own voice dialog, which mutes the music; the phone
 // would keep playing into the mute. While CarPlay's source plays and the phone plays, the short press pauses the
 // phone (PLAY_PAUSE), and it plays again when the dialog is over: when CarPlay's source, muted by the dialog's
 // interrupting connection (state 04 in the 100E table), plays again (state 00). If the source is not muted within 4 s
 // of the press, the dialog did not take the sound and the phone plays again then. Leaving CarPlay's source in the
 // meantime drops the resume. A long press is the Google Assistant (CcsInput, NBT_PTT_ASSISTANT): nothing here.
-// Calls (user 2026-11-20: pause on a call made / answered in iDrive, play again after it). Car 2026-11-20: a call
+// Calls (pause on a call made / answered in iDrive, play again after it). Car 2026-11-20: a call
 // does not mute CarPlay's source with state 04; it adds connection 090 to the 100E table (00 f6 01 00 90 01, then
 // 00 f6 00 00 90 00). While 090 (or 093, the second phone's in the same category: a guess) is in the table, the
 // phone is paused if it played on CarPlay's source; it plays again when the call connection is gone.
@@ -75,13 +75,13 @@ void voiceIfNeeded() {
     pthread_mutex_unlock(&g_voiceMx);
 }
 
-// Call end (user 2026-11-20: an incoming call paused the music, picking it up played it again; it must stay paused
+// Call end (an incoming call paused the music, picking it up played it again; it must stay paused
 // until the call is over). Ringing and talking need not be one unbroken connection 090 in the table. So the call ends
 // only once the table has had no call connection and no other interrupting connection (not a main source, not our b8)
 // for 2 s; the [Source] table lines show what the car did.
 long long g_callGoneMs = 0;                    // under g_voiceMx: the call connection left the table (0 = still there)
 
-// CarPlay (user 2026-12-01): the iPhone's own calls are left to the iPhone (it pauses and resumes its music itself);
+// CarPlay: the iPhone's own calls are left to the iPhone (it pauses and resumes its music itself);
 // only another phone's call on the car's telephone pauses CarPlay's music. Which one it is: the iPhone's call state
 // (kPhoneCall) 1.5 s after the call connection came; then the explicit Pause (127, media HID 2), and Play (126) after.
 long long g_callCpCheckMs = 0;                 // under g_voiceMx: when to decide (0 = nothing to decide)

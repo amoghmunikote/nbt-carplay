@@ -79,7 +79,7 @@ int acp_open(void)
         say("acp: %s: %s", ACP_NODE, strerror(errno));
         goto fail;
     }
-    /* the first answer after a pause can be ff ff ff ff (car 2026-11-23): asked again */
+    /* the first answer after a pause can be ff ff ff ff (seen in the car): asked again */
     for (tries = 0; tries < 3; ++tries)
         if (!reg_read(0x00, g_version, 4) && g_version[0] != 0xff)
             break;

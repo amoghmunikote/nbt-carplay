@@ -3,12 +3,12 @@
 
 namespace knob {
 
-// --- the car's telephone: is a phone connected to it? (2026-12-01) ---
+// --- the car's telephone: is a phone connected to it? ---
 // User 2026-12-01: "no 093 / 090 yet" was no test for "only over CarPlay": a call made from CarPlay by an iPhone that is
 // also the car's Bluetooth telephone has none for its first seconds either, and got the CarPlay-only handling. The car's
 // telephone itself says whether a phone is connected: HmiMain3D's CPxyTelephone, FBlock 50 (base constructor 0x50,
-// inst), at 204E (car 2026-12-01, nbt_key: 50/02 answered from 204E, iDrive gets its statuses there), function 700
-// PhoneConnectionStatus, one byte (01 with the iPhone connected over Bluetooth, car 2026-12-01; 00 taken as none, not
+// inst), at 204E (car: nbt_key: 50/02 answered from 204E, iDrive gets its statuses there), function 700
+// PhoneConnectionStatus, one byte (01 with the iPhone connected over Bluetooth, car test; 00 taken as none, not
 // checked). When the iPhone reports a call, nbt_knob asks (Get) instances 01 and 02: any non-zero = a phone is the car's
 // telephone (its own call path, iDrive's call screen); all zero or no such instance (error) = the call is only over
 // CarPlay; no answer within 1.5 s = not known, nothing done. Another phone as the car's telephone while the iPhone is
@@ -94,7 +94,7 @@ static int telCpOnly() {
     return 1;
 }
 
-// --- a call only over CarPlay: the source to CarPlay's for it, back afterwards (user 2026-11-30) ---
+// --- a call only over CarPlay: the source to CarPlay's for it, back afterwards ---
 // When no phone is connected to the car's telephone (above), the iPhone's calls come only over CarPlay: the iPhone
 // reports a call (kPhoneCall, from ringing / dialling to the end). Then the source goes to CarPlay's (f6) unless it is
 // already, so the call plays in CarPlay's sound; when the call is over, back to the one before (or f6 removed when there
@@ -111,7 +111,7 @@ static long long g_callSourceNext = 0;
 
 static long long g_phoneSinceMs = 0;           // when kPhoneCall came
 
-// The CarPlay-only call mode (car 2026-12-03, user: an outgoing call showed the telephone volume briefly, then the
+// The CarPlay-only call mode (car: user: an outgoing call showed the telephone volume briefly, then the
 // entertainment volume again): our own 093 / 090 are not the car's call (no nbt-cp-car-call), so the iPhone's call counted
 // as "only over CarPlay" and the source went to CarPlay's media source over our call connection. In that mode the
 // switch waits: none while a ring / call path is asked for or held (g_telBusy) or within 2 s of it, none in the first

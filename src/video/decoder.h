@@ -2,7 +2,7 @@
 #ifndef DECODER_H
 #define DECODER_H
 
-/* nbt_decoder: the phone's picture through the car's own video path (2026-11-19).
+/* nbt_decoder: the phone's picture through the car's own video path.
  *
  * The phone's H.264 (Annex B, from native_service's FIFO) is decoded on the CPU with FFmpeg 2.8 (H.264 only, with its
  * SIMD assembly, scripts/ffmpeg_qnx.py) and handed to libnmsdk's INvVideo, which converts every picture into its own
@@ -17,7 +17,7 @@
  *   --fps    stream rate given to the car (default 30): picture timestamps and how long the car holds each picture
  *   --rows   show only the top N rows of the phone's picture (1280x720 canvas with the interface in its top 480 rows:
  *            --rows 480 shows them 1:1 on the 1280x480 display)
- *   --hw     decode with the car's own hardware H.264 decoder (test, 2026-11-22): FFmpeg only parses (hwaccel
+ *   --hw     decode with the car's own hardware H.264 decoder (test): FFmpeg only parses (hwaccel
  *            h264_vdpau), libnmsdk's VideoDecode decodes into the car's surfaces, VideoRenderFrame shows them without
  *            any copy on the CPU (nbt_hwdec.h). If the car refuses the decoder at the start, the CPU path takes over;
  *            if hardware decoding keeps failing later, the program writes decoder.hwfail into the current folder and
@@ -53,8 +53,8 @@
  *     waits for one, and surfaces come back only once the window is composited) and converts into it on the CPU
  *   - VideoRenderFrame params: word 0 picture structure (3 = frame), surface 0 = the one VideoFrame just filled
  *   - window layers (libwal_nvidia LayerId): 1024 EARLYVIDEO, 1052 VIDEO; the stream with id -28 lands in EARLYVIDEO
- *     (1052 - 28), which iDrive leaves alone while CarPlay is in front (car 2026-11-19)
- * The program ends with _exit(): returning through NvKdLaunch crashed in the libraries' cleanup (car 2026-11-19).
+ *     (1052 - 28), which iDrive leaves alone while CarPlay is in front (seen in the car)
+ * The program ends with _exit(): returning through NvKdLaunch crashed in the libraries' cleanup (seen in the car).
  */
 #include "../common/nbt_paths.h"
 #include <dlfcn.h>
@@ -241,7 +241,7 @@ extern int g_display_started;
 void car_close(void);
 void car_present(const struct picture* p, int repeat);
 
-/* ---- trip computer box (2026-11-23; shown per "Show info overlay" in iDrive) ----
+/* ---- trip computer box (shown per "Show info overlay" in iDrive) ----
  * User: instead of iDrive's split screen, a box over CarPlay at x 880, y 100, 380 x 136 with the trip computer (20 px from the right edge, icons before the values).
  * Car 2026-11-23, a stream of its own for the box: (1) in this process it took over CarPlay's window (only its
  * top-left 280 x 100 was left, as the reference decoder's 64x64 stream created first was taken over by the real one);
@@ -252,7 +252,7 @@ void car_present(const struct picture* p, int repeat);
  * on 2026-11-26 19:40 with "NVRM: PUSHER RESERVED CMD ERROR", Fifo Parse Error on channel 1 (WalServer); in
  * WalServer's GPU command ring (NVshm_44) a later command batch had been written into the middle of our sprite's
  * pixel upload (the 2D engine's SIFC data, ~60 % of the ring each second): two writers in one ring.
- * Now libnmsdk's subpicture (2026-11-26): our own stream's video mixer blends it into every picture in
+ * Now libnmsdk's subpicture: our own stream's video mixer blends it into every picture in
  * VideoRenderFrame, in our process's GPU channel; the WalServer only sees the finished buffers, as before. Traced in
  * libnmsdk.so (2014):
  *   - SubPictureConfigure (method 21, {width, height}): an NVVA output surface of that size for the stream
@@ -282,13 +282,13 @@ void car_present(const struct picture* p, int repeat);
 #define PANEL_OFF_FILE NBT_RAM_PANEL_OFF
 #define TRIP_KOMBI_FILE NBT_RAM_TRIPKOMBI
 #define TRIP_CDS_FILE NBT_RAM_TRIP
-/* user 2026-11-23: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
+/* user request: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
  * at full precision ("-12.5°C  E 105°  O 120°  B 100%" and "1036 km  57 L  112.5 L/100km" fit), inner padding 16 px
  * left / right and 8 px top / bottom: 356 x 112 */
 enum { PANEL_PAD_X = 12, PANEL_PAD_Y = 8 };
 enum { PANEL_LINE = PANEL_FONT_HEIGHT + 4 };   /* line pitch: 31 px at 22 px */
 enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_LINE + PANEL_FONT_HEIGHT, PANEL_BG = 24, PANEL_FG = 235, PANEL_RADIUS = 16 };
-/* small box (user 2026-11-23): "Widget size" in iDrive's CarPlay page, decoder.panelsize in RT_DIR (read when
+/* small box: "Widget size" in iDrive's CarPlay page, decoder.panelsize in RT_DIR (read when
  * the session starts): "full" = the full box; none (the default) or "small" = a third narrower (256 px, the right edge where the full box's
  * is, so x 1003), two pages of a title and four lines ("Trip": start, duration, distance, average consumption, average
  * speed; "Vehicle", "Car" until 2026-12-03: range, tank, instantaneous consumption, temperatures, battery), as tall as the full box,
@@ -382,13 +382,13 @@ struct g_fps_t {
 };
 extern struct g_fps_t g_fps;
 
-/* ---- where the overlays go (2026-12-03, not car-tested) ----
+/* ---- where the overlays go (not car-tested) ----
  * CarPlay's dock, the phone's navigation bar, runs down the driver's side of the picture
  * (/fs/ram3/nbt-cp-drive-side, written by native_service: "left" or "right"; none = left). Every overlay drawn into
  * the subpicture (the trip box, the volume popup, the frame rate box) stays clear of it:
  *   the volume popup centred as before, pushed past the bar only if it would reach it; the frame rate box in the top
  *     corner, past the bar's width when the bar is on its side
- *   the trip box (user 2026-12-06: "Trip / Vehicle overlay: Right / Left" in Advanced, decoder.altoverlay in the
+ *   the trip box ("Trip / Vehicle overlay: Right / Left" in Advanced, decoder.altoverlay in the
  *     package, none = right; the side is the driver's choice, the steering wheel's side does not move it): at the right
  *     or left edge as always; when the bar runs down that side, next to it instead, ALT_TRIP_INTO_BAR px into the bar's
  *     assumed width and ALT_TRIP_DROP px below its default height (the user's place, seen in the car on 2026-12-03:
@@ -408,7 +408,7 @@ extern struct g_lay_t g_lay;
 
 /* The stream's video mixer, as libnmsdk's OnVideoConfigure creates it: NVVAVideoMixerCreate(device, 0, width,
  * height, 0, 0), the last argument the most layers over the video (min(n, 4), mixer byte 0x6c), and
- * NVVAVideoMixerRender fails when given more layers than that (car 2026-11-26: every picture failed with the
+ * NVVAVideoMixerRender fails when given more layers than that (car: every picture failed with the
  * subpicture on, "ERROR: NVVAVideoMixerRender failed"). So right after VideoConfigure (nothing else is running in the
  * library then: the worker thread is idle, no buffers, no stream, no picture yet) the same mixer with 1 layer replaces
  * it: created with the same arguments, put where the stream keeps it (CVideo + 0x60, which VideoRenderFrame and
@@ -427,20 +427,20 @@ void sub_commit(void);
 void box_put(void);
 void box_take(void);
 
-/* ---- the volume popup (user 2026-11-27) ----
+/* ---- the volume popup ----
  * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: the stock look
- * (photo of the car's screen, the user's, 2026-11-27: a dark translucent panel with a light top edge, a speaker, a
+ * (photo of the car's screen, the user's: a dark translucent panel with a light top edge, a speaker, a
  * dark bar with a light outline and a cream fill with a bright end, below it the audio's name: "Entertainment"
- * (user 2026-11-27) where the photo had "Navigation"). 540 x 84, centred, its middle at 2/3 of the height. Sizes
+ * where the photo had "Navigation"). 540 x 84, centred, its middle at 2/3 of the height. Sizes
  * measured on that photo (a camera picture of the screen, so to a pixel or two), but 64 px narrower than its 604
- * (user 2026-12-03: it covered the trip box at its alternative place, 110..366 x 229..396 in a 1280 picture, and
+ * (it covered the trip box at its alternative place, 110..366 x 229..396 in a 1280 picture, and
  * erased part of it on the way out; 540 starts at 370, the bar is shorter). Kept clear of the phone's navigation bar
  * (vol_x, g_lay). The name in our font (DejaVu Sans
  * 22 px, made bold by drawing it twice, 1 px apart), at the bar's left edge as on the photo.
  * The level comes from /fs/ram3/nbt-cp-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
  * nbt_knob from the audio master's volume status (MOST 20/00 C08) on every step (the number counts up, so the same
  * level again, at the maximum, shows the popup too). Type 1 = "Entertainment", 2 = "Telephone call" (the keys during a call,
- * car 2026-12-01), others "Volume".
+ * car test), others "Volume".
  * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-cp-volume
  * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
  * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
@@ -451,7 +451,7 @@ enum { VOL_ICON_X = 48, VOL_ICON_W = 22, VOL_ICON_H = 26 };
 enum { VOL_BAR_X = 108, VOL_BAR_Y = 11, VOL_BAR_W = VOL_W - VOL_BAR_X - 50, VOL_BAR_H = 22, VOL_GLOW = 12 };
 enum { VOL_TEXT_TOP = 40 };   /* the name's glyph box (its capitals from about 5 px lower) */
 enum { VOL_RADIUS = PANEL_RADIUS, VOL_ALPHA = 12 };   /* corners as the box's; the panel's opacity (of 15) */
-/* dismissed: faded out in VOL_FADE_STEPS uploads over VOL_FADE_MS (user 2026-11-27) */
+/* dismissed: faded out in VOL_FADE_STEPS uploads over VOL_FADE_MS */
 enum { VOL_FADE_MS = 300, VOL_FADE_STEPS = 6 };
 extern uint8_t g_vol_px[VOL_W * VOL_H];
 int vol_x(void);

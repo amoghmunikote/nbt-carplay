@@ -41,7 +41,7 @@
 #define FEATURES 0x615653aee2ULL
 #define PLIST "application/x-apple-binary-plist"
 /* The RTP payload type of our microphone packets: 100, as sent since the first CarPlay calls (car-tested). Nothing in
- * the SETUP names one; cp_mic.c now uses the value it is given instead of its own constant (2026-12-03, as the GPL fork
+ * the SETUP names one; cp_mic.c now uses the value it is given instead of its own constant (as the GPL fork
  * of this code). The iPhone's own packets on stream 100 log theirs (cp_audio.c "first packet"), to compare. */
 #define MIC_PAYLOAD_TYPE 100
 extern unsigned char g_seed[32], g_secret[64], g_public[32];
@@ -142,14 +142,14 @@ void log_plist(const char* what, const struct bp* v);
 #define F_8K_MONO 0x04ULL    /* the CarPlay-only call mode: telephony at the NAD links' rate (cp_tel.c) */
 #define F_16K_MONO 0x10ULL
 
-/* "Prefer rounded corners" (Advanced, carplay.rounded; user 2026-12-03): unticked (the default) square corners, ticked
+/* "Prefer rounded corners" (Advanced, carplay.rounded): unticked (the default) square corners, ticked
  * CarPlay's own rounded ones. The keys are those ChairPlay (GPL-3.0, its display.corners, square by default; car-proven
  * there) sends, written here again: square = cornerMasks true in the main display's description (the screen masks its
  * corners itself, so the iPhone draws none) and no safe area in the view area when none is set; rounded = neither, a
  * full-screen safe area drawn over, which is what this code sent before (the iPhone's rounded default). A guessed
- * cornerRadius key, sent for "rounded" until now, did nothing (car 2026-12-03: rounded either way) and is gone. */
+ * cornerRadius key, sent for "rounded" until now, did nothing (car: rounded either way) and is gone. */
 
-/* The car's own icon in CarPlay (user 2026-12-03): oemIconVisible, oemIconLabel and oemIcons
+/* The car's own icon in CarPlay: oemIconVisible, oemIconLabel and oemIcons
  * (PNG data, its size, prerendered) in /info, the keys ChairPlay (GPL-3.0) sends, written here again. Pressing it, the
  * iPhone sends requestUI (enhancedRequestCarUI is declared): nbt_knob does the car's action (/fs/ram3/nbt-cp-oem; MENU,
  * or favourite 8 with "BMW to favourite 8"). The label: the package file carplay.oem-label, else "BMW". The picture,
@@ -169,7 +169,7 @@ void airplay_siri(void);
 void airplay_key_frame(void);
 void airplay_request_ui(const char* url);
 
-/* Night mode (user 2026-12-06: "Color scheme" in Advanced, color-scheme in the package: "day" / "night"; none =
+/* Night mode ("Color scheme" in Advanced, color-scheme in the package: "day" / "night"; none =
  * Automatic, by the headlights: the HMI plugin writes CDS controls.headlights to
  * /fs/ram3/nbt-cp-headlights as '{"headlights":N}', 0 = day). The iPhone is told with the command setNightMode
  * {params: {nightMode: bool}} on the event connection, once it is up and whenever the value changes (checked once a

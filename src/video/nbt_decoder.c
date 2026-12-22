@@ -21,7 +21,7 @@ static int run(void)
                 say("input: %s: %s", g_opt.input, strerror(errno));
             break;
         }
-        /* the trip computer box at the start of a session (user 2026-11-23): shown only with "Show info overlay" in
+        /* the trip computer box at the start of a session: shown only with "Show info overlay" in
          * iDrive's Settings (panel-at-start in the package, default off); ticking it also shows / hides it at once */
         if (!g_opt.bench) {
             /* the paged box starts on its first page, on its second with decoder.panelpage2 (the cluster's overlay menu

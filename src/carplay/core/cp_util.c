@@ -277,7 +277,7 @@ int state_write(const char* name, const void* data, unsigned n)
 }
 
 /* written whole or not at all: into path.tmp, then renamed over it. A reader never sees the file empty or half
- * written (car 2026-12-12: the want file rewritten in place every second, nbt_knob read it empty between the
+ * written (car: the want file rewritten in place every second, nbt_knob read it empty between the
  * truncate and the write, took that as "nothing wanted" and dropped the call connection in the middle of calls) */
 void flag_set(const char* path, const char* text)
 {

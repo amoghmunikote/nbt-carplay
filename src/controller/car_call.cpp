@@ -5,7 +5,7 @@ namespace knob {
 
 static bool amSend(uint32_t req, const TelFocus& f, bool withReg, const char* what);
 
-// --- the CarPlay-only call mode: the car's own ring / call connections (2026-12-03, not car-tested) ---
+// --- the CarPlay-only call mode: the car's own ring / call connections (not car-tested) ---
 // "Maintain Bluetooth" unticked (g_telMode): nbt_carplay plays the iPhone's calls the car's own way,
 // after the knowledge base shared with us (its sections 3, 4 and 7, car-proven there). nbt_carplay opens the streams;
 // the audio manager's focus (and, for the call, natp's scenario) is ours to ask for, over DSI:
@@ -40,7 +40,7 @@ TelFocus g_telCall = { "call", 0x15, 0x01, 0, 0, 0, false, false, 0, 0, 0, 0, 0,
 
 static uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 
-// Safety (the knowledge base's section 7, each rule from a car session there; 2026-12-03, not car-tested here):
+// Safety (the knowledge base's section 7, each rule from a car session there, not car-tested here):
 // - a client that dies keeps its focus (the radio stays muted until something releases it): before every focus /
 //   scenario request kTelHeld lists what is held or asked for ("focus 0x80", "focus 0x15", "scenario
 //   AmxHandsfree_NAD"); at the next start whatever it lists is released / removed (any client may release a focus), then
@@ -246,7 +246,7 @@ static std::string telWant() {
     }
     if (sscanf(b, "%15s %lu", what, &n) != 2) what[0] = 0;
     const long long now = nowMs();
-    // "nothing" only once it lasts 500 ms (car 2026-12-12): an nbt_carplay that rewrites the file in place could be
+    // "nothing" only once it lasts 500 ms (seen in the car): an nbt_carplay that rewrites the file in place could be
     // read between its truncate and its write, and that empty read took the call connection down mid-call (the far
     // end unheard; once the connection did not come back). nbt_carplay now renames a whole file over it; this guards
     // older ones and anything else that reads empty for a moment.

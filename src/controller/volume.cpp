@@ -9,7 +9,7 @@ namespace knob {
 //                    (its maximum), big endian; e.g. 0x25 .. 0x32 for 8 steps up
 // (C30 to 2011 carries the raw step, 0x16 .. 0x1d.) The keys, for reference: knob 15/0C C01 (02 01 right, 01 01 left,
 // 00 00 released), mute 15/0C C04 (01 pressed, 00 released), wheel 15/02 401 (00 00 02 01 up, 00 00 01 01 down).
-// During a call (car 2026-12-01, a call over CarPlay with the call connection 090) the keys set the telephone volume:
+// During a call (car: a call over CarPlay with the call connection 090) the keys set the telephone volume:
 //   01 00 3d 19 64   [3] 19 instead of 00, [4] the maximum (100) alone: read as 16 bits it was 0x1964 = 6500, so the
 //                    popup showed "Entertainment" almost empty. So: the level [1..2], the kind [3] (00 entertainment,
 //                    19 seen only in calls: the telephone), the maximum [4].
@@ -54,7 +54,7 @@ void onWheelVolume(const nbt::most::View& m) {
     }
 }
 
-// The radio panel's other keys (2026-12-13, discussion 40: its next / previous buttons do nothing with CarPlay): which
+// The radio panel's other keys (discussion 40: its next / previous buttons do nothing with CarPlay): which
 // 15/0C function they send is not known yet, so every other function is logged with its bytes, the first 20 messages
 // of each (C02 is the favourite keypad, above).
 static void logPanelKey(const nbt::most::View& m) {
@@ -119,7 +119,7 @@ void onVolume(const nbt::most::View& m, void*) {
     // Only show the popup in response to user volume controls (knob, mute, wheel +/-); ignore unsolicited
     // C08 broadcasts that the audio master sends on source switches or prompt/call transitions.
     // Real volume steps arrive within ~150 ms; 100F sends a revert C08 (01 00 entertainment) ~500 ms after
-    // telephone volume adjustments (car 2026-12-09), so keep the post-key window tight (350 ms) and suppress
+    // telephone volume adjustments (seen in the car), so keep the post-key window tight (350 ms) and suppress
     // entertainment (kind 0) C08 while a telephone call is active or right after a telephone volume step.
     const bool userVol = (now - g_volKeyAt < 350) || (now - g_muteKeyAt < 600) ||
                          (g_volKnobHeld && now - g_volKnobHeldAt < 10000) ||

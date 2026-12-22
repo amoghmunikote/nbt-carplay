@@ -46,7 +46,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();
     if (now < g_mediaNextCheck) return;
     g_mediaNextCheck = now + 200;
-    // Google Assistant (2026-11-20): its reply plays over b8 (cp_media_out) without a source switch; a "playing" that
+    // Google Assistant: its reply plays over b8 (cp_media_out) without a source switch; a "playing" that
     // starts during the voice session (music asked for) is taken once the session is over
     if (access(kVoice, F_OK) == 0) return;
     const int st = mediaState(), prev = g_prevMedia;
@@ -57,7 +57,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     requestSource(most, g_auxSource);
 }
 
-// --- "Restore audio source" (Advanced, user 2026-11-29): when a session ends, the source it started on comes back ---
+// --- "Restore audio source" (Advanced): when a session ends, the source it started on comes back ---
 // The main source when a session starts (from 100E's table: radio, Bluetooth, AUX, ... or none) is kept; when that
 // session ends while CarPlay's source still plays, nbt_knob switches back to it (053, as to f6), or
 // removes CarPlay's source (054) when there was none. A session that drops for less than 5 s and comes back (USB

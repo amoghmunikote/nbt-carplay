@@ -38,7 +38,7 @@
 #define HMI_STATE_FILE NBT_RAM_STATE
 #define HMI_STEP_FILE NBT_RAM_STEP
 #define HMI_REQUEST_FILE NBT_RAM_REQUEST
-/* "Connect automatically" unticked in iDrive's menu (cp_entry_plugin, 2026-11-27): the package's gate-on, looked at
+/* "Connect automatically" unticked in iDrive's menu (cp_entry_plugin): the package's gate-on, looked at
  * before every connection, so the setting applies without a restart */
 #define GATE_FILE NBT_SET_GATE_ON
 #define SYSTEM_LIBRARY_PATH "/opt/sys/lib:/lib:/usr/lib"
@@ -110,14 +110,14 @@ static void end(Child* c)
 }
 
 /* ---- the programs' logs ------------------------------------------------------------------------------------------
- * Each log starts with one line saying what wrote it (user 2026-12-07: "so we know what we are debugging"): the log's
+ * Each log starts with one line saying what wrote it ("so we know what we are debugging"): the log's
  * name, the date, the package version and slot (NBT_CP_VERSION / NBT_CP_SLOT, from boot.sh) and the command line.
- * Persistent logging (Advanced > Logging, user 2026-12-07, off by default; boot.sh sets NBT_CP_LOG_DIR to the package's
+ * Persistent logging (Advanced > Logging, off by default; boot.sh sets NBT_CP_LOG_DIR to the package's
  * logs folder when it is on): the session programs' logs (LOG_KINDS) go there instead of RAM, written as they happen,
- * so they survive a crash or a sudden restart of the head unit (car 2026-12-07: a graphics driver crash, and the
+ * so they survive a crash or a sudden restart of the head unit (car: a graphics driver crash, and the
  * session's logs were gone with the RAM). That folder and the one of the start before (logs.prev, boot.sh) are kept
  * under LOG_LIMIT: before each session log is opened, the oldest session logs go first (never the newest of a kind,
- * which may still be written). About 4 KB a minute per CarPlay session (car 2026-12-03), so the limit is rarely met. */
+ * which may still be written). About 4 KB a minute per CarPlay session (seen in the car), so the limit is rarely met. */
 #define LOG_LIMIT (20LL * 1024 * 1024)
 static const char* const LOG_KINDS[] = {"carplay-", "nbt_decoder-"};
 #define LOG_KIND_COUNT ((int)(sizeof(LOG_KINDS) / sizeof(LOG_KINDS[0])))
@@ -290,7 +290,7 @@ static void report(const char* state, unsigned session)
         unlink(HMI_STEP_FILE);
 }
 
-/* The session's stage for the HMI page (2026-12-07): one line in /fs/ram3/nbt-cp-step, replaced at each stage; the
+/* The session's stage for the HMI page: one line in /fs/ram3/nbt-cp-step, replaced at each stage; the
  * session program (nbt_carplay) goes on writing it, "ready" once the first picture arrived (the page then
  * shows "Device connected"). Removed when native_service's state leaves the session (report). */
 static void step(const char* what)
@@ -318,7 +318,7 @@ static void keep_reported(unsigned session)
 #define PHONE_NONE 0
 #define PHONE_CARPLAY 1   /* an iPhone, CarPlay mode on: nbt_carplay takes it */
 
-/* CarPlay mode (2026-11-23): with nbt_carplay in the runtime directory, decoder mode and no
+/* CarPlay mode: with nbt_carplay in the runtime directory, decoder mode and no
  * carplay.off; otherwise every device is left alone */
 static int g_carplay;
 
@@ -454,7 +454,7 @@ static int split_words(char* s, char** v, int max)
     return n;
 }
 
-/* nbt_decoder outlives the service (2026-11-24): its car stream can be set up once per boot only. A second
+/* nbt_decoder outlives the service: its car stream can be set up once per boot only. A second
  * nbt_decoder after a service restart got no picture: the window server kept the first stream's window (slog
  * "window 1024 ... already allocated", "buffer increment mismatch"), the car's decoder ran out of surfaces after 41
  * pictures (VideoDecode 0x80110053); without closing the stream first the head unit went down (car, unplug iPhone,
@@ -584,7 +584,7 @@ static int decoder_ready(Child* ndec, char** ndargv, unsigned session)
     return !access("http.ready", F_OK) && alive(ndec);
 }
 
-/* ---- the car's driving side (2026-12-03, not car-tested) --------------------------------------------------------- */
+/* ---- the car's driving side (not car-tested) --------------------------------------------------------- */
 
 /* CarPlay's dock is on the driver's side. Decided before every session; the first one found
  * wins:
@@ -659,7 +659,7 @@ static void drive_side(void)
     }
 }
 
-/* ---- "Audio source" (Advanced, 2026-12-13) --------------------------------------------------------------------------- */
+/* ---- "Audio source" (Advanced) --------------------------------------------------------------------------- */
 
 /* Which main audio source the phone's sound plays as (Advanced > Audio source, the plugin's selection page): F3, iDrive's
  * Online Entertainment 1 on io-amp input input_multich_0 (8 channels, 44.1 kHz; the default since 2026-12-06), or F6 on
@@ -720,7 +720,7 @@ int main(int argc, char** argv)
     signal(SIGINT, stopped);
     signal(SIGPIPE, SIG_IGN);
     /* one instance only. The lock holds our pid: it is removed only at the end below, so a native_service that is killed
-     * or crashes leaves it, and boot.sh tells such a lock from a running service by the pid (2026-12-13) */
+     * or crashes leaves it, and boot.sh tells such a lock from a running service by the pid */
     lock = open("service.lock", O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (lock < 0)
         return 2;
@@ -761,7 +761,7 @@ int main(int argc, char** argv)
      * ours). */
     dmode = access("decoder.mode", F_OK) == 0 && access("nbt_decoder", X_OK) == 0;
     split = access("split800", F_OK) == 0;
-    /* NBT_CP_BG_FOCUS=1 (user 2026-11-25): while the page is not on screen no video is decoded: nbt_carplay drops the
+    /* NBT_CP_BG_FOCUS=1: while the page is not on screen no video is decoded: nbt_carplay drops the
      * frames (cp_screen.c) and asks for a key frame when back. decoder.bgvideo = keep decoding. */
     if (dmode && access("decoder.bgvideo", F_OK) != 0)
         setenv("NBT_CP_BG_FOCUS", "1", 1);
@@ -831,7 +831,7 @@ int main(int argc, char** argv)
         goto done;
     /* Optional iDrive controller (nbt_knob present): observe-only MOST client, writes key lines into input.fifo, which the
      * CarPlay session reads. Runs for the whole service life, independent of sessions.
-     * nbt_knob needs /opt/sys/lib (libsys_dsi_colibry.so.3 and its dependencies; car 2026-11-07: "Library cannot be found"
+     * nbt_knob needs /opt/sys/lib (libsys_dsi_colibry.so.3 and its dependencies; car test: "Library cannot be found"
      * with the Cinemo library path), so it gets its own library path for the fork. */
     unlink(NBT_RAM_BT_OFF);   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
     unlink(NBT_RAM_PHONECALL);   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
@@ -845,7 +845,7 @@ int main(int argc, char** argv)
         knob = spawn(args, 0, "knob.log");
     }
 
-    /* decoder mode at boot (car 2026-11-18): with the phone already plugged in, nbt_decoder started ~19 s after boot
+    /* decoder mode at boot (seen in the car): with the phone already plugged in, nbt_decoder started ~19 s after boot
      * (our plugin starts the service as soon as iDrive loads it) showed its first pictures from 23 s on, and from
      * ~26 s every upload waited 3 s (VideoFrame 0x800f0053) for good. At 26 s iDrive logs "MARKER HMIReady" and its
      * navigation guidance viewer attaches its views; started after that (phone plugged in later) it works. So right

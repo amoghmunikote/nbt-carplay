@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Valentin Radu
-/* libNbtAppleCarplay.so: the small loader iDrive loads from Plugins/NbtAppleCarplay (user 2026-12-06).
+/* libNbtAppleCarplay.so: the small loader iDrive loads from Plugins/NbtAppleCarplay.
  *
  * The plugin and everything it starts live in two slots, NbtAppleCarplayRT/slot-a and slot-b, each a complete set:
  * the real plugin libNbtAppleCarplayMain.so, its XML and texts, boot.sh and the programs. The file NbtAppleCarplayRT/slot
@@ -18,7 +18,7 @@
  *      DynamicLibrary::load) and passes create() and destroy() on to it.
  * When nothing is loaded, create() returns no app.
  *
- * The stick (user 2026-12-06): a file disable_carplay.txt at the root of a USB stick (/fs/usb0, where a stick appeared in
+ * The stick: a file disable_carplay.txt at the root of a USB stick (/fs/usb0, where a stick appeared in
  * the car; /fs/usb1 for a second one), whatever its content, overrides everything else: nothing is loaded at this
  * start. The file is only looked for, never opened, and nothing is written about it: the first start without the stick
  * is as before. CAR-INPUT(usb-stick): whether the car has mounted the stick by the time iDrive creates the plugin

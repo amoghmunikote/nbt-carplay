@@ -3,7 +3,7 @@
 
 namespace plug __attribute__((visibility("hidden"))) {
 
-// Parking assistant over CarPlay (car 2026-11-19, decoder mode):
+// Parking assistant over CarPlay (car: decoder mode):
 // - on: the Checker sometimes saw the hold page still visible under it and took the focus back, so the picture covered
 //   the parking assistant. Now the picture is hidden at once and nothing is held while it is on.
 // - "was CarPlay on screen": iDrive took the focus from our page ~0.9 s BEFORE PDCStatus became 1, so the hidden flag
@@ -26,7 +26,7 @@ long long g_pdcReturnUntil=0;  // after the parking assistant's off: iDrive's re
 
 bool g_pdcActive=false;       // parking assistant on: never hold, picture hidden
 
-// The display coming on (user 2026-12-03): with the car unlocked, the NBT starts with its display off; CarPlay /
+// The display coming on: with the car unlocked, the NBT starts with its display off; CarPlay /
 // CarPlay connects and is shown, and when the driver presses START, the display comes on, the picture shows for a
 // second, then iDrive puts its own pages in front. CDS driving.keyPosition (the key / terminal state) and hmi.display
 // (the display's state) are watched: their values are not known yet, so every value goes to the plugin log

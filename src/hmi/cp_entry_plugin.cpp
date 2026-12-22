@@ -86,7 +86,7 @@ void TargetPoll::run() {
             if(running&&!e->holdFocused()&&!g_pdcActive){
                 touch(kHidden);
                 unlink(kLeave);
-                touch(kShowRequest);   // no MENU first any more (2026-12-04, OnlineServices: see the parking assistant)
+                touch(kShowRequest);   // no MENU first any more (OnlineServices: see the parking assistant)
                 plog("phone button: iDrive's page over CarPlay -> show request",0);
             }
             else plog("phone button: our page still focused, nothing to do",0);
@@ -145,7 +145,7 @@ void TargetPoll::run() {
     }
     if(access(kShowRequest,F_OK)==0&&!showTooEarly()&&unlink(kShowRequest)==0){
         if(!strncmp(showWhy,"call",4))plog("call screen: the ring brings CarPlay to the front",0);
-        // NAV (car 2026-11-18): iDrive opens its navigation ~1.3 s after the key, after the show request has already
+        // NAV (seen in the car): iDrive opens its navigation ~1.3 s after the key, after the show request has already
         // brought our picture back, and so took the screen again; with it already on screen (NAV pressed in
         // CarPlay) it always did. For 4 s the Checker takes the focus back once more. Not during an iPhone call
         // in the CarPlay-only call mode: the call screen's state does that (CallScreen).
@@ -167,7 +167,7 @@ void TargetPoll::run() {
         e->showRetryAtMs=0;
         const bool anyway=e->showAnyway;
         e->showAnyway=false;
-        // the driver left our page with an iDrive key in between (car 2026-11-18: RADIO right after NAV was pulled
+        // the driver left our page with an iDrive key in between (car: RADIO right after NAV was pulled
         // back): no retry, no follow-up
         if(access(kLeave,F_OK)==0){e->showUntilMs=0;plog("show request retry dropped: CarPlay left",0);}
         else if((running||anyway)&&!e->holdFocused())

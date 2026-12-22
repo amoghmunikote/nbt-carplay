@@ -3,13 +3,13 @@
 
 namespace plug __attribute__((visibility("hidden"))) {
 
-// Early start (2026-11-17): car log of 2026-11-17 - nothing post()ed ran before the page was first opened (the HMI calls
+// Early start: car log of 2026-11-17 - nothing post()ed ran before the page was first opened (the HMI calls
 // PluginApp::start() only then), so the show request did nothing at boot. create() now calls start() itself (a later
 // start() from the HMI finds state 1 and just returns true; init()/onInit still come from the HMI as before).
 // Car data: CDS properties driving.gear and sensors.PDCStatus (names from NBT-AAD's EVO app), subscribed 3 s after
 // create; every change goes to the plugin log and to /fs/ram3/nbt-cp-gear / nbt-cp-pdc. Car 2026-11-17: both exist on
 // this NBT; '{"PDCStatus":1}' = parking assistant on screen, 2 = off; gear read '{"gear":15}' in P.
-// Back after parking (user 2026-11-17: after the parking assistant iDrive returned to its last screen, not to our picture
+// Back after parking (after the parking assistant iDrive returned to its last screen, not to our picture
 // Auto): when PDCStatus becomes 1 while the picture is on screen (no nbt-cp-hidden yet: the PDC value comes ~150 ms
 // before the page loses focus), its end (2) creates the show request, so CarPlay comes back.
 void cdsText(const bmw::BasicString<unsigned short>& v,char* out,size_t size) {
@@ -37,9 +37,9 @@ bool onGear(void*,const bmw::BasicString<unsigned short>& v){
     return true;
 }
 
-// Night mode (user 2026-11-17: Waze stayed white at night): the core advertises the NIGHT_MODE sensor but nothing fed it,
+// Night mode (Waze stayed white at night): the core advertises the NIGHT_MODE sensor but nothing fed it,
 // so the phone always got day. NBT-AAD's vehicle.dayNightChangeOver answers '{"error":400}' on this NBT: HmiMain3D's CDS
-// table has no day/night property (car 2026-11-17). controls.headlights ('{"headlights":%d}') is used instead and goes
+// table has no day/night property (seen in the car). controls.headlights ('{"headlights":%d}') is used instead and goes
 // to /fs/ram3/nbt-cp-headlights, read by the session: headlights on = night.
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights",NBT_RAM_HEADLIGHTS,v);return true;}
 

@@ -1,4 +1,4 @@
-/* nbt_carplay: the iPhone on the car's USB port (QNX usbdi), as nbt_carplay_probe found it on the car (2026-11-23).
+/* nbt_carplay: the iPhone on the car's USB port (QNX usbdi), as nbt_carplay_probe found it on the car.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
@@ -14,7 +14,7 @@
  * Transfers wait for their completion callback (usbd_io returns at once). An unplug is seen by the removal callback.
  *
  * The car's own iPod handlers: for every Apple device vdev-medialaunch starts "io-fs-media -dipod,transport=usb:
- * busno=B:devno=D..." and "io-audio -dipod busno=B,devno=D,..." (umass-enum.cfg, car 2026-11-24). With the iPhone
+ * busno=B:devno=D..." and "io-audio -dipod busno=B,devno=D,..." (umass-enum.cfg; seen in the car). With the iPhone
  * plugged in at boot they hold all three interfaces of its configuration 2 ("Resource busy"), so not even the CarPlay
  * request can go out; plugged in later, interface 2 stays free. When nothing can be attached, the two handlers of this
  * one device are ended (pidin arg, SIGTERM, then SIGKILL) and the attachment is tried again. After the CarPlay request
@@ -41,7 +41,7 @@
  * such an instance's "No such device" like the iPod handlers' "Resource busy", usb_open() then ended the car's iPod
  * handlers (of g_inst[0], an old device number), which made the iPhone re-connect once more. So: removed instances are
  * marked and skipped, the first attach waits until the iPhone stopped re-connecting, and only a real "Resource busy"
- * (EBUSY, car 2026-11-23: the iPod handlers holding the interfaces) ends the handlers, those of the device that
+ * (EBUSY, car test: the iPod handlers holding the interfaces) ends the handlers, those of the device that
  * answered it. Written for this project from that report (not car-tested). */
 static pthread_mutex_t g_m = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t g_inst[64];
@@ -415,7 +415,7 @@ static void ncm_parameters(struct usb* u, struct usbd_device* dev)
             get16le(p + 20), get16le(p + 22), get16le(p + 24), get16le(p + 26));
     } else
         say("usb: no NCM parameters (%d bytes)", n);
-    /* iPhone 17 Air, iOS 27.0.1 (F07, 2026-11-24): without a format chosen it sent blocks "ncmx" / "ncxr" (neither
+    /* iPhone 17 Air, iOS 27.0.1 (F07): without a format chosen it sent blocks "ncmx" / "ncxr" (neither
      * NTB16 nor NTB32), which ncm_input skipped: no frame ever came in. Linux's cdc_ncm chooses the 16 bit format
      * (SET_NTB_FORMAT 84, value 0) whenever the device also offers 32 bit; with it the iPhone sends "NCMH". */
     if (n >= 28 && (get16le(p + 2) & 2))
@@ -611,7 +611,7 @@ static int wait_done(struct usb_pipe* p, unsigned ms)
 {
     struct timespec t;
     int r = 0, d;
-    /* CLOCK_MONOTONIC (2026-12-03): the car sets its wall clock while running; against CLOCK_REALTIME a jump ended a
+    /* CLOCK_MONOTONIC: the car sets its wall clock while running; against CLOCK_REALTIME a jump ended a
      * healthy transfer's wait at once or stretched it */
     deadline_mono(&t, ms);
     pthread_mutex_lock(&p->m);

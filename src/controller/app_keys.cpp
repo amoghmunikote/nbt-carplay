@@ -3,7 +3,7 @@
 
 namespace knob {
 
-// No automatic play while the iPhone has a call (car 2026-12-03, user: CarPlay's music played during a call). In the
+// No automatic play while the iPhone has a call (car: user: CarPlay's music played during a call). In the
 // CarPlay-only call mode a call whose path failed plays in CarPlay's media mix, so the source goes to CarPlay's for it
 // (callSourceIfNeeded); arriving there, the back-on-AUX resume sent PLAY_PAUSE and the iPhone started its music in the
 // middle of the call. Every play nbt_knob sends on its own (AUX_BACK_PLAY, VOICE_RESUME, LISTEN_PLAY, CALL_RESUME)
@@ -20,7 +20,7 @@ bool telCallNow() { return g_telMode && access(kPhoneCall, F_OK) == 0; }
 bool telModeOn() { return g_telMode; }
 
 // The controller's TEL key, or the PHONE key without a call, in the
-// CarPlay-only call mode with CarPlay running (user 2026-12-03): CarPlay's Phone app instead of iDrive's Telephone
+// CarPlay-only call mode with CarPlay running: CarPlay's Phone app instead of iDrive's Telephone
 // menu, which has no phone here. nbt_carplay asks the iPhone for it (/fs/ram3/nbt-cp-ui, cp_tel.c); iDrive still
 // jumps to its Telephone menu, and the plugin takes it off again (nbt-cp-phone-back): CarPlay in front "5", BACK as
 // soon as our page loses the focus (iDrive's history goes straight back to CarPlay); hidden "3", MENU, then the show
@@ -30,7 +30,7 @@ bool telModeOn() { return g_telMode; }
 //     nbt_carplay turns into requestUI maps: / nowplaying: (cp_input.c; carplay.nav-url / carplay.media-url replace them).
 // iDrive's RADIO / MEDIA may switch the car's source away from CarPlay: it is then switched back (sourceBackIfNeeded).
 // iDrive gets its own copy of the key and jumps to its own screen (emulator 2026-12-06: 0.06 .. 0.21 s for all three;
-// NAV in the car ~1.3 s, 2026-11-18). That jump is undone with BACK, so it does not stay in iDrive's history:
+// NAV in the car ~1.3 s). That jump is undone with BACK, so it does not stay in iDrive's history:
 //   - our page on screen: the plugin sends BACK as soon as our page loses the focus (kRedirect, at most 3 s old);
 //   - our page not on screen: redirectIfNeeded (main thread) waits up to 0.4 s for iDrive's screen to change (its
 //     HMIControl GraphicalContext, see g_scr), then BACK (back to where the driver was) and the show request; no change

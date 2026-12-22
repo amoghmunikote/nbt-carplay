@@ -4,7 +4,7 @@
  * hsfz.h - BMW's diagnosis over TCP (HSFZ) to the head unit's own diagnostic server, for nbt_reset.
  *
  * The server is NbtDiagHuHighApp on the head unit, port 6801. It binds to every interface (sin_addr 0.0.0.0 in its
- * socket setup; user's analysis of the car's binary, 2026-12-07), so the head unit reaches it at 127.0.0.1 itself, with
+ * socket setup; user's analysis of the car's binary), so the head unit reaches it at 127.0.0.1 itself, with
  * nothing to search for. Its packet filter (pf_OBD_*.conf) only covers the external interface.
  * CAR-INPUT(diag-local): that it accepts and answers a connection from 127.0.0.1 is not car-tested yet.
  *

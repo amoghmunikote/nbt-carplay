@@ -1,4 +1,4 @@
-/* hq_resample.h: sample-rate conversion for music and prompts (2026-12-13), shared by nbt_carplay (cp_audio.c) and
+/* hq_resample.h: sample-rate conversion for music and prompts, shared by nbt_carplay (cp_audio.c) and
  * SPDX-License-Identifier: GPL-3.0-only
  *
  * Until now both converted with a straight line between two samples. That costs the highs (-2.9 dB at 15 kHz, -5.3 dB

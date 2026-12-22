@@ -33,8 +33,8 @@
 #include "cp_tel.h"
 #include "hq_resample.h"
 
-/* The mix rate (2026-12-09). The main output on input_multich_0 (f3) only takes 44.1 kHz, and the iPhone sends music
- * and prompts at 44.1 kHz when both rates are offered (car 2026-12-08, iPhone 15, iOS 27.2: audioFormat 2048 on
+/* The mix rate. The main output on input_multich_0 (f3) only takes 44.1 kHz, and the iPhone sends music
+ * and prompts at 44.1 kHz when both rates are offered (car: iPhone 15, iOS 27.2: audioFormat 2048 on
  * streams 100 media and 101). With the mix at 48 kHz that sound went through two linear interpolations, 44.1 -> 48
  * here and 48 -> 44.1 at the output, which costs the high notes (issue: "the high frequencies are distorted", since
  * the output moved to f3 on 2026-12-06; one interpolation until then). So with that output the mix always runs at
@@ -42,7 +42,7 @@
  * test_audio_rate_host.c), and a 48 kHz stream is converted once. Not at this rate: the call ring in shared memory
  * (CALLSHM_RATE) and the stereo outputs (STEREO_RATE); the times below given in samples (duck, fades, the gain's
  * release) are 9 % longer at 44.1 kHz and the gain's crossover is at 230 Hz.
- * Sound quality (2026-12-13): music from the iPhone at 44.1 kHz (wired, which /info now asks for: cp_airplay.c) leaves
+ * Sound quality: music from the iPhone at 44.1 kHz (wired, which /info now asks for: cp_airplay.c) leaves
  * here as it came, bit for bit, at the level setting's 0 dB and below 0 dB only scaled (lim_process). Every conversion
  * that is left (a 48 kHz or speech stream into the mix, the mix to the 48 kHz prompt output) goes through the polyphase
  * filter of hq_resample.h (flat to 20 kHz, images and aliases 100 dB down) instead of a straight line between two
@@ -177,9 +177,9 @@ struct stream {
 };
 
 static struct stream g_s[3];   /* types 100, 101, 102 */
-/* A call over CarPlay (a telephony stream open; car 2026-12-01: music started from CarPlay sometimes went on at low
+/* A call over CarPlay (a telephony stream open; car test: music started from CarPlay sometimes went on at low
  * volume under a call made from CarPlay: the iPhone kept sending it, and prompts, the call among them, only duck music to
- * a quarter). The iPhone pauses and resumes its music for its own calls itself (user 2026-12-01: left to it); while the
+ * a quarter). The iPhone pauses and resumes its music for its own calls itself (left to it); while the
  * call stream is open any music that still comes is not heard (taken from its queue, so none piles up). */
 static volatile int g_calls;
 volatile int audio_playing;
@@ -326,7 +326,7 @@ static void process_audio_packet(struct stream* s, unsigned char* pcm, unsigned 
         const int route = tel_route(s->audio_type);
         const short* in = (const short*)pcm;
         if (s->audio_type && !strcmp(s->audio_type, "telephony")) {   /* where the far end's voice goes, each change
-                                                                        * (car 2026-12-12: not heard at times) */
+                                                                        * (car: not heard at times) */
             static int last = -1;
             static const char* const where[] = {"the media mix", "nowhere (the call path comes up)", "the ring path",
                                                 "the call path"};
@@ -450,10 +450,10 @@ int audio_stream_open(int type, const char* audio_type, unsigned long long forma
     return 0;
 }
 
-/* Music after the iPhone's call (user 2026-12-01): iOS pauses it for the call and resumes it itself, but the YouTube app
+/* Music after the iPhone's call: iOS pauses it for the call and resumes it itself, but the YouTube app
  * sometimes stays paused. So if the music played when the call began (the iPhone reports the call before its pause for
- * it, car 2026-12-01; music paused before the call is left paused), an explicit Play (media HID 1: nothing happens if
- * it plays already) goes 2 s after the call's end (iOS resumed about 1.5 s after it, car 2026-12-01) unless it plays
+ * it, car test; music paused before the call is left paused), an explicit Play (media HID 1: nothing happens if
+ * it plays already) goes 2 s after the call's end (iOS resumed about 1.5 s after it; seen in the car) unless it plays
  * again by then.
  * Car 2026-12-03, five calls: after outgoing ones that Play worked; after incoming ones it was ignored twice (2 s and
  * 4 s), and once the iPhone resumed the music and paused it again 0.6 s later; the driver's play / pause (the HID's
@@ -557,7 +557,7 @@ void audio_feedback(struct bp* streams, unsigned long long ntp)
 }
 
 /* ---- the outputs ----
- * F3 (user 2026-12-04/06, OrpheeGT's finding): our music plays as main source f3, iDrive's Online Entertainment 1,
+ * F3 (OrpheeGT's finding): our music plays as main source f3, iDrive's Online Entertainment 1,
  * instead of f6 (GitHub issue #73: in cars with rear-seat screens f6 belongs to the rear and the car refuses it, so no
  * music). f3 plays io-amp input input_multich_0, which takes 8 channels, 16-bit, 44.1 kHz: left on channel 0, right on
  * 1, zeros on 2..7, in 4096-byte buffers (256 frames, 5.8 ms; 11 in flight = about 64 ms of reserve as before, 3 if the
@@ -650,12 +650,12 @@ static void clamp(int* v)
         *v = -32768;
 }
 
-/* "Audio gain" (Advanced, user 2026-12-06; range -24 .. +24 dB and live scroll 2026-12-08): audio-gain in the package,
+/* "Audio gain" (Advanced; range -24 .. +24 dB and live scroll 2026-12-08): audio-gain in the package,
  * in dB (-24 .. +24 in 3 dB steps; none = 0 dB, the level as before), plus /fs/ram3/nbt-cp-gain in RAM while the
  * driver turns the gauge (polled every 50 ms outside the audio threads for real-time feedback). It scales the mixed
  * output (media and prompts, not calls, which go through the car's own call path) at once.
  *
- * Stereo-linked 2-band loudness maximizer (2026-12-08):
+ * Stereo-linked 2-band loudness maximizer:
  *   - Below / at 0 dB: pure linear scaling with 20 ms click-free smoothing (0.00 dB flat, 0% distortion).
  *   - Above 0 dB: a pure look-ahead peak limiter cancels out positive gain on mastered music whose peaks already sit
  *     near 0 dBFS (G * CEIL / (peak * G) == CEIL / peak). Splitting into bass (< 250 Hz) and mids/highs (> 250 Hz)
@@ -731,7 +731,7 @@ static void lim_process(struct gain_lim* lim, int* l, int* r, int gain_q12)
     lim->gain_smooth += (target_g - lim->gain_smooth) * (1.0 / 960.0);
     if (fabs(target_g - lim->gain_smooth) < 1e-7)
         lim->gain_smooth = target_g;   /* the glide ends on the setting itself: x1.0 exactly at 0 dB */
-    /* At 1 and below the sound is only scaled (2026-12-13): at 0 dB every sample leaves as it came, no all-pass
+    /* At 1 and below the sound is only scaled: at 0 dB every sample leaves as it came, no all-pass
      * (LP + (-HP) turned the highs over: -90 degrees at 230 Hz, -180 towards 20 kHz), and the crossover rests (it used
      * to run all the time). When the setting goes above 0 dB it starts from rest and runs LIM_WARM frames with the gain
      * held at 1 before the gain may pass 1, so its state is settled by then. Above 1 the dry part of the blend is the

@@ -155,7 +155,7 @@ void airplay_key_frame(void)
 }
 
 /* the iPhone is asked to show one of its CarPlay apps by its URL ("mobilephone:" for Phone, "maps:" for Maps; none:
- * CarPlay's home). What is known (2026-12-06): requestUI is one of the commands the iPhone accepts from the head unit
+ * CarPlay's home). What is known: requestUI is one of the commands the iPhone accepts from the head unit
  * (iOS 27's carEndpoint_processEventCreatingResponse, github.com/luka-dev/mib2q-carplay-rgi, docs/cluster-and-rgi/
  * THIRD_PARTY_NAV_APPS.md), but nothing public gives its parameters; showUI {uuid, url} is documented there and in
  * ChairPlay (GPL-3.0, upstream AirPlaySession.showClusterUrl), though only seen for the cluster display. So: requestUI

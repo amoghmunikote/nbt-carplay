@@ -1,4 +1,4 @@
-/* nbt_carplay: the USB multiplexor, lockdown, pairing and the carkit service (as nbt_carplay_probe, car 2026-11-23).
+/* nbt_carplay: the USB multiplexor, lockdown, pairing and the carkit service (as nbt_carplay_probe; seen in the car).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
@@ -280,7 +280,7 @@ static void tls_error(const char* what, int r)
     say("tls: %s: -0x%04x %s", what, (unsigned)-r, e);
 }
 
-/* The TLS contexts of a stream are freed (2026-12-03; before, never: a failed handshake, a new session after the
+/* The TLS contexts of a stream are freed (before, never: a failed handshake, a new session after the
  * iPhone forgot us and the end of the run left them allocated), as in the GPL fork of this code ("Modified by
  * OrpheeGT"). A stream that never had TLS (tls_made 0, also a zeroed one) is left alone. */
 static void stream_free(struct stream* s)

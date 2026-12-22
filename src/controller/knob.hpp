@@ -10,7 +10,7 @@
 // The MOST/DSI client and the decoder are the NBT-AAD reference code (src/platform, PolyForm Noncommercial,
 // notices kept), adapted for this NBT: libsys_dsi_colibry.so.3, MOSTSubSystemIntel.DSYSMOSTServer 4.4.
 //
-// Mapping wanted by the user (2026-11-06):
+// Mapping wanted by the user:
 //   turn            -> rotary (keycode 65536, delta)   = focus forward / back in CarPlay
 //   tilt up/down/left/right -> DPAD_UP/DOWN/LEFT/RIGHT (19..22)
 //   push            -> DPAD_CENTER (23)
@@ -21,36 +21,36 @@
 // While /fs/ram3/nbt-cp-hidden exists (CarPlay page not on screen) presses are not forwarded; releases always are,
 // so the phone never keeps a key held down.
 //
-// The hold state is iDrive's TerminalUI page in full screen (2026-11-28, cp_entry_plugin): iDrive gives it the
+// The hold state is iDrive's TerminalUI page in full screen (cp_entry_plugin): iDrive gives it the
 // controller, so tilts and BACK no longer move iDrive; the tricks this program used to keep iDrive on the page (BACK
 // after a tilt right, the BACK guard and the tilt left guard: C20 messages sent to the HMI) are gone. It still sends a
 // hard key to the HMI for the HMI plugin (NAV after the parking assistant). Car-tested with nbt_key: this controller
 // speaks the older CCS protocol, E5/01 fkt C20 from 3002 to 2025, one event per message, [2] = message counter; ours
 // copy the controller's addresses and continue its counter. Only for C20 controllers (C46/C47 ones: not implemented).
 //
-// Steering wheel roller (2026-11-12, user: phone audio over AUX, so the wheel's skip buttons did nothing): MOST FBlock
+// Steering wheel roller (user: phone audio over AUX, so the wheel's skip buttons did nothing): MOST FBlock
 // 0x15 instance 02, op Status, src 3002, one byte each (car trace 2026-11-12, every message arrives twice, once per HMI
 // receiver):
 //   fkt C30  0x80 = one step up, 0x7e = one step down, 0x7f = no step (also sent with every press)
 //   fkt C31  01 pressed, 00 released
-// Startup NEXT (user 2026-11-17: once per start, CarPlay skipped to the next song; knob.log of that boot showed one
+// Startup NEXT (once per start, CarPlay skipped to the next song; knob.log of that boot showed one
 // WHEEL_UP ~30-60 s after start with nobody touching the roller): the first C30 after nbt_knob starts is a status
 // report, not a turn, and is only taken as the baseline now; and only 0x80 / 0x7e count as one step (before, any value
 // above / below 0x7f did). The raw value is logged.
-// Phone list (user 2026-11-17: the roller also skipped songs while scrolling the contact list opened with the steering
+// Phone list (the roller also skipped songs while scrolling the contact list opened with the steering
 // wheel phone button). Car trace 2026-11-17: the phone button = 15/02 fkt 400 (01 pressed, 00 released); nothing on MOST
 // marks the list closing. So after the phone button the roller stays with iDrive until it has been still for
-// NBT_LIST_HOLD_S seconds (default 4, the list's own timeout: user 2026-11-17, it closes 4 s after the last turn;
+// NBT_LIST_HOLD_S seconds (default 4, the list's own timeout: user request, it closes 4 s after the last turn;
 // every step inside the list restarts the time). 0 = off.
 // Forwarded as CarPlay media keys, also while the CarPlay page is not on screen: up -> NEXT 87,
-// down -> PREVIOUS 88 (user 2026-12-03, as the cluster's track list shows them: next on top; 2026-11-28 to 12-03 the
+// down -> PREVIOUS 88 (as the cluster's track list shows them: next on top; 2026-11-28 to 12-03 the
 // other way round), press -> PLAY_PAUSE 85. Override / switch off with NBT_WHEEL_UP / _DOWN / _PUSH = keycode / 0.
 // iDrive still gets the roller too.
 // 2026-11-13 (user): only while the audio source is AUX (the phone's audio); on Bluetooth / radio the roller is left to
 // iDrive alone. Source from the C03 status below (asked for at start); still unknown = treated as AUX.
 // NBT_WHEEL_AUX_ONLY=0: always forward, as before.
 //
-// AUX source + CarPlay in front (2026-11-12, user: phone audio over AUX; favourite button 7 = the AUX page, which
+// AUX source + CarPlay in front (user: phone audio over AUX; favourite button 7 = the AUX page, which
 // switches the source; favourite button 8 = the CarPlay entry, which leads straight to the picture while the
 // session runs): when the first session of this service is running, nbt_knob presses favourite 7, waits 1.5 s, then
 // presses favourite 8. So the car starts into CarPlay with AUX as the source. Later sessions (replug, drop-out)
@@ -60,31 +60,31 @@
 // (defaults 7 / 8: what these buttons hold in THIS car; a favourite can also hold a phone number).
 // 2026-11-13 (user): only favourite 8, as soon as the session runs - AUX is usually the source already, and another
 // source may be wanted. NBT_AUX_FAVORITE now defaults to 0 (set it to 7 for the old AUX press).
-// Switch (2026-11-12, "Start at boot" in the CarPlay menu): only once per boot (marker /fs/ram3/nbt-cp-fav-done,
+// Switch ("Start at boot" in the CarPlay menu): only once per boot (marker /fs/ram3/nbt-cp-fav-done,
 // so restarting CarPlay presses nothing), and not while the file start-at-boot.off exists in the package
 // (/var/opt/hmi/data/rw/NbtAppleCarplayRT; the menu creates / deletes it, read when the session starts).
 // 2026-11-17: no favourite button any more (user: free favourite 8). nbt_knob creates /fs/ram3/nbt-cp-show and the HMI
-// plugin brings the picture to the front with its focus event (car 2026-11-17: works while another screen is in front).
+// plugin brings the picture to the front with its focus event (car: works while another screen is in front).
 // The favourite code stays for NBT_AUX_FAVORITE (off by default).
 //
-// Pause on source change (2026-11-12, user: phone audio over AUX; music should stop when iDrive switches away from AUX).
+// Pause on source change (user: phone audio over AUX; music should stop when iDrive switches away from AUX).
 // Car trace 2026-11-12 (AUX -> Bluetooth -> AUX -> Radio -> AUX): on every source switch 100E sends FBlock 03 inst 00
 // fkt C03 op Status to the HMI (and 2011 / 2038): first "00 00" (2 bytes, the old source off), then 5 bytes with the new
 // source in byte 3: BB = AUX, C7 = Bluetooth audio, 01 = radio. When the source leaves AUX while CarPlay runs,
 // nbt_knob sends PLAY_PAUSE (85) to the phone; when it comes back to AUX and that pause was ours, PLAY_PAUSE again.
-// Not MEDIA_PAUSE 127 / MEDIA_PLAY 126: car 2026-11-13, after a 127 the phone dropped the session and reconnected; 85 is
+// Not MEDIA_PAUSE 127 / MEDIA_PLAY 126: car test, after a 127 the phone dropped the session and reconnected; 85 is
 // the key the steering wheel push has sent without trouble. Drawback: 85 toggles, so music that was already paused when
 // AUX was left starts (unheard, the source is not AUX) and is paused again on the way back. So the key goes out only
 // while the phone reports "playing": the session writes the phone's media state to /fs/ram3/nbt-cp-media (2 = playing,
-// 3 = paused, car 2026-11-13; patches/nbt-aad-aa_session-media-state.patch); no file = unknown = as before.
-// Current source at start (car 2026-11-17, nbt_key source): a Get of 03/00 C03 is refused (Error 05), but a
+// 3 = paused, car test; patches/nbt-aad-aa_session-media-state.patch); no file = unknown = as before.
+// Current source at start (car: nbt_key source): a Get of 03/00 C03 is refused (Error 05), but a
 // notification registration with 100E (03/00 fkt 001 Set {01, our device id, 0C 03}) is answered at once with the
 // current C03 status, and later switches come to us as well. nbt_knob registers whenever its MOST link comes up and
 // clears the registration (02 ...) when it ends normally.
-// Source switch (car 2026-11-17, nbt_key cm): 03/00 fkt 053 op StartResultAck to 100E, data {handle hi, handle lo,
+// Source switch (car: nbt_key cm): 03/00 fkt 053 op StartResultAck to 100E, data {handle hi, handle lo,
 // source hi, source lo}: "00 10 00 bb" switched the car to AUX (C03 to the HMI, then ResultAck "00 10"); with 2 or 3
 // bytes 100E answers ErrorAck "06 01" (parameter 1 wrong). No HMI page change, the picture stays.
-// Play -> AUX (user 2026-11-17): when the phone's media state changes to playing (2) while a session runs and the known
+// Play -> AUX: when the phone's media state changes to playing (2) while a session runs and the known
 // source is not AUX, nbt_knob switches the source to AUX that way. Only on the change to "playing" (session start with
 // autoplay, play on the phone / wheel / in CarPlay), so leaving AUX while music plays is not undone.
 // NBT_PLAY_AUX=0 off.
@@ -93,9 +93,9 @@
 // f6, io-amp input input_stereo_1; since 2026-12-06 f3, input_multich_0, and NBT_AUX_OPENS_AA=1) and NBT_AUX_OPENS_AA=0:
 // everything above that says AUX then means f6 (now f3), and iDrive's
 // own AUX stays factory. Without NBT_AUX_SOURCE the phone's source is AUX.
-// NAV (user 2026-11-28): iDrive's alone, like MENU (it acts on the press, so a long press cannot be ours). The play /
-// pause on NAV in CarPlay (2026-11-18), NAV bringing CarPlay to the front (2026-11-17) and long NAV cycling
-// the info overlay (2026-11-23) are gone: a long BACK brings the picture up ("Hold BACK to show"), "Show info
+// NAV: iDrive's alone, like MENU (it acts on the press, so a long press cannot be ours). The play /
+// pause on NAV in CarPlay, NAV bringing CarPlay to the front and long NAV cycling
+// the info overlay are gone: a long BACK brings the picture up ("Hold BACK to show"), "Show info
 // overlay" (Settings, also from OPTION's panel) shows / hides the overlay.
 //
 // usage: nbt_knob --probe                 only dlopen the DSI library and resolve its symbols (no connection)
@@ -200,7 +200,7 @@ const char* const kOutWant = NBT_RAM_OUT_WANT;
 bool requestSource(nbt::most::Client& most, unsigned source);
 void auxPendingIfNeeded(nbt::most::Client& most);
 
-// --- CarPlay prompts while another source plays (2026-11-18, cp_media_out) ---
+// --- CarPlay prompts while another source plays (cp_media_out) ---
 // The session writes prompts that come while the main source is not the phone's into io-amp input_stereo_3 and
 // creates kPromptReq; nbt_knob then builds connection b8 (the browser: interrupting, mutes the main source, plays
 // input_stereo_3; car-tested with nbt_key + nbt_a2i_beep), writes kPromptReady when 100E has built it and removes it
@@ -210,7 +210,7 @@ const char* const kPromptReady = NBT_RAM_PROMPT_READY;
 extern unsigned g_promptConn;
 extern bool g_promptBuilt;
 
-// The Google Assistant (2026-11-20): from the phone's voice session START to its STOP (the session creates and removes
+// The Google Assistant: from the phone's voice session START to its STOP (the session creates and removes
 // kVoice; cp_mic creates kMicOpen while the microphone is open), while another source plays (radio, Bluetooth, ...),
 // b8 is built as for a prompt: the main source is muted, so the Assistant hears the driver and its answer is heard,
 // however long listening, thinking and answering take. Not on the phone's own source: the phone handles its music.
@@ -254,7 +254,7 @@ void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what);
 void redirectIfNeeded(nbt::most::Client& most);
 bool telPhoneApp(const char* key);
 extern nbt::DsiClient g_hf;
-// The same client asks for the CarPlay-only call mode's scenario AmxHandsfree_NAD (2026-12-03). The answers (0x80000003
+// The same client asks for the CarPlay-only call mode's scenario AmxHandsfree_NAD. The answers (0x80000003
 // add, 0x80000004 remove) name no scenario: each goes to the oldest request of its kind still unanswered.
 const char* const kNadScenario = "AmxHandsfree_NAD";
 extern volatile int g_nadAdd;
@@ -315,16 +315,16 @@ void onE5Periodic(const nbt::most::View& m, void*);
 extern unsigned g_auxButton, g_cpButton;
 extern long long g_favNextCheck;
 const char* const kFavDone = NBT_RAM_FAV_DONE;                          // the first session of this boot
-// "Connect automatically" unticked in the menu (2026-11-27, replaces "Start at boot" / start-at-boot.off): the session
+// "Connect automatically" unticked in the menu (replaces "Start at boot" / start-at-boot.off): the session
 // only starts after the driver opened our page, which then is on screen already
 const char* const kFavOff = NBT_SET_GATE_ON;
-// A phone session starts (user 2026-12-06; until then "start at boot", once per boot): each session native_service
+// A phone session starts (until then "start at boot", once per boot): each session native_service
 // starts (session=N in /fs/ram3/nbt-cp-state, once it says state=running) is taken once; the number taken is kept in
 // kSessionDone, so a restarted nbt_knob does not take the same session again.
 //   - "Open when connected" (Advanced, open-on-connect in the package: "never", "always"; none = "At startup", the
 //     first session of this boot, as start at boot did): the show request. Not with "Connect automatically" unticked
 //     (gate-on): that session only started because the driver opened our page.
-//   - "Resume playback when connected" (Advanced, ticked unless resume-off; user 2026-12-06): the car's source goes to
+//   - "Resume playback when connected" (Advanced, ticked unless resume-off): the car's source goes to
 //     CarPlay's and the phone plays, exactly what "Play audio from ..." does (kListen, listenIfNeeded:
 //     never a pause). Not while a call is up (iDrive's, nbt-cp-car-call, or the iPhone's own, kPhoneCall).
 //   - NBT_AUX_FAVORITE (by hand, off by default): favourite button N, as before.
@@ -338,9 +338,9 @@ extern long long g_mediaNextCheck;
 void playSwitchIfNeeded(nbt::most::Client& most);
 void restoreSourceIfNeeded(nbt::most::Client& most);
 
-// --- trip computer from the cluster (user 2026-11-23: a box over CarPlay, drawn by nbt_decoder) ---
+// --- trip computer from the cluster (a box over CarPlay, drawn by nbt_decoder) ---
 // iDrive's own trip computer page gets it from the cluster over MOST: HmiMain3D's CPxyKombiInterface = FBlock E0/00 at
-// 0101 (nbt_key trip, car 2026-11-23, against iDrive's page: start 12:04, 44 min, 30 km, 7.4 l/100 km, 42.1 km/h).
+// 0101 (nbt_key trip, car test, against iDrive's page: start 12:04, 44 min, 30 km, 7.4 l/100 km, 42.1 km/h).
 // Status payloads (big endian; the first u16 was 0 in every E0 status, not traced):
 //   509 BordcomputerAverage      00 00 01bd 01a5 0043 004a 01 01: u16, speed 1 / speed 2 / consumption 1 /
 //                                consumption 2 (x0.1; 2 = the trip computer's), speed unit, consumption unit

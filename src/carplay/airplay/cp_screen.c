@@ -8,10 +8,10 @@
  * 4-byte (avcC) lengths. Written to the FIFO as Annex B (start codes), SPS / PPS before each key frame, and an access
  * unit delimiter after each frame, so nbt_decoder decodes it at once.
  * --dump FILE keeps a copy of what goes into the FIFO (plays with ffplay).
- * A still screen gets no frames (car 2026-11-23: gaps of several seconds; only opcode 2, an empty message, every
+ * A still screen gets no frames (car: gaps of several seconds; only opcode 2, an empty message, every
  * second), and nbt_decoder hides its window after decoder.stale ms (5000) without a picture: after 3 s without a frame
  * a key frame is asked for (forceKeyFrame), at most every 3 s.
- * Page not on screen (/fs/ram3/nbt-cp-hidden for 0.5 s, with NBT_CP_BG_FOCUS=1 from native_service, user 2026-11-25):
+ * Page not on screen (/fs/ram3/nbt-cp-hidden for 0.5 s, with NBT_CP_BG_FOCUS=1 from native_service):
  * the frames are not decrypted and not written, so nbt_decoder decodes nothing. Back on screen a key frame is asked for
  * (every second until it comes) and the frames go to the FIFO again from it.
  */

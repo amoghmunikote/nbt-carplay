@@ -3,7 +3,7 @@
 
 namespace knob {
 
-// "Listen to audio" in the menu (HMI plugin, 2026-11-27): /fs/ram3/nbt-cp-listen -> the source to the phone's /
+// "Listen to audio" in the menu (HMI plugin): /fs/ram3/nbt-cp-listen -> the source to the phone's /
 // CarPlay's and the phone's music playing (no pause: unlike NAV, the item only ever starts it). The plugin ticks the
 // item from kSourceFile and kAuxSourceFile.
 static const char* const kListen = NBT_RAM_LISTEN;
@@ -21,7 +21,7 @@ void listenIfNeeded(nbt::most::Client& most) {
         g_prevMedia = 2;                                           // our own play: no second switch request
         g_mediaNextCheck = nowMs() + 3000;
     } else if (st == 2) return;                                    // on it and playing: nothing to do
-    // never a pause (user 2026-11-28): PLAY 126, the media HID's play (nothing when it already plays; the playback
+    // never a pause: PLAY 126, the media HID's play (nothing when it already plays; the playback
     // state can be unknown)
     const unsigned key = 126;
     if (noPlayInCall("LISTEN_PLAY")) return;
@@ -37,7 +37,7 @@ void sourceBackIfNeeded() {
         if (FILE* f = fopen(kListen, "w")) fclose(f);
 }
 
-// "Resume playback when coming back" (Settings, below "Listen to", ticked unless resume-back-off; user 2026-12-08):
+// "Resume playback when coming back" (Settings, below "Listen to", ticked unless resume-back-off):
 // when leaving CarPlay (nbt-cp-hidden created), remember whether the phone was playing on our audio
 // source; when coming back (nbt-cp-hidden removed), if it was playing when we left and is no longer playing (for
 // example because the driver listened to FM Radio / HDD while in iDrive), switch the car's audio source back to ours
@@ -134,7 +134,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     const uint16_t dst = g_hmiDev, src = g_hmiSrc;
     pthread_mutex_unlock(&g_backMx);
     if (g_auxButton && (!dst || !src)) return;                    // HMI address not known yet (favourite only)
-    // Decoder mode (2026-11-19): brought to the front automatically while iDrive was still starting, nbt_decoder's
+    // Decoder mode: brought to the front automatically while iDrive was still starting, nbt_decoder's
     // window got stuck for good (picture up at 22.8, 31.5, 32.0, 33.3 s after boot: stuck; 34.3 s: worked; opened by
     // hand later: always worked). With decoder.mode the show waits until the head unit
     // has run for decoder.showdelay seconds (default 40); the session itself starts as early as before.

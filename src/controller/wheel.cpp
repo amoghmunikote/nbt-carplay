@@ -54,7 +54,7 @@ static bool g_phoneDown = false;
 // the iPhone's call is only over CarPlay: no phone connected to the car's telephone (callSourceIfNeeded keeps it)
 volatile bool g_cpOnly = false;
 
-// PHONE pressed for the cluster's phone list: the list opens on the release (car 2026-12-03: opened on the press, it
+// PHONE pressed for the cluster's phone list: the list opens on the release (car: opened on the press, it
 // came ~100 ms before the HMI's "Connect telephone", sent on the release, and the cluster showed the HMI's)
 static bool g_phoneListPressed = false;
 
@@ -62,9 +62,9 @@ void onWheel(const nbt::most::View& m, void*) {
     if (m.fkt == 0x512) { onVoiceButton(m); return; }                    // voice button (PTTButton1)
     if (m.fkt == 0x401) { onWheelVolume(m); return; }                    // steering wheel volume + / -
     // phone button (01 pressed, 00 released; a copy per HMI receiver): KEYCODE_HEADSETHOOK 79 for CarPlay, which
-    // answers / ends a call over its telephony HID (user 2026-11-27: over iDrive's Bluetooth it took ages). Android
+    // answers / ends a call over its telephony HID (over iDrive's Bluetooth it took ages). Android
     // Auto drops 79 (allowed_key); iDrive still gets the button
-    // The CarPlay-only call mode without a call (2026-12-03): the PHONE key opens the cluster's phone list (kl), the
+    // The CarPlay-only call mode without a call: the PHONE key opens the cluster's phone list (kl), the
     // hook key does not go to the iPhone then
     const bool listPhone = m.fkt == 0x400 && telModeOn() && !telCallNow() && sessionRunning() && carPlaySession();
     if (m.fkt == 0x400 && m.len >= 1 && (m.data[0] == 1) != g_phoneDown && m.data[0] <= 1) {
@@ -76,19 +76,19 @@ void onWheel(const nbt::most::View& m, void*) {
             return;
         }
     }
-    // A call only over CarPlay (2026-12-01: g_cpOnly, the iPhone reports a call and no phone is connected to the car's
+    // A call only over CarPlay (g_cpOnly, the iPhone reports a call and no phone is connected to the car's
     // telephone, see callSourceIfNeeded): the button answers / ends it over CarPlay (cp_input.c), but iDrive, without a
-    // phone of its own, opens its Bluetooth connections page (user 2026-11-30). The HMI plugin brings CarPlay back
+    // phone of its own, opens its Bluetooth connections page. The HMI plugin brings CarPlay back
     // (/fs/ram3/nbt-cp-phone-back: MENU, then the hold, as after iDrive's call screens), and the roller is not kept
     // for iDrive's phone list.
-    // The CarPlay-only call mode (2026-12-03): the iPhone is never the car's phone; during its call the button answers /
+    // The CarPlay-only call mode: the iPhone is never the car's phone; during its call the button answers /
     // ends over CarPlay, and iDrive jumps to its Telephone menu: "2" asks the plugin to watch for that and bring
     // CarPlay back (cp_entry_plugin, g_phoneJumpFromMs).
     const bool telCall = telCallNow();
-    // The CarPlay-only call mode (user 2026-12-03, car: the PHONE key took iDrive to its empty Telephone menu, also
+    // The CarPlay-only call mode (car: the PHONE key took iDrive to its empty Telephone menu, also
     // with CarPlay hidden). One press arrives once per HMI receiver: the first one counts.
     //   during the iPhone's call: "6", the plugin's call screen state takes iDrive's jump off again (CallScreen)
-    //   no call, CarPlay (user 2026-12-03): the cluster's phone list (recent calls / favourites, kl); with CarPlay in
+    //   no call, CarPlay: the cluster's phone list (recent calls / favourites, kl); with CarPlay in
     //   front "5", the plugin takes iDrive's jump to its Telephone menu off again (BACK). "CALL to CarPlay when BT off"
     //   (CarPlay's Phone app on PHONE) is gone with it.
     if (m.fkt == 0x400 && m.len >= 1 && m.data[0] == 1 && telModeOn() && sessionRunning()) {
@@ -147,8 +147,8 @@ void onWheel(const nbt::most::View& m, void*) {
         if (v != 0x80 && v != 0x7e && v != 0x7f) printf("[Wheel] roller value %02x: not one step, ignored\n", v);
         if (v == 0x80 || v == 0x7e) kl::event(kl::kTurn, v == 0x7e ? 1 : -1);
     } else {
-        // roller push (car 2026-11-23: 01 pressed, 00 released, 3.4 s apart when held; the roller reports 7f once a
-        // second meanwhile). Short: on the release, at once (user 2026-12-03: no double push any more, so no wait for
+        // roller push (car: 01 pressed, 00 released, 3.4 s apart when held; the roller reports 7f once a
+        // second meanwhile). Short: on the release, at once (no double push any more, so no wait for
         // a second one). Held NBT_PUSH_LONG_MS (700): the long push (wheelLongIfNeeded, main thread); its release does
         // nothing then.
         pthread_mutex_lock(&g_backMx);

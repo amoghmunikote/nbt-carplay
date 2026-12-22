@@ -9,7 +9,7 @@ unsigned g_traced = 0;
 
 int g_filter[8], g_filter_n = 0;          // --filter D7,D8: only these FBlocks (plus everything to/from our device)
 
-// --notify CA (2026-12-03, the cluster's lists): a --trace copy subscribes to all properties of these FBlocks (instance
+// --notify CA (the cluster's lists): a --trace copy subscribes to all properties of these FBlocks (instance
 // 00) at 2020..202F, the head unit's devices (which one hosts an FBlock changes between boots), and unsubscribes at
 // its end. The host then sends us what it sends its other subscribers, e.g. iDrive's HMI the cluster's list (FBlock CA,
 // KombiMiscFkts: KIListInfo / KIListContent / KIListPosition in HmiMain3D), which is otherwise only sent away from the

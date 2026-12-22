@@ -2,13 +2,13 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
- * As nbt_carplay_probe (car 2026-11-23: identification accepted, authentication succeeded with the 2.0B chip,
+ * As nbt_carplay_probe (car: identification accepted, authentication succeeded with the 2.0B chip,
  * CarPlayAvailability came), then as xcertplay's wired control client: PowerSourceUpdate, the subscriptions,
  * StartHID (media playback remote), and CarPlayStartSession (4301: our IPv6 address on the NCM link, the AirPlay port,
  * our MAC, our Ed25519 key, the source version) for each CarPlayAvailability (4300). The iPhone then connects to the
  * AirPlay receiver (cp_airplay.c). NowPlayingUpdate (5001) gives the playback state for nbt_knob
  * (/fs/ram3/nbt-cp-media: 2 playing, 3 paused).
- * The instrument cluster's lists (nbt_knob, 2026-12-03): the call's number and name, the signal strength, the
+ * The instrument cluster's lists (nbt_knob): the call's number and name, the signal strength, the
  * iPhone's recent calls and favourites, the track playing go to RAM files (see "for the cluster" below), and nbt_knob's
  * commands (/fs/ram3/nbt-cp-cmd: dial a number, reject / end the call) to the iPhone.
  * Link layer: marker FF 55 02 00 EE 10 and a SYN from us; packets FF 5A, length, control (80 SYN, 40 ACK, 10 RST),
@@ -50,9 +50,9 @@ struct link {
     int lists_seen;       /* a ListUpdate came */
 };
 
-/* The cluster's messages (2026-12-03): StartListUpdates / ListUpdate (the iPhone's recent calls and favourites),
+/* The cluster's messages: StartListUpdates / ListUpdate (the iPhone's recent calls and favourites),
  * InitiateCall, EndCall and StopListUpdates. In Apple's iAP2 message catalogue (also listed by ChairPlay, GPL-3.0,
- * which does not use them). InitiateCall car-tested here (2026-12-03, redial); the lists' parameters see start_lists.
+ * which does not use them). InitiateCall car-tested here (redial); the lists' parameters see start_lists.
  * Should the iPhone reject the identification with them, it is sent again without them (l->basic) and CarPlay starts
  * as before. */
 static const unsigned short PHONE_SENT[] = {0x4170, 0x4172, 0x415a, 0x415c};
@@ -231,7 +231,7 @@ static int send_identification(struct link* l)
     gn = prm_str(g, gn, 1, "Media Playback Remote");
     gn = prm_u8(g, gn, 2, 1);
     at = prm(b, at, 18, g, gn);
-    /* A route guidance display (iOS 27.0.1, F07, 2026-11-24): without one in the identification the iPhone accepts
+    /* A route guidance display (iOS 27.0.1, F07): without one in the identification the iPhone accepts
      * 5200 but never sends 5201 / 5202. Group 30: 0 identifier, 1 name, 2..5 the longest road / destination /
      * road-after / description text, 6 how many manoeuvres it keeps. */
     gn = prm_u16(g, 0, 0, ROUTE_GUIDANCE_ID);
@@ -244,7 +244,7 @@ static int send_identification(struct link* l)
     gn = prm_u16(g, gn, 7, 64);   /* lane guidance: description length, storage */
     gn = prm_u16(g, gn, 8, 8);
     at = prm(b, at, 30, g, gn);
-    /* The car's own Bluetooth is not named here (user 2026-12-01): the iPhone keeps it as a device of its own, apart
+    /* The car's own Bluetooth is not named here: the iPhone keeps it as a device of its own, apart
      * from the CarPlay car (the 2026-11-27 car-bt component and "Replace Bluetooth address" helped nothing) */
     return csm_send(l, 0x1d01, b, at);
 }
@@ -346,7 +346,7 @@ static void carplay_start(struct link* l)
 
 /* NowPlayingUpdate: the media item (0: title 1, ...) and the playback (1: status 0, elapsed ms 1, queue index 2).
  * A new track (another title or queue index, or an elapsed time near 0) ends the quiet after next / previous */
-/* ---- for the cluster (nbt_knob's lists, 2026-12-03) ----
+/* ---- for the cluster (nbt_knob's lists) ----
  * RAM files, each written whole (name.tmp + rename), one line each:
  *   /fs/ram3/nbt-cp-nowplaying   title, artist, "queue index (0-based) queue count"
  *   /fs/ram3/nbt-cp-call         "status direction" (as CallStateUpdate), number, name
@@ -423,7 +423,7 @@ static void now_playing(struct link* l, const unsigned char* p, unsigned n)
 /* CallStateUpdate (4155): Status 2 = 0 disconnected, 1 sending, 2 ringing, 3 connecting, 4 active, 5 held,
  * 6 disconnecting; Direction 3 = 1 incoming, 2 outgoing. The steering wheel's phone button answers or ends over the
  * telephony HID (cp_input.c).
- * Each parameter's length is checked (2026-12-03): an update with an empty Status read the byte after it, which can
+ * Each parameter's length is checked: an update with an empty Status read the byte after it, which can
  * look like 0 = disconnected and ended a ringing call here; Status and Direction also shared one length. An update
  * whose Status is empty, missing or not one of the seven is ignored: the state stays as it was. An empty Direction is
  * "not known". The GPL fork of this code ("Modified by OrpheeGT") fixed the same. */
@@ -1114,7 +1114,7 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp)
         }
         commands(l);
         /* nbt_cluster shows the guidance only while nav.state is younger than 15 s; the iPhone sends nothing while
-         * nothing changes (standing at a light), so the file is written again every 5 s (car 2026-11-24: the arrow
+         * nothing changes (standing at a light), so the file is written again every 5 s (car: the arrow
          * went on and off) */
         if (GUIDING && ms_now() - g_rg.written > 5000)
             nav_write();

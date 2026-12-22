@@ -65,7 +65,7 @@ int g_sourceBeforeOurSwitch = -1;          // the main source when we last switc
 
 bool g_auxOpensCp = true;
 
-// one ConnectionMaster command to 100E (car 2026-11-18): fkt 053 BuildHighSyncConnection / 054 Remove..., op 6
+// one ConnectionMaster command to 100E (seen in the car): fkt 053 BuildHighSyncConnection / 054 Remove..., op 6
 // StartResultAck, data {handle hi, lo, connection hi, lo}. Returns the handle (0 = not sent).
 unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn) {
     static unsigned handle = 0x0100;
@@ -226,9 +226,9 @@ static void voiceSourceState(int auxState, int other, const nbt::most::View& m) 
     pthread_mutex_unlock(&g_voiceMx);
 }
 
-// Main audio sources: the connection IDs of category 01 in HmiMain3D's connection table (0x9877344, car 2026-11-18).
+// Main audio sources: the connection IDs of category 01 in HmiMain3D's connection table (0x9877344; seen in the car).
 // The C03 table can list more than one connection: an interrupting one (traffic news, a prompt, the browser b8) sits
-// next to the main source and mutes it. The source is the first main-source entry; none = -2 (car 2026-11-18: CD/DVD
+// next to the main source and mutes it. The source is the first main-source entry; none = -2 (car: CD/DVD
 // without a disc leaves the table empty, "00 00", so CarPlay music had no connection while nbt_knob still
 // believed in F6 and NAV only toggled play / pause).
 static const uint16_t kMainSources[] = {
@@ -298,7 +298,7 @@ void onSource(const nbt::most::View& m, void*) {
         clearOutWant();
     const int prevMain = g_prevMain;
     if (s >= 0) g_prevMain = s;
-    // AUX chosen in iDrive (user 2026-11-17: the AUX page is the phone's audio, show CarPlay instead): the driver
+    // AUX chosen in iDrive (the AUX page is the phone's audio, show CarPlay instead): the driver
     // switched to AUX (not our own request of the last 3 s) while a session runs -> show request to the HMI plugin.
     // NBT_AUX_OPENS_AA=0 off.
     if (g_auxOpensCp && prevMain >= 0 && prevMain != (int)g_auxSource && s == (int)g_auxSource &&

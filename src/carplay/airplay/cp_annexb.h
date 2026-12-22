@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  *
  * A header of its own so that it can be checked on a PC (test_annexb_host.c). Two bounds the conversion did not have
- * (2026-12-08), both only reachable by a frame no iPhone sends:
+ *, both only reachable by a frame no iPhone sends:
  *   - a NAL length close to 2^32 made "position + length" wrap around and pass the "fits in the frame" test, and the
  *     copy then ran far past the frame;
  *   - with 1-byte NAL lengths every NAL unit of one byte grows from 2 to 5 bytes, more than the output buffer of twice

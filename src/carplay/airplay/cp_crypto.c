@@ -318,7 +318,7 @@ int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigne
         hn[i] ^= hg[i];
     sha512_of(hu, (const unsigned char*)s->user, (unsigned)strlen(s->user), 0, 0);
     /* Apple HAP / AirPlay SRP-6a: u uses 384-byte padded A and B above, while M1, M2 and the wire T_KEY strip
-     * leading zero bytes (car 2026-12-08: iOS sent a 383-byte A in M3 and hashing 384-byte pa failed with wrong proof). */
+     * leading zero bytes (car: iOS sent a 383-byte A in M3 and hashing 384-byte pa failed with wrong proof). */
     {
         const unsigned char *ua = pa, *ub = s->B;
         unsigned uan = SRP_BYTES, ubn = SRP_BYTES;

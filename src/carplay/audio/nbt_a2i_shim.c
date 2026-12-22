@@ -204,7 +204,7 @@ struct out {
     long long changed_ms, next_log;
     int injecting;
     unsigned long long writes, injected, underruns, resyncs;
-    /* natp's calls on it (car 2026-12-01: no Out_Write at all; the buffer from GetBuffer goes to the car without it):
+    /* natp's calls on it (car: no Out_Write at all; the buffer from GetBuffer goes to the car without it):
      * the buffer natp got last is filled at its next call, after natp wrote it and before the library takes it */
     void* pending;
     size_t pending_size;
@@ -261,7 +261,7 @@ static int fresh(struct out* o, long long now)
     return fresh_at(&o->last_w, &o->changed_ms, now);
 }
 
-/* the next sample of the call's ring at another rate: between two samples, linear (car 2026-12-01: taking the nearest
+/* the next sample of the call's ring at another rate: between two samples, linear (car: taking the nearest
  * one hissed); LEAD_FRAMES behind the newest, caught up when further than MAX_LAG */
 static short ring_next(const struct callshm* cs, uint32_t w, uint32_t* rpos, unsigned* acc, unsigned rate,
                        unsigned long long* underruns, unsigned long long* resyncs)

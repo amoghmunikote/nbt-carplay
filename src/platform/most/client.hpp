@@ -72,7 +72,7 @@ public:
     bool addDevCtrl(uint16_t key);            // a key added twice is sent once; request 1 is skipped with no keys
     bool addLinkListener(LinkCb cb, void* user);
     bool setTap(TapCb cb, void* user);        // one of each tap; the message tap counts as a consumer for start()
-    // NBT-Project addition (2026-11-07): send one MOST message through DSYSMOSTServer request 0x2 (processMessage:
+    // NBT-Project addition: send one MOST message through DSYSMOSTServer request 0x2 (processMessage:
     // u32 clientId, MessageType). Only after the link is up. The src field is filled with our device id when 0.
     bool send(const Msg& m);
     unsigned deviceId() const;

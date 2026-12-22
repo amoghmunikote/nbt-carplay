@@ -8,13 +8,13 @@
  * Captured from the A2I endpoint /output_multich_0, 22050 Hz, 4 channels (the plain NBT's
  * microphone bus); channels 0 and 1 averaged, resampled to the iPhone's rate, amplified (NBT_MIC_GAIN, default 4).
  * /fs/ram3/nbt-cp-mic-open exists while it runs (nbt_knob: the car's own source is muted meanwhile).
- * Nothing for 1.5 s: closed and opened again (car 2026-12-01: during a call over CarPlay the car's own telephone
+ * Nothing for 1.5 s: closed and opened again (car: during a call over CarPlay the car's own telephone
  * sometimes held the microphone and the capture got nothing, sometimes not; a new open gets it once it is free).
  * It is the car's hands-free engine natp that holds it, when it opened it first for the call: with libnbt_a2i_shim.so
  * in natp its capture is copied to shared memory (cp_callshm.h) and taken from there whenever it comes; ours otherwise.
  * During a CarPlay call natp's own uplink comes first (cp_callshm.h: echo cancelled against the call's sound, noise
  * reduced, as over Bluetooth; NBT_MIC_HF_GAIN, default 1); MIC_RAW_FLAG: not taken (the shim does not copy it).
- * The CarPlay-only call mode (cp_tel.c, 2026-12-03, not car-tested): while its call plan holds the microphone (from the
+ * The CarPlay-only call mode (cp_tel.c, not car-tested): while its call plan holds the microphone (from the
  * ringing / the telephony stream to the end of the call) our own capture is closed and Siri's scenario not asked for
  * (MIC_HOLD: the router serves a capture bus to its first reader only, and natp's call scenario needs the
  * microphones); the iPhone gets natp's uplink from the call path's /output_mono_3 instead (echo cancelled, noise
@@ -182,7 +182,7 @@ static void* mic_thread(void* arg)
     c.interleaved = in_ch > 1;
     c.cookie = 0x0ABABABA;
     c.timeout_ms = 2000;
-    /* A call: natp first (car 2026-12-01: for calls dialled from CarPlay the iPhone starts the microphone with the
+    /* A call: natp first (car: for calls dialled from CarPlay the iPhone starts the microphone with the
      * dialling, 0.1 s before or after its call state; natp opened the bus 0.25 s after us, got nothing, and the iPhone
      * got the raw microphones instead of natp's uplink; answered calls start it after natp has it). So for a call
      * our capture opens only after up to 1.5 s without natp's capture (a call only over CarPlay: no natp). */
@@ -423,7 +423,7 @@ opened:
             last = ms_now();
             continue;
         }
-        if (shared) {   /* ours gets nothing meanwhile; its GetNotification would wait 2 s (car 2026-12-01) */
+        if (shared) {   /* ours gets nothing meanwhile; its GetNotification would wait 2 s (seen in the car) */
             sleep_ms(5);
             continue;
         }

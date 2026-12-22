@@ -13,7 +13,7 @@ static long long g_wall_ns;     /* the wall clock minus CLOCK_MONOTONIC, taken o
 
 static int g_wall_taken;
 
-/* Our NTP time (timing answers, /feedback): CLOCK_MONOTONIC (2026-12-03; before, CLOCK_REALTIME: the car sets its wall
+/* Our NTP time (timing answers, /feedback): CLOCK_MONOTONIC (before, CLOCK_REALTIME: the car sets its wall
  * clock while running, and a jump shifted every timestamp until the offset caught up), started at the wall clock's
  * value the first time it is read, so it still reads as an NTP date and runs on without a jump. As the GPL fork of
  * this code ("Modified by OrpheeGT") did. Not car-tested. */

@@ -135,10 +135,10 @@ void panel_compose(void)
     double x;
     memset(g_panel.draw, PANEL_BG, sizeof(g_panel.draw));
     const int L = g_panel.w - PANEL_PAD_X, M = g_panel.w / 2, R = PANEL_PAD_X;
-    /* title line (user 2026-11-23): "Trip computer" and a rule from after it to the right padding, 2 px, at the height
+    /* title line: "Trip computer" and a rule from after it to the right padding, 2 px, at the height
      * of the lower-case letters' middle, a little dimmer than the text; the four value lines below it */
     {
-        /* short-term average speed (user 2026-11-23): a long roller push (nbt_knob) creates /fs/ram3/nbt-cp-avgspeed
+        /* short-term average speed: a long roller push (nbt_knob) creates /fs/ram3/nbt-cp-avgspeed
          * with its start time and removes it on the next one. From a new start on, driving.speedActual (CDS, km/h) is
          * integrated over time once a second (standing time counts, as in the trip computer's average) and shown at
          * the end of the title line, the rule ending before it. */
@@ -165,7 +165,7 @@ void panel_compose(void)
                     snprintf(avg, sizeof(avg), I_GAUGE "%.1f km/h", km / secs * 3600.0);
                 else
                     strcpy(avg, I_GAUGE "-- km/h");
-                {   /* the cluster's overlay menu shows it (nbt_knob, 2026-12-03) */
+                {   /* the cluster's overlay menu shows it (nbt_knob) */
                     char now_txt[24];
                     FILE* nf;
                     if (secs >= 1)
@@ -246,7 +246,7 @@ void panel_compose(void)
         panel_text_at(a, R, top[1], 0);
         panel_text_at(b, L, top[1], 2);
     }
-    /* 3: range, tank, instantaneous consumption. CDS engine.consumption is a counter, not a rate (car 2026-11-23: it
+    /* 3: range, tank, instantaneous consumption. CDS engine.consumption is a counter, not a rate (car: it
      * rises with the engine idling and wraps at 65536). Its unit is a guess: microlitres of fuel per count
      * (decoder.fuelscale: microlitres per count x 1000, default 1000), so L/h = counts per second x 0.0036. The rate is
      * taken over the last 5 s (one sample a second, each step unwrapped on its own); from 5 km/h on
@@ -360,7 +360,7 @@ void panel_compose(void)
 }
 
 /* coverage of the box with rounded corners (PANEL_RADIUS), and of the same shape 1 px inside it: the difference is
- * the 1 px outline (user 2026-11-23); 4 x 4 samples per pixel */
+ * the 1 px outline; 4 x 4 samples per pixel */
 uint8_t g_corner[PANEL_W * PANEL_H_MAX], g_inner[PANEL_W * PANEL_H_MAX];
 
 static int shape_samples(int col, int row, double inset)
@@ -389,7 +389,7 @@ void corner_mask(void)
         }
 }
 
-/* background colour and opacity: decoder.panelbg, hex RRGGBBAA (user 2026-11-23: to match the phone picture's dark grey
+/* background colour and opacity: decoder.panelbg, hex RRGGBBAA (to match the phone picture's dark grey
  * buttons; default 000000B4, translucent black; the car: 323232F0). Read when a stream is set up. Text colour and
  * outline follow from it (sub_box). Grey backgrounds are exact; for coloured ones red and blue may come out swapped
  * (the order of the library's colour table in the surface is not traced). */

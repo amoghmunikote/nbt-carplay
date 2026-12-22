@@ -44,7 +44,7 @@ void sys_init(void)
 {
 }
 
-/* Timed waits (semaphores, a mailbox's arrivals) run on CLOCK_MONOTONIC (2026-12-03; before, CLOCK_REALTIME: the car
+/* Timed waits (semaphores, a mailbox's arrivals) run on CLOCK_MONOTONIC (before, CLOCK_REALTIME: the car
  * sets its wall clock while running, which ended lwIP's timeouts early or stretched them): those condition variables
  * are made with cond_init_mono() and their deadlines come from deadline_mono() (cp_clock.h, cp_util.c). */
 

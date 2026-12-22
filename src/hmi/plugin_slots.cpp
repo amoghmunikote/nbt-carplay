@@ -3,7 +3,7 @@
 
 namespace plug __attribute__((visibility("hidden"))) {
 
-// The slot this plugin was loaded from (user 2026-12-06): the loader writes it to /fs/ram3/nbt-cp-slot-info
+// The slot this plugin was loaded from: the loader writes it to /fs/ram3/nbt-cp-slot-info
 // ("running=a", cp_loader.c). boot.sh, nbt_reset and the other programs of this version are in that slot's folder; the
 // settings stay in kPkgDir, shared by both slots. Not loaded from a slot (no such line): kPkgDir, as before.
 static const char* const kSlotInfo=NBT_RAM_SLOT_INFO;

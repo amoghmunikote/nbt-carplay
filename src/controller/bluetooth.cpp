@@ -3,14 +3,14 @@
 
 namespace knob {
 
-// --- CarPlay: the NBT's Bluetooth audio off for the iPhone while CarPlay runs (2026-11-27) ---
+// --- CarPlay: the NBT's Bluetooth audio off for the iPhone while CarPlay runs ---
 // After a call over the NBT's Bluetooth the iPhone may play music to the NBT's Bluetooth audio (A2DP) instead of
 // CarPlay. The iPhone asks for it itself: its AirPlay command disableBluetooth {deviceID: its Bluetooth address}.
 // iDrive's device configuration, "Audio" unticked / ticked (car trace 2026-11-27, most-bt.txt): HMI -> 204C FBlock 54
 // (Bluetooth, Connectivity's "BTDCustomerSelection") inst 00 fkt C13 op 6 StartResultAck {handle hi, lo, address (6),
 // selection}: 01 Audio off, 03 on (telephone + audio); 204C answers ResultAck (D) {handle}, and the phone reconnects
 // (its telephone too, a few seconds). It is iDrive's own setting, kept by Connectivity. A selection the phone already
-// has is not answered at all (car 2026-11-27: Audio on while it was on); so once 204C has been heard since the start,
+// has is not answered at all (car: Audio on while it was on); so once 204C has been heard since the start,
 // three unanswered (or refused) requests count as "already so". Before that (at a start the FBlock may not be up)
 // Audio on is tried every 5 s until it is answered or 204C is heard; Audio off gives up after a minute.
 // nbt_carplay writes kBtOff (the address) on disableBluetooth, native_service removes it when the session ends. While
@@ -19,7 +19,7 @@ namespace knob {
 // removed when it is on again. Left over at a start (the NBT went down during a session): Audio on at once; a CarPlay
 // session that comes later turns it off again.
 // NBT_BT_AUDIO=0 off; NBT_BT_SEL_OFF / NBT_BT_SEL_ON (hex) the two selections.
-// "Maintain Bluetooth" unticked (the CarPlay-only call mode, g_telMode, 2026-12-03, not car-tested): the selection
+// "Maintain Bluetooth" unticked (the CarPlay-only call mode, g_telMode, not car-tested): the selection
 // during the session is 00 (telephone and audio unticked) instead of 01, so the car builds no Bluetooth call for the
 // iPhone and its calls come only over CarPlay (the ring and call paths). Afterwards the phone's own selection comes
 // back as above. Car 2026-12-03: 204C takes 00 ("done"), but the iPhone stays connected. So the phone is also
@@ -30,14 +30,14 @@ namespace knob {
 // address, profiles}): after the selection 00, BTDDisconnectAs 03; after the phone's own selection is back,
 // BTDConnectAs with its telephone / audio bits. CAR-INPUT(bt-sel-00-reconnect): whether the iPhone then stays
 // disconnected (or connects again by itself) and comes back afterwards.
-// The selection to go back to (2026-12-02, not car-tested; from a reader's notes on the decompiled Connectivity, not
+// The selection to go back to (not car-tested; from a reader's notes on the decompiled Connectivity, not
 // ours): the phone's own, not always 03. 204C's device list (54/00 fkt C10) carries each device's FunctionalSupport,
 // a word at its address + 10, big-endian (their car logs), whose bits are the selection's: 01 telephone, 02 audio,
 // 04 data services, 10 additional telephone. The last list 204C sent (to anyone) is kept; when Audio goes off, the
 // phone's bits from it (if it is there and they make sense) are kept with the address in kBtRestore and set again
 // afterwards; else NBT_BT_SEL_ON, as before. Every list is logged (length, the phone's record) to check the offset:
 // CAR-INPUT(bt-device-list-offset).
-// The driver's own choice (user 2026-12-04: after the CarPlay-only mode and a switch to "Maintain Bluetooth", the
+// The driver's own choice (after the CarPlay-only mode and a switch to "Maintain Bluetooth", the
 // car's Bluetooth no longer connected to the iPhone at a start, also after connecting it by hand; the device list
 // then said selection 01 for it). Our changes reach iDrive's own settings, which iDrive saves when it goes to sleep,
 // usually during a CarPlay session (and our "Reboot", a hard reset, saves nothing changed since the last sleep), and
@@ -82,7 +82,7 @@ bool telModeOff() {
 
 static pthread_mutex_t g_btMx = PTHREAD_MUTEX_INITIALIZER;
 
-// The Bluetooth unit's MOST address is not fixed (car 2026-12-03, a trace: 204B on one boot, 204C on others; the other
+// The Bluetooth unit's MOST address is not fixed (car: a trace: 204B on one boot, 204C on others; the other
 // head unit devices shift too). It was 204C here, so on a 204B boot every request went nowhere and every answer was
 // dropped ("204C not heard yet"), and the iPhone stayed connected. Now learned from the traffic: a message on 54/00 with
 // a server answer (status or result, op C / D; not an error, which any device without 54 may send) comes from the unit, also when it answers iDrive. Until then
@@ -104,12 +104,12 @@ static uint8_t g_btOffAddr[6];
 
 bool g_btOn = false;                  // Audio on is still to be done for g_btOnAddr
 
-// The CarPlay-only call mode, Audio left off at the start (car 2026-12-04): the previous drive ended during CarPlay,
+// The CarPlay-only call mode, Audio left off at the start (seen in the car): the previous drive ended during CarPlay,
 // so kBtRestore was still there, and at the start the iPhone was given back to the car's Bluetooth at once (Audio on,
 // then BTDConnectAs) while CarPlay was still coming up. The iPhone then
 // refused CarPlay's channel over and over, and CarPlay only
 // came back after another NBT restart, when the leftover was gone. So at such a start Audio on waits: a CarPlay
-// session that comes keeps it off as before and gives it back when it ends; none within 1 min (user 2026-12-04: the
+// session that comes keeps it off as before and gives it back when it ends; none within 1 min (the
 // board is expected to be up by then): given back then,
 // unless a phone is the car's telephone by then (the driver connected one in iDrive, maybe with other settings): the
 // car's telephone is asked (PhoneConnectionStatus, telAsk) and any connected phone leaves everything as it is (the
@@ -160,7 +160,7 @@ static bool g_btDiscDone = false;
 // the CarPlay link's address as this CarPlay car's, so to the iPhone the car's own Bluetooth was another device.
 static const char* const kBtOwn = NBT_RAM_BT_OWN_ADDR;
 
-// the same, kept in the package (car 2026-12-03: some boots the iPhone left the car's Bluetooth, some not; CarPlay's
+// the same, kept in the package (car: some boots the iPhone left the car's Bluetooth, some not; CarPlay's
 // /info can come before 204C answers, so the address is kept from the first answer on and boot.sh-independent:
 // nbt_carplay reads the RAM file, else this one). Rewritten only when it differs.
 static const char* const kBtOwnKept = NBT_SET_BT_OWN_ADDR;

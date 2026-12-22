@@ -125,8 +125,8 @@ int main(int argc, char** argv) {
         "/opt/mm/bin/devc-serusb-aoap", "/fs/sda0/opt/mm/bin/devc-serusb-aoap",
         "/opt/mm/lib/iofs-pfs.so", "/fs/sda0/opt/mm/lib/iofs-pfs.so"
     };
-    /* Not io-fs-media itself: /opt/conn/bin/io-fs-media_BT links to it (Bluetooth audio, car 2026-11-12). Instead its
-     * MTP module iofs-pfs.so, which only the phone's copy (io-fs-media -dpfs) loads (car 2026-11-12: pidin mem of that
+    /* Not io-fs-media itself: /opt/conn/bin/io-fs-media_BT links to it (Bluetooth audio; seen in the car). Instead its
+     * MTP module iofs-pfs.so, which only the phone's copy (io-fs-media -dpfs) loads (car: pidin mem of that
      * copy; the Bluetooth copy uses /fs/sda0/opt/conn/lib/iofs-mediabt.so). Paths that do not exist are skipped. */
     const char* use[6];
     unsigned nuse = 0;

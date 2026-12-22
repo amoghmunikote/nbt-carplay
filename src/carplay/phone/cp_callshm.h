@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Valentin Radu
  *
  * During a call the car's hands-free engine (natp, /opt/speech/bin/natp) writes the call's sound to the io-amp input
- * input_stereo_4, which the call connection (090) plays (car 2026-12-01: natp holds input_stereo_4 and the microphone
+ * input_stereo_4, which the call connection (090) plays (car: natp holds input_stereo_4 and the microphone
  * output_multich_0 during the call). With the iPhone's call on CarPlay that sound is silence. nbt_carplay puts the
  * CarPlay telephony stream here (48 kHz mono, a ring in shared memory); the shim, loaded into natp in place of
  * liba2i_client.so (by boot.sh, src/service/nbt-cp-boot.sh), writes it into channel 2 (the downlink to the amplifier) of
@@ -28,7 +28,7 @@ struct callshm {
     int16_t ring[CALLSHM_FRAMES];
 };
 
-/* The other way: the car's microphone as natp captures it (car 2026-12-01: /output_multich_0 gives its buffers to one
+/* The other way: the car's microphone as natp captures it (car: /output_multich_0 gives its buffers to one
  * reader; when natp opened it first for the call, nbt_carplay's capture got nothing and the iPhone no microphone). The
  * shim copies natp's capture buffers here; cp_mic.c takes them while its own capture gets nothing. */
 #define MICSHM_NAME "/nbt-cp-mic"      /* /dev/shmem/nbt-cp-mic */
@@ -45,7 +45,7 @@ struct micshm {
     volatile uint32_t stamp_ms;         /* CLOCK_MONOTONIC ms (low 32 bits) of the last write */
     uint32_t reserved[10];
     int16_t ring[MICSHM_FRAMES * MICSHM_CHANNELS];
-    /* version 2: natp's own uplink during a CarPlay call (user 2026-12-01: the raw microphone sounded worse than over
+    /* version 2: natp's own uplink during a CarPlay call (the raw microphone sounded worse than over
      * Bluetooth). natp.cfg: output_multich_0 carries microphone 2, microphone 1, a reference (unused on the NBT) and
      * the Bluetooth downlink; natp writes the Bluetooth uplink (both microphones, echo cancelled against that
      * downlink, noise reduced) to input_stereo_4 channel 1, and the downlink for the amplifier to channel 2. The shim

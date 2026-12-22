@@ -35,7 +35,7 @@ static void sub_ycrcb(double r, double g, double b, uint8_t out[3])
             }
 }
 
-/* the drawn box (coverage over PANEL_BG) as palette index and alpha (user 2026-11-23): text and icons white on a dark
+/* the drawn box (coverage over PANEL_BG) as palette index and alpha: text and icons white on a dark
  * background, black on a light one (decoder.panelbg's luminance, BT.601); a 1 px outline derived from the background:
  * a quarter of the way towards the text colour, at least as opaque as the background, half way to opaque. Layers,
  * each "over" the one below (straight alpha): background, outline, text; then the rounded corners. Every colour lies

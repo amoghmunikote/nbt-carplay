@@ -178,7 +178,7 @@ void* session_thread(void* arg)
     }
     session_end(s);
     /* the secrets (SRP, K, the shared secret, the control / event / microphone keys) are wiped before the memory goes
-     * back (2026-12-03, as the GPL fork of this code did); the buffers after them are not */
+     * back (as the GPL fork of this code did); the buffers after them are not */
     mbedtls_platform_zeroize(s, offsetof(struct session, raw));
     free(s);
     say("airplay: session over");

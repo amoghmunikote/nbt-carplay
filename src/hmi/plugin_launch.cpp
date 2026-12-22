@@ -19,7 +19,7 @@ void launchService() {
     long t=mono_s();
     if(g_lastLaunch&&t-g_lastLaunch<30)return;
     g_lastLaunch=t;
-    char boot[160];slotPath("boot.sh",boot,sizeof(boot));   // the slot's own (2026-12-06)
+    char boot[160];slotPath("boot.sh",boot,sizeof(boot));   // the slot's own
     if(access(boot,R_OK)!=0)return;
     int nul=open("/dev/null",O_RDWR);
     if(nul<0)return;
@@ -36,8 +36,8 @@ void launchService() {
     close(nul);
 }
 
-// started once from create(): factory-time posts did not run on this HMI (2026-11-06), so a detached thread waits
-// no delay (user 2026-11-12): boot.sh is started as soon as the HMI has created the plugin
+// started once from create(): factory-time posts did not run on this HMI, so a detached thread waits
+// no delay: boot.sh is started as soon as the HMI has created the plugin
 void* autostartThread(void*) { launchService(); return 0; }
 
 volatile sig_atomic_t g_stopping=0;   // set by destroy()
@@ -46,7 +46,7 @@ long now_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (lon
 
 long long now_ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long long)t.tv_sec*1000+t.tv_nsec/1000000; }
 
-// small diagnostic log (car 2026-11-07: after a while MENU no longer left our page); bounded to 64 KB
+// small diagnostic log (car: after a while MENU no longer left our page); bounded to 64 KB
 void plog(const char* what,int a) {
     const char* const path=NBT_RAM_PLUGIN_LOG;
     struct stat st;

@@ -3,7 +3,7 @@
 
 namespace knob {
 
-// --- Siri over CarPlay: natp's noise-reduced microphone (2026-12-02, not car-tested) ---
+// --- Siri over CarPlay: natp's noise-reduced microphone (not car-tested) ---
 // From a reader's notes on the decompiled NBT (not ours): handsfreed's DSI interface DSCPSpeechHandsfreeAudio
 // (Nuance_ATP_Audio_Service 1.0) request 3 AddAmxAudioScenario(string) / 4 RemoveAmxAudioScenario(string), answers
 // 0x80000003 / 0x80000004 {u32 result, 0 = OK}; with "AmxServerRecognition" natp captures the microphones and puts
@@ -14,7 +14,7 @@ namespace knob {
 // the CarPlay-only call mode's AmxHandsfree_NAD) is not known from this car.
 // Never while a telephone connection is in 100E's table: the capture bus serves one reader, natp's
 // call would lose its microphone, and the scenario also writes input_stereo_4 channel 2, which the car's own ring
-// player needs; one appearing removes it at once. The list (2026-12-03, from the knowledge base shared with us, their
+// player needs; one appearing removes it at once. The list (from the knowledge base shared with us, their
 // car tables; before: 090, 093, 160, 048, 065): Bluetooth ring 093 / second phone 163, Bluetooth call 090 / 160,
 // eCall 015, telematics 048 / 065, A4A / voice interaction 1e0 / 1e6 / 1ec. Also never while the iPhone reports a call
 // (kPhoneCall: from ringing / dialling on), and removed as soon as it does, before 093 / 090 appear. Not car-tested.

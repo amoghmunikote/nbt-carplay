@@ -7,9 +7,9 @@
 // loader libNbtAppleCarplay.so that iDrive loads (cp_loader.c: which slot, the "unproven" mark, the stick).
 //
 // The picture is not drawn by this page: nbt_decoder shows the car's video window in front of the HMI. This plugin
-//   - the main page is the hold state 13 (user 2026-12-04: the entry and start at boot open it directly; the menu page
+//   - the main page is the hold state 13 (the entry and start at boot open it directly; the menu page
 //     10 and the status page 14 are gone, see "the pages" below), iDrive's TerminalUI page type, always in full screen
-//     (user 2026-12-04: one look for every status), the picture flag cleared (/fs/ram3/nbt-cp-hidden removed): the
+//     (one look for every status), the picture flag cleared (/fs/ram3/nbt-cp-hidden removed): the
 //     picture while a session runs, else the connection status (from /fs/ram3/nbt-cp-state, written by native_service
 //     at least every 2 s) and "Press OPTION for ... Settings" under it. Its focus creates /fs/ram3/nbt-cp-request
 //     (native_service waits for it while "Connect automatically" is off: gate-on in the package).
@@ -17,13 +17,13 @@
 //   - brings CarPlay to the front: iDrive is moved to the inert hold state 13, where controller turns /
 //     pushes / tilts do nothing in iDrive (nbt_knob forwards them to the phone). Same idea as the NBT-AAD reference
 //     rhmiapp state 13 and iDrive's own ST_CarPlay state.
-//   - 13 in full screen (2026-11-28): iDrive gives it the controller, so tilts and BACK stay on it (no more re-holds
+//   - 13 in full screen: iDrive gives it the controller, so tilts and BACK stay on it (no more re-holds
 //     after BACK / tilts, no more nbt_knob guards)
 //   - MENU / MEDIA / NAV / COM / MAP / OPTION leave the page the iDrive way: the picture hides, the session keeps running
 //     in the background; the entry brings it back at once.
 //   - "Reboot" (Advanced; page 33 asks, Yes leads to the inert page 34, No back to 42): reboots the head unit with nbt_reset
 //     (UDS 11 01 to the head unit's own diagnostic server).
-//   - "Logging" (Advanced, page 56, user 2026-12-07): persistent logging on / off and, in grey, what it has kept (below).
+//   - "Logging" (Advanced, page 56): persistent logging on / off and, in grey, what it has kept (below).
 // Hold states 13..20 are nested (see "hold states" below). Loop guard: at most 10 hold events per minute.
 // ABI as in the earlier image test plugin (vehicle-tested PluginApp ctor, addHandler(state,1,...) focus events, post()).
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
@@ -85,9 +85,9 @@ public:
     void addHandler(unsigned,const ActionDelegate&);
     void updateModel(unsigned,bool);  // raBoolModel (checkbox)
     // _ZN3bmw9PluginApp11updateModelEjPKc (this car's libAppFramework.A.so): an raDataModel's text, as BMW's own pages
-    // fill labels such as "BT Name:" (About, 2026-12-06)
+    // fill labels such as "BT Name:" (About)
     void updateModel(unsigned,const char*);
-    // this car's libAppFramework.A.so (2026-11-17): start() = state 0/4 -> 1 + PluginAppHandler::start() (the queue of
+    // this car's libAppFramework.A.so: start() = state 0/4 -> 1 + PluginAppHandler::start() (the queue of
     // post()ed runnables is served from then on); the HMI calls it only when the page is first opened.
     bool start();
     // _ZN3bmw9PluginApp4stopEv: deactivates if active, finalizes, stops PluginAppHandler, waits for its semaphore, and
@@ -114,11 +114,11 @@ void oeDeferredTick();
 void oeSyncRowLabel(int kind);
 void oeProcessLeaveBack(Entry* e);
 
-// --- "Restart system" (moved from the NbtReboot plugin, 2026-11-12) ---------------------------------------------------
+// --- "Restart system" (moved from the NbtReboot plugin) ---------------------------------------------------
 // Page 33 asks ("Reboot head unit now?", grey as page 44's question), Yes leads to the inert page 34, No back to page 42. When page 34 gets the focus,
 // nbt_reset from the package sends UDS 11 01 (hardReset) to the head unit's own diagnostic server (127.0.0.1:6801,
 // src/hmi/reboot/hsfz.h; through the car's gateway until 2026-12-07), the same request as Tool32's
-// STEUERGERAETE_RESET (car 2026-11-12, through the gateway: accepted, the head unit rebooted). No HMI process is touched.
+// STEUERGERAETE_RESET (car: through the gateway: accepted, the head unit rebooted). No HMI process is touched.
 // Guards (the HMI may restore the last page after a reboot, which must never restart the head unit again):
 //   - nothing within the first 30 s after boot (kept here: a mistake would be a reboot loop)
 //   - only when page 33 got the focus less than 2 minutes before (the driver opened it and pushed the button)

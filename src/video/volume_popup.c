@@ -93,7 +93,7 @@ static int vol_cover(int col, int row, double inset)
 }
 
 /* the popup without its fill (alpha << 4 | index): only when the speaker or the name changes; the corners, outline,
- * speaker and name take some 20 ms on the car's processor, too long for every step (user 2026-11-27: laggy) */
+ * speaker and name take some 20 ms on the car's processor, too long for every step (laggy) */
 static uint8_t g_vol_base[VOL_W * VOL_H];
 
 static int g_vol_base_muted = -1, g_vol_base_type = -1;

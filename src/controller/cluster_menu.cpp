@@ -171,12 +171,12 @@ static void phoneList(bool favs) {
     for (size_t i = 0; i < ls.size() && g_cur.rows.size() < kMaxRows; ++i) {
         const std::vector<std::string> f = split(ls[i], '\t');   // type, number, name
         if (f.size() < 3 || (f[1].empty() && f[2].empty())) continue;
-        // favourites: "★ name" (user 2026-12-04: which list is up at a glance; the cluster's font has U+2605, car
+        // favourites: "★ name" (which list is up at a glance; the cluster's font has U+2605, car
         // 2026-12-04, unlike most symbols)
         addText(std::string(favs ? "\xe2\x98\x85 " : "") + (f[2].empty() ? f[1] : f[2]),
                 f[1].empty() ? std::string("-") : "dial " + f[1]);
     }
-    if (g_cur.rows.empty()) {   // the iPhone sent no list (car 2026-12-03: none came): what works without one
+    if (g_cur.rows.empty()) {   // the iPhone sent no list (car: none came): what works without one
         addText("Redial", "redial");
         addText("Phone app", "phoneapp");
         addText(favs ? (have ? "No favourites" : "Favourites not available")
@@ -237,8 +237,8 @@ static std::string nowTitle() {
     return split(s, '\n')[0];
 }
 
-// the title as the track list shows it: "|| " before it while paused (user 2026-12-04; the cluster's font has no
-// play / pause signs, car 2026-12-04: ASCII is safe), nothing while playing; /fs/ram3/nbt-cp-media (2 playing,
+// the title as the track list shows it: "|| " before it while paused (the cluster's font has no
+// play / pause signs, car test: ASCII is safe), nothing while playing; /fs/ram3/nbt-cp-media (2 playing,
 // 3 paused) comes from the phone. A change of either redraws the list (step).
 static std::string shownTitle() { return (mediaState() == 3 ? "|| " : "") + nowTitle(); }
 
@@ -247,7 +247,7 @@ static bool trackList() {
     return sessionRunning() && carPlaySession();
 }
 
-// the track list: the cluster draws symbol 01 (top) as next, 02 (bottom) as previous (car 2026-12-03, user); 10 s
+// the track list: the cluster draws symbol 01 (top) as next, 02 (bottom) as previous (car: user); 10 s
 // (user: a track change can take a while over the network)
 static void mediaList(unsigned focus) {
     g_title = shownTitle();
@@ -300,7 +300,7 @@ static void overlaySet(int mode) {
 
 static void menuList(unsigned focus) {
     begin(kMenu, kombi::stationListInfo(), kTimeoutMs);
-    std::string avg = "Start average";   // the texts: user 2026-12-03
+    std::string avg = "Start average";   // the texts: user request
     if (access(NBT_RAM_AVGSPEED, F_OK) == 0) {
         std::string v;   // nbt_decoder: the average so far, once a second ("--" before the first second)
         readText(NBT_RAM_AVGSPEED_NOW, v);
@@ -365,9 +365,9 @@ void act(nbt::most::Client& most, const std::string& a) {
     }
 }
 
-// dir +1 a step down (0x7e: the focus one row down), -1 up. In a list (the track list too, user 2026-12-03) it moves
+// dir +1 a step down (0x7e: the focus one row down), -1 up. In a list (the track list too) it moves
 // the focus. With none open (or "Call ended"): the track list with the focus on the arrow of that direction (up:
-// next, the top row; down: previous, the bottom one), no skip (user 2026-12-04: a turn is a glance at the title; a
+// next, the top row; down: previous, the bottom one), no skip (a turn is a glance at the title; a
 // push on the arrow skips). Without a track list (trackList): the skip at once.
 static void onTurn(nbt::most::Client& most, int dir) {
     if (g_cur.kind != kNone && g_cur.kind != kEnded) {

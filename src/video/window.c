@@ -40,7 +40,7 @@ static int session_running(long long now)
     return g_win.running;
 }
 
-/* "Debug interaction" in iDrive's Advanced settings (user 2026-11-28): decoder.debuginteraction in the package keeps
+/* "Debug interaction" in iDrive's Advanced settings: decoder.debuginteraction in the package keeps
  * the picture hidden (the session, sound and input go on), so what iDrive does on our pages can be seen. Looked at
  * once a second. */
 static int debug_interaction(long long now)

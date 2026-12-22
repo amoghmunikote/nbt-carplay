@@ -8,10 +8,10 @@
 //   - any other street goes as UTF-16BE, [00][text][00 00] (MOST string coding 00). The HMI sends the 6WB its own
 //     list texts so (kombi_list.hpp, car traces 2026-12-03), and an NBT Evo project's 6WB street names in UTF-16 showed
 //     Chinese on the car (st1ng/nbtevo-carplay-advanced #24, #26). Not car-tested here.
-//   - the 6WB reads coding 01 as Latin-1 (ISO-8859-1), not ISO-8859-15 (car 2026-12-13, F10 6WB, Lithuanian streets:
+//   - the 6WB reads coding 01 as Latin-1 (ISO-8859-1), not ISO-8859-15 (car: F10 6WB, Lithuanian streets:
 //     "P. Lukšio g." showed as "P. Luk¨io g." and "S. Žukausko g." as "S. ´ukausko g.", Latin-1's ¨ and ´ at the bytes
 //     A8 and B4 that ISO-8859-15 gives š and Ž). So only Latin-1 letters go as one byte; Š š Ž ž Œ œ Ÿ € (where
-//     ISO-8859-15 differs) send the street in UTF-16, which showed š ė ų ę č right on the same car (2026-12-12).
+//     ISO-8859-15 differs) send the street in UTF-16, which showed š ė ų ę č right on the same car.
 // The field shows about 15 characters and cuts on the left: fitStreet works on characters; in the UTF-16 text a CJK or
 // Hangul character counts as two (as wide as two Latin ones in the fonts that have them; the cluster's not measured).
 #pragma once

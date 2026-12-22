@@ -7,7 +7,7 @@
  * in its own layout (nvh264bspPictureDecode) through INvVideo::VideoDecode and copies it, field by field, into its
  * VDPAU-like decoder (h264BSP2NVVA in libnmsdk.so, NVIDIA's NVVA H.264 decoders for G82/G98/GT212 video engines).
  * The offsets below are the ones h264BSP2NVVA reads (libnmsdk.so of 2014, 0x34d90), checked by running that function
- * in an emulator on what hw_bsp_fill() writes (2026-11-22).
+ * in an emulator on what hw_bsp_fill() writes.
  */
 #ifndef NBT_HWDEC_H
 #define NBT_HWDEC_H

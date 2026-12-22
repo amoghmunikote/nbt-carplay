@@ -464,7 +464,7 @@ static void ring_down(void)
  *     in, trimmed back to that above CALL_JB_TRIM_MS (clock drift), silence for gaps (then it fills up again).
  *     CAR-INPUT(jitter-values): the values are the knowledge base's, provisional here; NBT_CALL_JITTER="start,trim"
  *     (ms) overrides them. 50 failed writes in a row: dead.
- *   /output_mono_3, capture, after the priming and before the focus (car 2026-12-03: opened after 090, natp never
+ *   /output_mono_3, capture, after the priming and before the focus (car: opened after 090, natp never
  *     started): natp's uplink, echo cancelled and noise reduced, for the iPhone's
  *     microphone (tel_uplink_read). A GetNotification that fails means the handle is dead: it is never called again on
  *     that handle (a stale buffer would be freed otherwise).
@@ -489,7 +489,7 @@ static struct {
     long acc;                 /* the samples summed since the last one out (rate well above the NAD rate) */
     unsigned accn;
     unsigned long long gaps, trims, dropped;
-    /* for the 5 s line while the call path runs (car 2026-12-12: the far end not heard at times, nothing logged):
+    /* for the 5 s line while the call path runs (car: the far end not heard at times, nothing logged):
      * the voice from the iPhone (samples at the NAD rate, its loudest), what went to the car (samples of silence
      * because the buffer was empty, its loudest); reset by each line; under m */
     unsigned long in_n, out_silent;
@@ -500,7 +500,7 @@ static struct {
     volatile int stop, dead;
     unsigned long long written, fails, captured;
     volatile long long focus_at; /* when the call focus came (090 built); 0 before. A link counts as dead only from
-                                 CALL_DEAD_AFTER_UP_MS after it (car 2026-12-03, an outgoing call: natp takes neither
+                                 CALL_DEAD_AFTER_UP_MS after it (car: an outgoing call: natp takes neither
                                  /input_mono_3 nor /output_mono_3 until 090 is built and its scenario runs, and 50 failed
                                  writes before that took the path down; whether that happened was a matter of 100 ms) */
     short uplink[UPLINK_N];
@@ -588,7 +588,7 @@ static void jb_take(short* o, unsigned k)
 }
 
 static int g_call_err_step, g_call_err_rc;   /* the last failure: 1 GetNotification, 2 GetBuffer, 3 Out_Write */
-/* A2I codes seen in the car (2026-12-03, liba2i_client's own texts): 21 "timeout" (nothing there yet: the same handle
+/* A2I codes seen in the car (liba2i_client's own texts): 21 "timeout" (nothing there yet: the same handle
  * may be asked again, no buffer was handed over), 22 "another thread stopped the transfer" (the playback stopped,
  * right after our capture was started: started again, as after its first "no buffer") */
 #define A2I_ERR_TIMEOUT 21
@@ -614,7 +614,7 @@ static int call_write_one(void)   /* 0 written, -1 failed */
     return 0;
 }
 
-/* diagnostics (car 2026-12-03: the caller heard 2-3 s after the answer; calls where natp never took the playback):
+/* diagnostics (car: the caller heard 2-3 s after the answer; calls where natp never took the playback):
  * the first failure's step and code, and when the writes are taken again, in ms from 090 */
 static void call_fail_log(unsigned fails)
 {
@@ -656,7 +656,7 @@ static void* call_writer(void* arg)
     while (!g_call.stop) {
         struct timespec ts;
         long long now_us, due_us;
-        {   /* every 5 s: where the voice went (car 2026-12-12: the far end not heard at times). From the iPhone none
+        {   /* every 5 s: where the voice went (car: the far end not heard at times). From the iPhone none
              * = it sent none (or none reached the call path: "audio: telephony" lines); to the car all silence with
              * voice coming in = our buffer; both fine = the car's side (nbt_knob's [Tel] / [Source] lines) */
             const long long now = ms_now();
@@ -894,10 +894,10 @@ static int call_up(void)
     r = wait_have("scenario", 6000, CPA_CALL_DOWN);
     if (r <= 0)
         return r;
-    /* the capture first, then the playback: natp's own order (the shim's log of natp, car 2026-12-01: its capture
+    /* the capture first, then the playback: natp's own order (the shim's log of natp, car test: its capture
      * opened, its playback 10 ms after it, the same cookie). Ours the other way round (the knowledge base's order):
      * the playback's transfer stopped the moment our capture started (A2I 22 "another thread stopped the transfer",
-     * car 2026-12-03), natp never took it again, the call went back to the media mix */
+     * car test), natp never took it again, the call went back to the media mix */
     if (nad_open(&g_call.in, "/output_mono_3", 1) || g_a2i.start(g_call.in))
         return -1;
     g_call.ct_on = !pthread_create(&g_call.ct, 0, call_capture, 0);
@@ -938,7 +938,7 @@ static void call_down(void)
 /* ---- the worker ---- */
 
 /* the controller's TEL key, or the PHONE key without a call (nbt_knob writes TEL_UI): CarPlay's Phone app instead of
- * iDrive's Telephone menu, which has no phone in this mode (user 2026-12-03). The URL: the package file
+ * iDrive's Telephone menu, which has no phone in this mode. The URL: the package file
  * carplay.tel-url (one line), else "mobilephone:" (CAR-INPUT(tel-key-url)) */
 #define TEL_UI NBT_RAM_UI
 #define TEL_URL_FILE NBT_SET_CARPLAY_TEL_URL
@@ -1001,7 +1001,7 @@ static void* worker(void* arg)
         if (a & CPA_SHOW) {   /* ringing: CarPlay on screen if it is hidden (the plugin's show request, no key to iDrive) */
             if (access(NBT_RAM_HIDDEN, F_OK) == 0) {
                 /* "call": the plugin goes back to the screen it came from once the call is over, unless the driver
-                 * chose another one meanwhile (cp_entry_plugin, g_telBack; user 2026-12-03) */
+                 * chose another one meanwhile (cp_entry_plugin, g_telBack) */
                 flag_set(NBT_RAM_SHOW, "call\n");
                 say("tel: ringing: CarPlay to the front (back to the screen before when the call is over)");
             }

@@ -4,7 +4,7 @@
 /* ---- display thread ---- */
 
 /* the newest picture; with nothing new for repeat_ms while the window is shown, the last one again: the car fades the
- * window out when no picture comes for a short while (car 2026-11-19: YouTube Music, ~6 pictures/s, the picture and
+ * window out when no picture comes for a short while (car: YouTube Music, ~6 pictures/s, the picture and
  * iDrive's page alternating about twice a second; Waze at ~30/s was steady) */
 void display_pause(void)
 {

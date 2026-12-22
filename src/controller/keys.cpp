@@ -3,15 +3,15 @@
 
 namespace knob {
 
-// --- a long BACK on the TerminalUI hold state (2026-11-28) ---
+// --- a long BACK on the TerminalUI hold state ---
 // The hold state is a TerminalUI page in full screen (cp_entry_plugin): iDrive gives it the controller (HmiMain3D
 // CTerminalUIState::changeToFullscreeenView registers its view events, changeToNormalView unregisters them). Of the
-// hard keys, MENU and BACK no longer reached iDrive (car 2026-11-28; OPTION, COM, MEDIA, NAV, MAP still do).
+// hard keys, MENU and BACK no longer reached iDrive (car: OPTION, COM, MEDIA, NAV, MAP still do).
 //   BACK: a short press goes to the phone (sent on the release, press + release), a long one (NBT_BACK_LONG_MS, default
 //   700 ms) goes to iDrive instead: the picture hides (nbt-cp-leave, nbt-cp-hidden) and BACK is remembered (user
-//   2026-11-28; car 2026-11-28: works).
+//   2026-11-28; car test: works).
 //   MENU: only the picture hides and the page is left, as before. Sending it again the same way as BACK did not work
-//   (car 2026-11-28) and was dropped: still open.
+//   (seen in the car) and was dropped: still open.
 // For a remembered key nbt_knob writes /fs/ram3/nbt-cp-tuikey; the plugin then puts the page back to normal view and
 // answers with /fs/ram3/nbt-cp-rekey, on which the same key is sent to iDrive (within 3 s), which acts on it as usual.
 static uint8_t g_rekeyBit = 0;          // under g_backMx: the hard key's sensor bit (MENU 01, BACK 02)
@@ -22,7 +22,7 @@ static long long g_rekeyAt = 0;
 
 static bool g_rekeyReady = false;       // under g_backMx: the plugin answered (normal view), the key can go
 
-// MENU (2026-11-28, second try): the full screen page keeps it from iDrive too, and iDrive acts on MENU on the press.
+// MENU (second try): the full screen page keeps it from iDrive too, and iDrive acts on MENU on the press.
 // The first try sent MENU again while the driver still held it, and iDrive did nothing (guess: a second press while
 // its MENU is still down counts for nothing; BACK, which iDrive acts on at the release, worked the same way). So the
 // MENU for iDrive goes only after the driver's MENU is released (or 3 s after the press, if no release comes).
@@ -36,7 +36,7 @@ static bool g_backLong = false;         // ... and held long enough: it is iDriv
 
 static long long g_backDownMs = 0;
 
-// "Hold BACK to show" (user 2026-11-28; unticked: hold-back-off in the package, looked at on every press): BACK held
+// "Hold BACK to show" (unticked: hold-back-off in the package, looked at on every press): BACK held
 // NBT_BACK_LONG_MS while the picture is not on screen brings CarPlay to the front (show request). iDrive
 // acts on BACK only on the release, so the long press is seen first; by then the full screen hold page has the
 // controller.
@@ -65,7 +65,7 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
     } else if (g_backOutHeld && nowMs() - g_backOutDownMs >= (long long)g_backLongMs) {
         g_backOutHeld = false;
         pthread_mutex_unlock(&g_backMx);
-        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) {   // "back": also without a session (user 2026-12-06)
+        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) {   // "back": also without a session
             fputs("back", s);
             fclose(s);
         }
@@ -91,7 +91,7 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
     sendHmiKey(most, bit, name);
 }
 
-// The car's icon (user 2026-12-03): CarPlay's BMW icon (nbt_carplay, requestUI) or the phone's "exit to car"
+// The car's icon: CarPlay's BMW icon (nbt_carplay, requestUI) or the phone's "exit to car"
 // (aa_video_capture) writes /fs/ram3/nbt-cp-oem. By default MENU, the way the driver's MENU on our page goes (the
 // plugin lets it through the full screen page, then it goes to iDrive: iDrive's menu); with "BMW to favourite 8"
 // (Advanced, bmw-to-fav8) favourite button 8, whatever the driver has put there. Not car-tested.
@@ -143,7 +143,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     char line[48];
     int n;
     // the steering wheel's voice button held (CcsInput sends SEARCH 84, "PTT"): Siri / the Google Assistant, unless
-    // "Hold voice button for Siri / Google Assistant" is unticked (Advanced, voice-off; user 2026-12-06): then the long
+    // "Hold voice button for Siri / Google Assistant" is unticked (Advanced, voice-off): then the long
     // press stays with iDrive's voice control, which sees the button anyway
     if (ev.keycode == nbt::CPK_SEARCH && !strcmp(ev.what, "PTT") &&
         access(NBT_SET_VOICE_OFF, F_OK) == 0) {
@@ -178,7 +178,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
             return;
         }
         const bool hidden = access(NBT_RAM_HIDDEN, F_OK) == 0;
-        // "Hold BACK button to open CarPlay" (user 2026-12-06): with or without a session (without one the
+        // "Hold BACK button to open CarPlay": with or without a session (without one the
         // page shows its status); the plugin has no menu entry any more, so this is the driver's way in
         const bool mayShow = ev.down && !ev.cancel && hidden &&
                              access(NBT_SET_HOLD_BACK_OFF, F_OK) != 0;
@@ -195,7 +195,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
             g_backHeld = false;
             pthread_mutex_unlock(&g_backMx);
             if (wasLong || ev.cancel) return;
-            // no session (user 2026-12-04: the main page is in full screen without one too, which keeps BACK from
+            // no session (the main page is in full screen without one too, which keeps BACK from
             // iDrive): a short BACK is iDrive's, sent again as a long one is (no phone to take it)
             if (!sessionRunning()) {
                 pthread_mutex_lock(&g_backMx);
@@ -216,14 +216,14 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         pthread_mutex_unlock(&g_backMx);
     }
     // our own hard key (sendHmiKey: MENU for iDrive's call screens, the driver's MENU sent again) comes back here too:
-    // not the driver's, so no leave (car 2026-12-01: the plugin took it for "the driver chose iDrive" and dropped its
-    // show). Only that key (ownKey; car 2026-12-04: the driver's NAV right after our BACK was dropped as ours).
+    // not the driver's, so no leave (car: the plugin took it for "the driver chose iDrive" and dropped its
+    // show). Only that key (ownKey; car test: the driver's NAV right after our BACK was dropped as ours).
     if (!ev.keycode && ev.kind == 1 && ownKey(ev)) {
         printf("[Knob] %s %s: our own (HMI plugin), not the driver's\n", ev.what, ev.down ? "down" : "up");
         return;
     }
     // With an iPhone connected (see redirectKey) the controller's keys open CarPlay's own apps: MEDIA and RADIO (called
-    // COM here) Now Playing, TEL (bit 40, "MAP" in ccs_decoder's names; car 2026-12-03: the key after NAV) the Phone
+    // COM here) Now Playing, TEL (bit 40, "MAP" in ccs_decoder's names; car test: the key after NAV) the Phone
     // app, NAV the maps app. MENU (iDrive's main menu) and OPTION stay with iDrive.
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
         if ((!strcmp(ev.what, "MEDIA") || !strcmp(ev.what, "COM")) && redirectKey("MEDIA", nbt::CPK_MEDIA)) return;
@@ -236,7 +236,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         // and hide the picture at once: the plugin only reacts to a focus CHANGE of its hold state, which does not come
-        // when the state had already lost the focus (car 2026-11-07: MENU without effect after a while)
+        // when the state had already lost the focus (car: MENU without effect after a while)
         fd = open(NBT_RAM_HIDDEN, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         if (!strcmp(ev.what, "MENU")) {   // the full screen page keeps MENU from iDrive: sent again on its release
@@ -248,7 +248,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         printf("[Knob] %s: leave CarPlay (iDrive key)\n", ev.what);
         return;
     }
-    // the same key while the picture is hidden (car 2026-11-18): a show request may still be pending in the HMI plugin
+    // the same key while the picture is hidden (seen in the car): a show request may still be pending in the HMI plugin
     // (its retry after an ignored focus event), which must not pull CarPlay back over the iDrive screen chosen now
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
         int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);

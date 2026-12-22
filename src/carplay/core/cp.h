@@ -13,10 +13,10 @@
 void say(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void hexdump(const char* what, const void* b, unsigned n);
 
-/* The session's stage for the CarPlay page (2026-12-07): one line in /fs/ram3/nbt-cp-step (native_service
+/* The session's stage for the CarPlay page: one line in /fs/ram3/nbt-cp-step (native_service
  * removes it when the session is over), "ready" once the first picture arrived (the page shows "Device connected").
  * Only forward: a step of a lower rank than the last one is not written.
- * The texts (2026-12-09) are worded for the driver and only name stages that last long enough to be read (car
+ * The texts are worded for the driver and only name stages that last long enough to be read (car
  * logs of 2026-12-08: the link 0.1 s, the iPhone's connection 0.1 s; RECORD came before the screen stream in 4 of 4
  * sessions, so the screen's stage was never written). */
 enum { STEP_CHIP = 1, STEP_USB, STEP_USB_MODE, STEP_PAIRING, STEP_TRUST, STEP_LINK, STEP_IDENTIFY, STEP_AUTH, STEP_START, STEP_WIFI, STEP_NETWORK,

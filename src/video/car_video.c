@@ -101,7 +101,7 @@ void window_set(int show)
         return;
     if (show) {
         /* OrderTypeDef (libwal_nvidia setZOrder): window id, then the z value as 16 bits; sent to WalServer. z 64, not 0:
-         * another NBT project (2026-11-26) found z 0 has side effects in WalServer and uses 64 */
+         * another NBT project found z 0 has side effects in WalServer and uses 64 */
         const struct { uint32_t id; uint16_t z, pad; } order = {(uint32_t)g_car.window, 64, 0};
         g_car.place(g_car.wal, g_car.window, 0, 0, (unsigned long)g_opt.width, (unsigned long)g_opt.height);
         g_car.order(g_car.wal, &order, 1);
@@ -109,7 +109,7 @@ void window_set(int show)
     g_car.visible(g_car.wal, g_car.window, show);
 }
 
-/* the stream, its buffers and the decoder handed back (2026-11-24). The stream lives in the window server
+/* the stream, its buffers and the decoder handed back. The stream lives in the window server
  * (kdCreateStreamNV, buffers in our memory) and, as it looks, does not end with the process: car, unplug the iPhone,
  * restart the service, plug it in: the next nbt_decoder's stream (same id) showed garbage and the head unit went
  * down. streamed: VideoStreamCreate worked. */

@@ -14,7 +14,7 @@ bmw::PluginApp* g_sysApp=0;
 void sysShow(unsigned text) { if(g_sysApp){bmw::TextID tx(text);g_sysApp->updateModel(kSysModel,tx);} }
 
 // a program of the slot through /bin/sh, its exit code into rc; stdout and stderr appended to log. The HMI's own
-// environment: its LD_LIBRARY_PATH finds libsocket.so.3 (car 2026-11-12: with PATH only, the loader failed with
+// environment: its LD_LIBRARY_PATH finds libsocket.so.3 (car: with PATH only, the loader failed with
 // "Could not load library libsocket.so.3")
 static bool runSlotProgram(const char* name,const char* args,const char* log,const char* rc) {
     int out=open(log,O_WRONLY|O_CREAT|O_APPEND,0644);
@@ -27,7 +27,7 @@ static bool runSlotProgram(const char* name,const char* args,const char* log,con
     inh.pgroup=SPAWN_NEWPGROUP;
     sigfillset(&inh.sigdefault);
     sigemptyset(&inh.sigmask);
-    char tool[160];slotPath(name,tool,sizeof(tool));   // the slot's own (2026-12-06)
+    char tool[160];slotPath(name,tool,sizeof(tool));   // the slot's own
     char cmd[320];
     snprintf(cmd,sizeof(cmd),"%s %s; echo $? > %s",tool,args,rc);
     char* argv[]={(char*)"/bin/sh",(char*)"-c",cmd,0};
@@ -41,7 +41,7 @@ static bool sysRunReset() { return runSlotProgram("nbt_reset","",kSysLog,kSysRc)
 
 static SysPoll g_sysPoll;
 
-int g_sysHandlerObject=0;   // a null delegate object makes the HMI skip the handler (car 2026-11-12)
+int g_sysHandlerObject=0;   // a null delegate object makes the HMI skip the handler (seen in the car)
 
 bool sysAskFocus(void*,const bmw::Parcel& p) {
     bool focused=false;p.readBool(focused);
@@ -63,7 +63,7 @@ bool sysGoFocus(void*,const bmw::Parcel& p) {
     if(t-g_sysAsk>kSysAskWindow){plog("system restart ignored: page 33 not opened just before",0);sysShow(kTxtSysOpenAgain);return true;}
     if(t-g_sysLastRun<kSysRepeatGuard){plog("system restart ignored: already started",0);sysShow(kTxtSysRunning);return true;}
     g_sysLastRun=t;
-    if(g_pendingSlot){   // "Reboot and use slot B / A": from this reboot on (2026-12-06)
+    if(g_pendingSlot){   // "Reboot and use slot B / A": from this reboot on
         slotChoose(g_pendingSlot);
         plog("reboot: slot chosen, its mark cleared",g_pendingSlot);
         g_pendingSlot=0;

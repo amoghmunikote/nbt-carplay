@@ -1,4 +1,4 @@
-// nbt_cluster - CarPlay turn-by-turn in the 6WB instrument cluster (version 2, 2026-11-08).
+// nbt_cluster - CarPlay turn-by-turn in the 6WB instrument cluster (version 2).
 //
 // The cluster draws the navigation graphics itself: the NBT remote-controls a graphics terminal in it over MOST
 // (device 0x0101, FBlock 0x82 "HUDTerminal", inst 00). Car-verified commands
@@ -12,7 +12,7 @@
 //   21B [inst][colour 0..19]         colour of the following items
 //   220 [inst]                       remove all items
 //   227 [0x35][i32 value][i8 2]      distance bar
-// Display logic (user, 2026-11-08, revised): bottom = the CURRENT step (CarPlay step 0) as the big arrow, its distance as the
+// Display logic (user, revised): bottom = the CURRENT step (CarPlay step 0) as the big arrow, its distance as the
 // bar (full from 1 km on, empty at the maneuver; no number). Top line = the FOLLOWING step (CarPlay step 1): its street in
 // 0x1A (the phone sends no distance for it, so 0x1B/0x1C stay empty).
 // The iDrive navigation has priority: a HUDTerminal result that matches none of our own recent commands means the NBT
@@ -20,7 +20,7 @@
 // Reads /fs/ram3/nbt-cp-native/nav.state (written by the CarPlay session from the phone's navigation status).
 // usage: nbt_cluster [--seconds N]      Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI library).
 // HUD mode (--topframe-hud; nbt-cp-boot.sh passes it unless the package file hud-off exists): the guidance goes into the
-// head-up display's own elements, with the instance numbers measured on a 6WA extended with HUD (car 2026-11-30: TopFrame
+// head-up display's own elements, with the instance numbers measured on a 6WA extended with HUD (car: TopFrame
 // 1, 1.GuidingIcon 4, ComingStreet 0x0C, Distance 0x10, Unit 0x0D); the cluster itself is not drawn into and no cluster
 // kind is detected.
 #include "../common/nbt_paths.h"
@@ -51,7 +51,7 @@ const uint8_t kFb = 0x82;
 const unsigned kIconA = 0x18, kIconB = 0x19;         // RoadIcon bitmap areas, 305 x 44 (the top line)
 const unsigned kLanes = 0x23, kLanesAlt = 0x24;     // flat strip at the bottom, 283 x 40: lane row
 const unsigned kArea = 0x17, kStreet = 0x1a, kDist = 0x1b, kUnit = 0x1c, kDraw = 0x1f, kOther = 0x20, kBar = 0x35;
-// 6WA (extended black-panel cluster, car 2026-12-09): flat 2D arrow double-buffer (0x05/0x06, ~48..124 x 37..107),
+// 6WA (extended black-panel cluster; seen in the car): flat 2D arrow double-buffer (0x05/0x06, ~48..124 x 37..107),
 // big distance (0x03), small unit (0x04), overall container (0x01); no street, road shield, lanes or distance bar.
 const unsigned k6waArea = 0x01, k6waDist = 0x03, k6waUnit = 0x04, k6waDrawA = 0x05, k6waDrawB = 0x06;
 bool g_6wa = false;
@@ -74,7 +74,7 @@ uint8_t g_probeFktRaw[64]; size_t g_probeFktLen = 0;   // the FktIDs answer as i
 const uint8_t kColour = 0x02;                        // white in the palette test
 const uint8_t kLaneGrey = 0x0e;                      // grey in the palette test (lanes not to take)
 const uint8_t kLaneLine = 0x03;                      // lane outlines
-const uint8_t kLine = 0x06;                          // outline width (219): 0x16 was far too thick (car 2026-11-08)
+const uint8_t kLine = 0x06;                          // outline width (219): 0x16 was far too thick (seen in the car)
 const char* const kNav = NBT_RAM_NATIVE_NAV_STATE;
 const char* const kCpState = NBT_RAM_STATE;
 
@@ -149,7 +149,7 @@ void onMsg(const nbt::most::View& m, nbt::most::MsgClass cls, void*) {
     pthread_mutex_unlock(&g_mx);
     if (!ours) {
         // the iDrive navigation draws in bursts (polygons 21D, buffer swaps 20E, cursor C06, bar 227): only several foreign
-        // drawing results within 3 s count (car 2026-11-08: single stray results made v2 yield wrongly)
+        // drawing results within 3 s count (car: single stray results made v2 yield wrongly)
         static long long first = 0; static unsigned count = 0;
         const bool drawing = m.fkt == 0x21D || m.fkt == 0x20E || m.fkt == 0xC06 || m.fkt == 0x227 || m.fkt == 0xC09 ||
                              (g_topHud && (m.fkt == 0x204 || m.fkt == 0x210 || m.fkt == 0x220 || m.fkt == 0x21B));
@@ -176,7 +176,7 @@ void bar(int value) {
     b.push_back(2); send(0x227, b);
 }
 void text(unsigned inst, const std::string& iso) {
-    std::vector<uint8_t> b; put16(b, inst); b.push_back(1);          // 01: the 6WB shows Latin-1 (car 2026-12-13: š, Ž wrong; cluster_text.hpp)
+    std::vector<uint8_t> b; put16(b, inst); b.push_back(1);          // 01: the 6WB shows Latin-1 (car: š, Ž wrong; cluster_text.hpp)
     for (size_t i = 0; i < iso.size(); ++i) b.push_back((uint8_t)iso[i]);
     b.push_back(0); send(0x210, b);
 }
@@ -250,7 +250,7 @@ std::vector<Lane> parseLanes(const std::string& s) {      // "4h,1o,1o"
     return v;
 }
 // lane row in the flat strip 0x23 (283 x 40) right above the cluster's info line, where the iDrive navigation shows its
-// lanes (car 2026-11-08, frame test). One lane: filled = a lane to take, outline only = the others (grey was invisible).
+// lanes (car: frame test). One lane: filled = a lane to take, outline only = the others (grey was invisible).
 void smallArrow(double cx, double angDeg, bool uturnLeft, bool uturnRight, bool take) {
     const double base = 35, knee = 21;
     std::vector<carrow::V> p; p.push_back(carrow::mk(cx, base));
@@ -312,7 +312,7 @@ std::string unitText(int u) {
 
 // ---- HUD mode ----------------------------------------------------------------------------------------------------------
 // the distance number from the metres in the phone's display unit (a phone may send the text "0" at times; biofotis,
-// car 2026-11-30): 2 / 3 km (3 with a decimal), 4 / 5 mi (5 with a decimal), 6 ft, 7 yd, else metres
+// car test): 2 / 3 km (3 with a decimal), 4 / 5 mi (5 with a decimal), 6 ft, 7 yd, else metres
 std::string distFromMeters(long long m, int unit) {
     char t[16];
     switch (unit) {
@@ -326,7 +326,7 @@ std::string distFromMeters(long long m, int unit) {
     }
     return t;
 }
-// The arrow area of the HUD reports no size (0 x 0); what is visible is about x 22..95, y 24..76 (car 2026-11-30: an arrow
+// The arrow area of the HUD reports no size (0 x 0); what is visible is about x 22..95, y 24..76 (car: an arrow
 // from x = 10 lost its tip, one from x = 22 to 95 / y 24 to 76 was whole). Everything below stays inside that.
 // Colour 15 is white by day and the HUD turns it red at night by itself.
 const uint8_t kHudColour = 15;
@@ -440,14 +440,14 @@ void hudStep(bool want, bool bmw, const Nav& n) {
 
 // ---- road shields as bitmaps ------------------------------------------------------------------------------------------
 // ImageAddBitmap C05 into the RoadIcon areas 0x18/0x19 = the whole top line, 305 x 44 (ImageGetSize result [inst]
-// [01][w u16][h u16]; car 2026-11-08: a 49 x 44 picture came out as a striped band; the size must match exactly). Format NBT_RLE32 ("Bosch", file type 1),
+// [01][w u16][h u16]; car test: a 49 x 44 picture came out as a striped band; the size must match exactly). Format NBT_RLE32 ("Bosch", file type 1),
 // from the guidance viewer's CGVRLE32Compressor (NavigationGuidanceViewer_NV 0x80f0972): packets
 //   [0x80 | n][A R G B]          n (2..127) times this pixel
 //   [n][n x (A R G B)]           n (1..127) single pixels
 // row after row without breaks, the stream zero-padded to a multiple of 8 bytes (always at least 1 byte of padding).
 const int kIconW = 305, kIconH = 44;
 const uint32_t kClear = 0x00000000, kBlue = 0xFF00579C, kYellow = 0xFFFFC000, kWhite = 0xFFFFFFFF, kBlack = 0xFF000000;
-// byte order on the wire A B G R (car 2026-11-08: A R G B turned the blue shield brown)
+// byte order on the wire A B G R (car: A R G B turned the blue shield brown)
 void putArgb(std::vector<uint8_t>& o, uint32_t c) { o.push_back(c >> 24); o.push_back(c); o.push_back(c >> 8); o.push_back(c >> 16); }
 void flushLit(std::vector<uint8_t>& o, std::vector<uint32_t>& lit) {
     if (lit.empty()) return;
@@ -471,7 +471,7 @@ std::vector<uint8_t> rle32(const std::vector<uint32_t>& px) {
     o.insert(o.end(), pad, 0);
     return o;
 }
-// ---- smooth drawing for the top-line picture (user 2026-11-10: the 5x7 pixel digits looked coarse) -------------------
+// ---- smooth drawing for the top-line picture (the 5x7 pixel digits looked coarse) -------------------
 // Everything is anti-aliased by coverage = distance to the shape edge. Edge pixels are blended over black and kept
 // opaque (the cluster background behind the top line is black; partial alpha is not proven on the cluster).
 uint32_t mixArgb(uint32_t a, uint32_t b, double t) {             // t = 0 -> a, 1 -> b
@@ -579,7 +579,7 @@ std::vector<uint32_t> topLine(const std::string& sh, int limit) {
     std::vector<uint32_t> px = sh.empty() ? std::vector<uint32_t>(kIconW * kIconH, kClear) : shield(sh[0] == 'A', sh.substr(1));
     if (limit > 0) speedSign(px, sh.empty() ? 23 : 80, limit);
     return px;
-}// ImageAddBitmap, layout found on the car 2026-11-08 (ResultAck [inst][bitmapId][p5]; a wrong 4th byte = ErrorAck 06 04):
+}// ImageAddBitmap, layout found on the car test (ResultAck [inst][bitmapId][p5]; a wrong 4th byte = ErrorAck 06 04):
 //   [inst u16][x u16][y u16][file type 1][1][0][bitmap id][RLE32 data]   on transmission type 0 (tx 4 gets no answer)
 uint8_t g_bmpId = 0;
 void addBitmap(unsigned inst, const std::vector<uint8_t>& rle) {
@@ -628,7 +628,7 @@ void bmpProbe(int variant, unsigned inst, bool autobahn, const std::string& numb
         case 3: case 4: put16(b, kIconW); put16(b, kIconH); b.push_back(id); b.push_back(1); b.push_back(0); b.push_back(0); break;
         case 5: case 6: put16(b, 0); put16(b, 0); b.push_back(id); b.push_back(1); b.push_back(kIconW); b.push_back(kIconH);
                 put16(b, (int)rle.size()); break;
-        // car 2026-11-08: variant 2 -> ErrorAck 06 (parameter out of range) 04 (4th parameter); tx 4 gets no answer
+        // car test: variant 2 -> ErrorAck 06 (parameter out of range) 04 (4th parameter); tx 4 gets no answer
         case 8: put16(b, 0); put16(b, 0); b.push_back(1); b.push_back(id); b.push_back(kIconW); b.push_back(kIconH); break;
         case 10: put16(b, 0); put16(b, 0); b.push_back(1); b.push_back(1); b.push_back(kIconW); b.push_back(kIconH); break;
         case 12: put16(b, 0); put16(b, 0); b.push_back(0); b.push_back(1); b.push_back(kIconW); b.push_back(kIconH); break;
@@ -638,7 +638,7 @@ void bmpProbe(int variant, unsigned inst, bool autobahn, const std::string& numb
     visible(kArea, true); visible(inst, true);
     send(0xC05, b, variant % 2 ? 4 : 0);                // odd: control channel (tx 4), even: tx 0 like the NBT's results
 }
-// ---- bitmap throughput benchmark (2026-11-09: could a map picture reach the cluster fast enough?) --------------------
+// ---- bitmap throughput benchmark (could a map picture reach the cluster fast enough?) --------------------
 // map-like test picture on a transparent background: detail 0 = route line + position mark, 1 = + six roads,
 // 2 = + two filled areas; shift moves everything (a new frame)
 double segDist(double px, double py, double ax, double ay, double bx, double by) {
@@ -728,7 +728,7 @@ void bench() {
     visible(kIconA, false); visible(kIconB, false); visible(kArea, false);
     printf("[bench] done\n");
 }
-// second run (car 2026-11-10): on tx 0 bitmaps above ~6 KB end with ErrorAck 0C (segmentation error) - same on the
+// second run (seen in the car): on tx 0 bitmaps above ~6 KB end with ErrorAck 0C (segmentation error) - same on the
 // asynchronous channel (tx 1)? Map-area pictures of growing size, then three frames, all on tx 1.
 void bench2() {
     g_probe = false;
@@ -821,7 +821,7 @@ int main(int argc, char** argv) {
             const F& f = fs[i];
             g_inst = f.inst; g_item = 0x80;
             clearInst(f.inst); colour(f.inst, kColour); lineWidth(f.inst, kLine);
-            // frame 5 px inside (car 2026-11-08: lines on the very edge are cut off) + 1/2/3 filled squares in the middle
+            // frame 5 px inside (car: lines on the very edge are cut off) + 1/2/3 filled squares in the middle
             const int m = 5;
             std::vector<Pt> r; r.push_back(P(m, m)); r.push_back(P(f.w - 1 - m, m)); r.push_back(P(f.w - 1 - m, f.h - 1 - m));
             r.push_back(P(m, f.h - 1 - m)); r.push_back(P(m, m));
@@ -938,10 +938,10 @@ int main(int argc, char** argv) {
                     else clearInst(kLanes);
                     drawnLanes = n.lanes;
                 }
-                // top line: street and distance of the current step (user 2026-11-08: the following step later)
+                // top line: street and distance of the current step (the following step later)
                 std::string street = ctext::street(n.road);   // coding, text and end (cluster_text.hpp)
                 std::string dist = n.distText;
-                // the cluster's big distance font has no comma (car 2026-11-10: "5,4" showed as "5 4"), the point works
+                // the cluster's big distance font has no comma (car: "5,4" showed as "5 4"), the point works
                 for (size_t i = 0; i < dist.size(); ++i) if (dist[i] == ',') dist[i] = '.';
                 if (dist.size() > 5) dist = dist.substr(0, 5);
                 std::string unit = unitText(n.unit);

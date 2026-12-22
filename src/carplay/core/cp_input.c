@@ -13,7 +13,7 @@
  *   phone button (79, HEADSETHOOK) -> the telephony HID (then 0): hook switch while a call
  *   rings or is held (answer / resume), drop while one is dialled or active (end); without a call nothing.
  *   Not while the car's own telephone has the call (nbt_knob: /fs/ram3/nbt-cp-car-call while its call connection is up):
- *   then iDrive answers / ends it over Bluetooth on the same button (car 2026-12-01: a call answered or made over
+ *   then iDrive answers / ends it over Bluetooth on the same button (car: a call answered or made over
  *   CarPlay went to CarPlay, whose microphone the car's telephone holds during its call: no sound after ~4 s, no
  *   microphone; answered or made in iDrive, the call stays on Bluetooth and works)
  */
@@ -176,7 +176,7 @@ static void line(const char* l)
             say("input: phone button, call %d: the car's telephone has it, iDrive answers / ends it", g_call_status);
         else if (value) {
             const int st = g_call_status;
-            /* car 2026-11-27: the hook switch answers a ringing call and resumes a held one, but on an active call
+            /* car test: the hook switch answers a ringing call and resumes a held one, but on an active call
              * it sometimes ended it and sometimes put it on hold; Drop ends it (and cancels a call being dialled) */
             if (st == 2 || st == 5) {
                 say("input: phone button, call %d: hook switch", st);
@@ -194,7 +194,7 @@ static void line(const char* l)
 }
 
 /* A line longer than the buffer (nbt_knob's are under 50 bytes) is skipped up to its end and the lines after it are
- * read as usual (2026-12-03; before, its start was dropped and its tail read as a line of its own), as the GPL fork of
+ * read as usual (before, its start was dropped and its tail read as a line of its own), as the GPL fork of
  * this code ("Modified by OrpheeGT") skips an oversized message of its link instead of ending. */
 static void* input_thread(void* arg)
 {

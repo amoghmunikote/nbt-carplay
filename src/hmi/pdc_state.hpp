@@ -15,7 +15,7 @@
 #define PDC_STATE_HPP
 
 enum {
-    kGearReverse = 2,        // CDS driving.gear '{"gear":2}' (car 2026-12-13: 1 N, 2 R, 3 P, 5 and up D)
+    kGearReverse = 2,        // CDS driving.gear '{"gear":2}' (car: 1 N, 2 R, 3 P, 5 and up D)
     kParkDisplayApp = 10,    // iDrive's macro application of the parking assistant (PDC / camera)
     kPdcFocusMinMs = 2000    // our focus this soon after "on" does not end it (the display may still be coming up)
 };
