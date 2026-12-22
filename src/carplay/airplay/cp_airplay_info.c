@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Valentin Radu */
 // AirPlay receiver: /info: displays, audio formats, input devices, the icon
 #include "airplay_internal.h"
 

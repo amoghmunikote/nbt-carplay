@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Valentin Radu */
 // AirPlay receiver: one control connection: encrypted frames and RTSP messages
 #include "airplay_internal.h"
 

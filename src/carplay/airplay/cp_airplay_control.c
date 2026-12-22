@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Valentin Radu */
 // AirPlay receiver: requests on the control connection
 #include "airplay_internal.h"
 

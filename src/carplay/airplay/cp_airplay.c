@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Valentin Radu */
 // AirPlay receiver: the listening socket and start-up (the header comment is in airplay_internal.h)
 #include "airplay_internal.h"
 

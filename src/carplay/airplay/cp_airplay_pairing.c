@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Valentin Radu */
 // AirPlay receiver: pairing and authentication
 #include "airplay_internal.h"
 
