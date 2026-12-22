@@ -65,9 +65,6 @@ int main(int argc, char** argv) {
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
     g_auxOpensCp = wheelKey("NBT_AUX_OPENS_AA", 1) != 0 && !trace;
     g_pushLongMs = wheelKey("NBT_PUSH_LONG_MS", 700);
-    g_trip = wheelKey("NBT_TRIP", 1) != 0 && !trace;
-    if (g_trip && !most.addRoute(0xE0, 0x00, nbt::most::kAny, 0xC, &onTripStatus, NULL))
-        printf("[Knob] no room for the trip computer route\n");
     g_callPause = wheelKey("NBT_CALL_PAUSE", 1) != 0 && !trace;
     if (!most.addRoute(0xE5, 0x0F, 0xC06, 0xC, &onE5Periodic, NULL)) printf("[Knob] no room for the HMI address route\n");
     {
@@ -224,7 +221,7 @@ int main(int argc, char** argv) {
         if (!trace) resumeBackIfNeeded(most);
         if (!trace) oemIfNeeded(most);
         if (!trace) tuiKeysIfNeeded(most);
-        if (!trace) { wheelLongIfNeeded(); tripIfNeeded(most); kl::step(most); }
+        if (!trace) { wheelLongIfNeeded(); kl::step(most); }
         if (!trace) promptRouteIfNeeded(most);
         if (!trace) btAudioIfNeeded(most);
         if (!trace && g_btAudio) btEnsureIfNeeded(most);

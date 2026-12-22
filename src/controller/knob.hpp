@@ -343,32 +343,13 @@ extern long long g_mediaNextCheck;
 void playSwitchIfNeeded(nbt::most::Client& most);
 void restoreSourceIfNeeded(nbt::most::Client& most);
 
-// --- trip computer from the cluster (a box over CarPlay, drawn by nbt_decoder) ---
-// iDrive's own trip computer page gets it from the cluster over MOST: HmiMain3D's CPxyKombiInterface = FBlock E0/00 at
-// 0101 (nbt_key trip, car test, against iDrive's page: start 12:04, 44 min, 30 km, 7.4 l/100 km, 42.1 km/h).
-// Status payloads (big endian; the first u16 was 0 in every E0 status, not traced):
-//   509 BordcomputerAverage      00 00 01bd 01a5 0043 004a 01 01: u16, speed 1 / speed 2 / consumption 1 /
-//                                consumption 2 (x0.1; 2 = the trip computer's), speed unit, consumption unit
-//   510 BordcomputerTravelStart  00 00 07ea 17 0c 04 0b: u16, year, day, hour, minute, month (start 12:04)
-//   511 BordcomputerTravelData   00 00 0000 2c 001e 0000: u16, hours (assumed: 0 here), minutes, km, s16 (not traced)
-// The cluster also sends them to iDrive's notification registrations; the route sees those copies too. A Get from our
-// own device every 30 s keeps them fresh (the cluster answers us and iDrive's registrations alike, as on the car).
-// Latest values go to /fs/ram3/nbt-cp-tripkombi (key=value lines) whenever one changes. NBT_TRIP=0 off.
-const char* const kTripKombi = NBT_RAM_TRIPKOMBI;
-extern pthread_mutex_t g_tripMx;
-extern int g_tripStartH, g_tripStartM, g_tripHours, g_tripMin, g_tripKm, g_tripCons, g_tripSpeed;
-extern bool g_tripDirty;
-extern bool g_trip;
-extern long long g_tripNextGet;
 unsigned be16(const uint8_t* p);
-void onTripStatus(const nbt::most::View& m, void*);
 void onWheelVolume(const nbt::most::View& m);
 namespace kl {
 bool callNow();}  // namespace
 void onVolKnob(const nbt::most::View& m, void*);
 void onVolume(const nbt::most::View& m, void*);
 bool takeMutePause();   // true once if the phone is paused because of the mute key
-void tripIfNeeded(nbt::most::Client& most);
 const char* const kAuxSourceFile = NBT_RAM_AUXSOURCE;
 void listenIfNeeded(nbt::most::Client& most);
 void sourceBackIfNeeded();
@@ -388,7 +369,7 @@ extern unsigned g_mydev;
 void onTap(const nbt::most::View& m, nbt::most::MsgClass, void*);
 int probe();
 namespace kl {
-enum Kind { kNone, kRecents, kFavs, kRing, kDial, kCall, kEnded, kMedia, kMenu };
+enum Kind { kNone, kRecents, kFavs, kRing, kDial, kCall, kEnded, kMedia };
 enum { kTimeoutMs = 5000, kMediaMs = 10000, kEndedMs = 3000, kMaxRows = 30, kHmiAfterMs = 40, kAgainMs = 250,
        kLateMs = 3400, kSubscribeMs = 10000 };
 extern pthread_mutex_t g_mx;

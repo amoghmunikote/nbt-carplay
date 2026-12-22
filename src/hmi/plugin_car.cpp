@@ -1,4 +1,4 @@
-// iDrive plugin: the car's values: gear, headlights, trip computer
+// iDrive plugin: the car's values: gear, headlights, GPS
 #include "plugin.hpp"
 #include "vehicle_feed.hpp"
 
@@ -59,10 +59,6 @@ bool onGear(void*,const bmw::BasicString<unsigned short>& v){
 // to /fs/ram3/nbt-cp-headlights, read by the session: headlights on = night.
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights",NBT_RAM_HEADLIGHTS,v);return true;}
 
-static char g_trip[kTrips][160];
-
-static bool g_tripLogged[kTrips];
-
 // the number after "key": in a CDS value, false without one
 static bool cdsNum(const char* t,const char* key,double* v){
     char k[32];const int n=snprintf(k,sizeof(k),"\"%s\":",key);
@@ -73,42 +69,16 @@ static bool cdsNum(const char* t,const char* key,double* v){
     return e!=p+n;
 }
 
-template<int I> bool onTrip(void*,const bmw::BasicString<unsigned short>& v){
-    cdsText(v,g_trip[I],sizeof(g_trip[I]));
-    if(!g_tripLogged[I]){
-        g_tripLogged[I]=true;
-        char line[220];snprintf(line,sizeof(line),"CDS %s = '%s' (first value)",kTripNames[I],g_trip[I]);
-        plog(line,0);
-    }
-    char buf[kTrips*200];size_t n=0;
-    for(int i=0;i<kTrips;++i)
-        if(g_trip[i][0])n+=snprintf(buf+n,sizeof(buf)-n,"%s %s\n",kTripNames[i],g_trip[i]);
-    int fd=open(NBT_RAM_TRIP_NEW,O_WRONLY|O_CREAT|O_TRUNC,0644);
-    if(fd>=0){write(fd,buf,n);close(fd);rename(NBT_RAM_TRIP_NEW,NBT_RAM_TRIP);}
-    if(g_gpsOn&&!strcmp(kTripNames[I],"driving.speedActual")){
-        double s;
-        if(cdsNum(g_trip[I],"speedActual",&s)&&vfeed::speed(g_vehicle,s,now_ms()))vehicleFile();
-    }
-    return true;
-}
-
-bool (*const kTripFns[kTrips])(void*,const bmw::BasicString<unsigned short>&)={&onTrip<0>,&onTrip<1>,&onTrip<2>,
-    &onTrip<3>,&onTrip<4>,&onTrip<5>,&onTrip<6>,&onTrip<7>};
-
 // The car's GPS (Advanced "Use the car's GPS in CarPlay", car-gps-on; Rainer Tok's work, through valinet/nbt-aacp): only
 // with the flag at the subscription (nbt-cp-boot.sh decides NBT_CAR_GPS=1 at the same boot), CDS navigation.GPSPosition
-// and navigation.GPSExtendedInfo, with driving.speedActual from the trip computer, become one line in NBT_RAM_GPS at each
+// and navigation.GPSExtendedInfo, with driving.speedActual, become one line in NBT_RAM_GPS at each
 // change (gpsLine), which nbt_carplay gives the iPhone (cp_loc_feed.c; it also gets the speeds, the gear and when the line
 // was written: NBT_RAM_VEHICLE, vehicle_feed.hpp). Never logged. His findings, not checked here: the position comes in
 // degrees or, on some NBT software, in WGS84 32-bit units (degrees x 2^32 / 360); the heading counts counter-clockwise.
-const char* const kGpsNames[2]={"navigation.GPSPosition","navigation.GPSExtendedInfo"};
+const char* const kGpsNames[3]={"navigation.GPSPosition","navigation.GPSExtendedInfo","driving.speedActual"};
 static char g_gps[2][160];
-// the trip computer's speed, '{"speedActual":50,...}'
-static const char* speedText(){
-    for(int i=0;i<kTrips;++i)
-        if(!strcmp(kTripNames[i],"driving.speedActual"))return g_trip[i];
-    return "";
-}
+// the car's speed, '{"speedActual":50,...}'
+static char g_speed[160];
 static long gpsRound(double x){return (long)(x<0?x-0.5:x+0.5);}
 // "latE7 lonE7 speed(mm/s, -1 unknown) bearingE6 hasBearing altitude(cm) hasAltitude", false without a position (none,
 // out of range or 0 / 0)
@@ -127,19 +97,25 @@ static bool gpsLine(const char* pos,const char* ext,const char* speed,char* out,
 template<int I> static bool onGps(void*,const bmw::BasicString<unsigned short>& v){
     cdsText(v,g_gps[I],sizeof(g_gps[I]));
     char line[96];
-    const int fd=gpsLine(g_gps[0],g_gps[1],speedText(),line,sizeof(line))?open(NBT_RAM_GPS_NEW,O_WRONLY|O_CREAT|O_TRUNC,0644):-1;
-    if(fd>=0){write(fd,line,strlen(line));close(fd);rename(NBT_RAM_GPS_NEW,NBT_RAM_GPS);   // whole, as onTrip
+    const int fd=gpsLine(g_gps[0],g_gps[1],g_speed,line,sizeof(line))?open(NBT_RAM_GPS_NEW,O_WRONLY|O_CREAT|O_TRUNC,0644):-1;
+    if(fd>=0){write(fd,line,strlen(line));close(fd);rename(NBT_RAM_GPS_NEW,NBT_RAM_GPS);   // written whole, then renamed
         vfeed::gps(g_vehicle,now_ms());vehicleFile();}
     return true;
 }
-bool (*const kGpsFns[2])(void*,const bmw::BasicString<unsigned short>&)={&onGps<0>,&onGps<1>};
+static bool onSpeed(void*,const bmw::BasicString<unsigned short>& v){
+    cdsText(v,g_speed,sizeof(g_speed));
+    double s;
+    if(cdsNum(g_speed,"speedActual",&s)&&vfeed::speed(g_vehicle,s,now_ms()))vehicleFile();
+    return true;
+}
+bool (*const kGpsFns[3])(void*,const bmw::BasicString<unsigned short>&)={&onGps<0>,&onGps<1>,&onSpeed};
 // once, 30 s after the subscription: which of the car data the location uses answered (names only, never a position)
 void CdsGpsReport::run(){
     if(g_stopping)return;
     char t[240];
     snprintf(t,sizeof(t),"car GPS: navigation.GPSPosition %s, navigation.GPSExtendedInfo %s, driving.speedActual %s, driving.gear %s",
              g_gps[0][0]?"available":"NOT available",g_gps[1][0]?"available":"NOT available",
-             speedText()[0]?"available":"NOT available",g_gear>=0?"available":"NOT available");
+             g_speed[0]?"available":"NOT available",g_gear>=0?"available":"NOT available");
     plog(t,0);
 }
 CdsGpsReport g_gpsReport;

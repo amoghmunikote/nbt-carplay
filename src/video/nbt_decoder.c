@@ -21,25 +21,6 @@ static int run(void)
                 say("input: %s: %s", g_opt.input, strerror(errno));
             break;
         }
-        /* the trip computer box at the start of a session: shown only with "Show info overlay" in
-         * iDrive's Settings (panel-at-start in the package, default off); ticking it also shows / hides it at once */
-        if (!g_opt.bench) {
-            /* the paged box starts on its first page, on its second with decoder.panelpage2 (the cluster's overlay menu
-             * keeps "Vehicle" so, nbt_knob 2026-12-03) */
-            if (access(RT_DIR "/decoder.panelpage2", F_OK) == 0) {
-                const int p2 = open(PANEL_PAGE2_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-                if (p2 >= 0)
-                    close(p2);
-            } else
-                unlink(PANEL_PAGE2_FILE);
-            if (access(RT_DIR "/panel-at-start", F_OK) == 0)
-                unlink(PANEL_OFF_FILE);
-            else {
-                const int off = open(PANEL_OFF_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-                if (off >= 0)
-                    close(off);
-            }
-        }
         const long long t0 = now_ms();
         const int end = read_session(fd);
         close(fd);

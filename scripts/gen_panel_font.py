@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate src/video/nbt_panel_font.h: DejaVu Sans as 8-bit coverage bitmaps for the trip computer box.
+"""Generate src/video/nbt_panel_font.h: DejaVu Sans as 8-bit coverage bitmaps for the overlays.
 
 Needs Pillow and DejaVuSans.ttf (Debian/Ubuntu: fonts-dejavu-core). The header is checked in, so the QNX build does
 not run this. Characters: ASCII 32..126, the degree sign (index 95) and 12 icons of

@@ -3,6 +3,8 @@
 
 namespace knob {
 
+unsigned be16(const uint8_t* p) { return (unsigned)p[0] << 8 | p[1]; }
+
 // Volume (car trace 2026-11-27, nbt_knob --trace: knob right / left, mute, steering wheel + / -). The audio master
 // 100F sends the HMI FBlock 20/00 fkt C08 Status, 5 bytes, once per step, also on mute (level 0) and unmute:
 //   01 00 LL 00 64   [0] 01 (always in the trace: the entertainment volume, assumed), [1..2] the level, [3..4] 100
@@ -178,37 +180,6 @@ void onVolume(const nbt::most::View& m, void*) {
     if (n <= 20 || (kind && n <= 200))
         printf("[Volume] %u of %u%s (%02x %02x: %s)\n", level, max, g_muted ? ", muted" : "", m.data[0], kind,
                type == 1 ? "entertainment" : type == 2 ? "telephone" : "other");
-}
-
-void tripIfNeeded(nbt::most::Client& most) {
-    if (!g_trip || most.state() != nbt::most::kUp) return;
-    const long long now = nowMs();
-    // Poll KOMBI (0x0101) only while CarPlay is on screen, the trip overlay is enabled, and the HMI
-    // plugin is up; unconditional MOST Get polling while idle / locked can keep KOMBI and the MOST ring awake.
-    if (now >= g_tripNextGet && aaActive() && access(NBT_RAM_PANEL_OFF, F_OK) != 0 &&
-        access(NBT_RAM_HMI_DOWN, F_OK) != 0) {
-        g_tripNextGet = now + 30000;
-        static const uint16_t fkts[] = { 0x509, 0x510, 0x511 };
-        for (size_t i = 0; i < 3; ++i) {
-            nbt::most::Msg q;
-            q.txType = 0; q.varTag = 1; q.varVal = 0;
-            q.dst = 0x0101; q.src = (uint16_t)most.deviceId(); q.fblock = 0xE0; q.inst = 0x00; q.fkt = fkts[i]; q.opType = 0x1;
-            q.hdrTag = 0xFFFFu;
-            most.send(q);
-        }
-    }
-    pthread_mutex_lock(&g_tripMx);
-    if (!g_tripDirty) { pthread_mutex_unlock(&g_tripMx); return; }
-    g_tripDirty = false;
-    char buf[200];
-    const int n = snprintf(buf, sizeof(buf), "start=%d:%02d\nhours=%d\nminutes=%d\nkm=%d\ncons=%d\nspeed=%d\n", g_tripStartH,
-                           g_tripStartM < 0 ? 0 : g_tripStartM, g_tripHours, g_tripMin, g_tripKm, g_tripCons, g_tripSpeed);
-    pthread_mutex_unlock(&g_tripMx);
-    const int fd = open(NBT_RAM_TRIPKOMBI_NEW, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) return;
-    const bool ok = write(fd, buf, (size_t)n) == n;
-    close(fd);
-    if (ok) rename(NBT_RAM_TRIPKOMBI_NEW, kTripKombi);
 }
 
 }  // namespace knob

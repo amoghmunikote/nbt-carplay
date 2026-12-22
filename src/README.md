@@ -74,7 +74,7 @@ manifest and texts come from `hmi/NbtAppleCarplay.xml`, `.manifest` and `make_cp
 | `app_keys.cpp` | MEDIA / RADIO / TEL / NAV open CarPlay's apps. |
 | `audio_source.cpp`, `resume.cpp`, `session_start.cpp`, `bluetooth.cpp` | The car's audio source, pause and resume, session start and end, Bluetooth audio off. |
 | `car_call.cpp`, `telephone.cpp`, `voice_button.cpp`, `siri.cpp` | Calls, the car's telephone, voice control, Siri's microphone. |
-| `trip.cpp`, `cluster_menu.cpp`, `probe.cpp` | Trip computer values, cluster lists, `--probe` / `--trace`. |
+| `cluster_menu.cpp`, `probe.cpp` | Cluster lists, `--probe` / `--trace`. |
 
 ## Inside `hmi/`
 

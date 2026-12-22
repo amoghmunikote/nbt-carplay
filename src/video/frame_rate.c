@@ -5,7 +5,7 @@
  * decoder.showfps in the package: a small box in the top corner away from the phone's navigation bar, or past it
  * (fps_x, g_lay), with the pictures shown in the last second
  * (repeats of the last picture not counted), updated every second. Off: nothing is drawn or uploaded, only the flag is
- * looked at once a second (settings_poll). Same subpicture as the box (full width only): opaque black (readable over any picture), the
+ * looked at once a second (settings_poll). Same subpicture as the volume popup (full width only): opaque black (readable over any picture), the
  * volume popup's outline and text colours. */
 uint8_t g_fps_px[FPS_W * FPS_H];
 

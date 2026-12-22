@@ -24,8 +24,6 @@
       <hmiAction id="704" target="40"/>
       <raAction id="711"/>
       <raAction id="712"/>
-      <raAction id="713"/>
-      <raAction id="714"/>
       <hmiAction id="715" target="42"/>
       <hmiAction id="716" target="44"/>
       <raAction id="721"/>
@@ -35,15 +33,10 @@
       <raAction id="725"/>
       <!-- "Restore audio source" (Advanced, 2026-11-29): on by default, flag restore-source-off when unticked, used by nbt_knob -->
       <raAction id="733"/>
-      <!-- the trip box's side (Advanced, page 51, 2026-12-06; a checkbox, action 735, until then): decoder.altoverlay
-           "left", none = right, used by nbt_decoder -->
-      <hmiAction id="1012" target="51"/>
       <!-- "Audio source" (Advanced, 2026-12-13): page 57, F3 / F6, package file audio-source "f6" (native_service) -->
       <hmiAction id="1119" target="57"/>
       <raAction id="1126"/>
       <raAction id="1127"/>
-      <raAction id="1018"/>
-      <raAction id="1019"/>
       <!-- "Prefer rounded corners" (Advanced, 2026-12-03): off by default (square corners), flag carplay.rounded, read
            by nbt_carplay at each connection -->
       <raAction id="736"/>
@@ -162,12 +155,9 @@
       <textIdModel id="1008" textId="108" preinst="false"/>
       <textIdModel id="1010" textId="121" preinst="false"/>
       <textIdModel id="1024" textId="122" preinst="false"/>
-      <textIdModel id="1013" textId="140" preinst="false"/>
-      <textIdModel id="1022" textId="142" preinst="false"/>
       <textIdModel id="1120" textId="192" preinst="false"/>
       <textIdModel id="1121" textId="194" preinst="false"/>
       <textIdModel id="1122" textId="195" preinst="false"/>
-      <textIdModel id="1015" textId="143" preinst="false"/>
       <textIdModel id="912" textId="82" preinst="false"/>
       <textIdModel id="913" textId="105" preinst="false"/>
       <!-- "Audio gain": the gauge's text ("Audio gain: +3 dB", texts 175 .. 191, plugin) and its value in dB, as the stock
@@ -206,8 +196,6 @@
       <raBoolModel id="1116"/>
       <raBoolModel id="1131"/>
       <raBoolModel id="786"/>
-      <raBoolModel id="1020"/>
-      <raBoolModel id="1021"/>
       <raBoolModel id="1128"/>
       <raBoolModel id="1129"/>
       <raBoolModel id="788"/>
@@ -218,8 +206,6 @@
       <raBoolModel id="791"/>
       <raBoolModel id="792"/>
       <raBoolModel id="793"/>
-      <raBoolModel id="794"/>
-      <raBoolModel id="795"/>
       <raBoolModel id="796"/>
       <raBoolModel id="797"/>
       <raBoolModel id="798"/>
@@ -279,7 +265,6 @@
           <checkbox id="1110" action="1108" model="1109" text="Resume playback when coming back"/>
           <!-- also without a session (2026-12-06): with no menu entry, this is the way in -->
           <checkbox id="822" action="712" model="793" text="Hold BACK button to open CarPlay"/>
-          <checkbox id="823" action="713" model="794" text="Display Trip / Vehicle overlay"/>
           <button id="825" action="715" model="752" text="Advanced"/>
           <!-- page 52 (user 2026-12-06) -->
           <button id="1025" action="1026" model="1027" text="About"/>
@@ -298,8 +283,6 @@
           <gauge action="931" changeAction="1111" id="930" model="933" textModel="932"/>
           <button id="961" action="962" model="963" text="Driver side: Automatic"/>
           <button id="974" action="975" model="976" text="Color scheme: Automatic"/>
-          <!-- nbt_decoder's trip box on the right (the default) or the left, clear of the phone's navigation bar -->
-          <button id="1011" action="1012" model="1013" text="Trip / Vehicle overlay position: Right"/>
           <!-- the main audio source the phone's sound plays as (2026-12-13): F3 (Online Entertainment, the default) or F6
                (as 2026.12.04); after a reboot, native_service -->
           <button id="1118" action="1119" model="1120" text="Audio source *: F3 (Online Entertainment)"/>
@@ -311,7 +294,6 @@
           <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay"/>
           <checkbox id="1117" action="1115" model="1116" text="Always mute audio when announcing navigation"/>
           <checkbox id="1132" action="1130" model="1131" text="Use the car's GPS in CarPlay *"/>
-          <checkbox id="824" action="714" model="795" text="Use large Trip / Vehicle overlay"/>
           <checkbox id="821" action="711" model="792" text="Use entire display width for CarPlay *"/>
           <checkbox id="831" action="721" model="796" text="Decode picture from device in software *"/>
           <checkbox id="832" action="722" model="797" text="Limit display rate to 30 FPS *"/>
@@ -360,15 +342,6 @@
           <radiobutton id="978" action="981" model="984" text="Automatic"/>
           <radiobutton id="979" action="982" model="985" text="Day"/>
           <radiobutton id="980" action="983" model="986" text="Night"/>
-        </components>
-      </hmiState>
-      <!-- the trip box's side (2026-12-06): radiobuttons as the other selection pages -->
-      <hmiState id="51" parentId="42" textModel="1022" text="Overlay position">
-        <components>
-          <!-- the question of Advanced's row again, grey (user 2026-12-06) -->
-          <label id="1014" model="1015" text="Trip / Vehicle overlay position"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <radiobutton id="1016" action="1018" model="1020" text="Right"/>
-          <radiobutton id="1017" action="1019" model="1021" text="Left"/>
         </components>
       </hmiState>
       <!-- the audio source (2026-12-13): radiobuttons as the other selection pages -->
