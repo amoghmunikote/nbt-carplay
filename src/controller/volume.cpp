@@ -34,6 +34,37 @@ static bool g_volWheelHeld = false;
 
 static bool g_muted = false;
 
+// The mute key (the radio's on / off button) also pauses the phone, and unmuting plays again: muting alone left the
+// song running. Only while the car's source is CarPlay's and no call is up, and play only after a pause of ours.
+// Both callers (onVolume, onSource) run on the MOST thread.
+static bool g_mutePaused = false;
+
+static long long g_mutePlayAt = -100000;
+
+bool takeMutePause() {
+    const bool was = g_mutePaused;
+    g_mutePaused = false;
+    return was;
+}
+
+static void mutePauseIfNeeded(long long now) {
+    if (g_muted == g_mutePaused) return;
+    if (g_muted) {
+        if (!sessionRunning() || g_lastSource != (int)g_auxSource || g_bmwMicBusy || access(kPhoneCall, F_OK) == 0) return;
+        // just after our own play the phone's state still reads "paused"
+        if (mediaState() == 3 && now - g_mutePlayAt >= 3000) return;
+        g_mutePaused = true;
+        wheelKeyLine(127, 1, "MUTE_PAUSE");
+        wheelKeyLine(127, 0, "MUTE_PAUSE");
+    } else {
+        g_mutePaused = false;
+        if (!sessionRunning() || noPlayInCall("UNMUTE_PLAY")) return;
+        g_mutePlayAt = now;
+        wheelKeyLine(126, 1, "UNMUTE_PLAY");
+        wheelKeyLine(126, 0, "UNMUTE_PLAY");
+    }
+}
+
 // Steering wheel volume +/- (15/02 401: 00 00 02 01 up, 00 00 01 01 down, 00 00 00 00 released)
 void onWheelVolume(const nbt::most::View& m) {
     if (m.len < 2) return;
@@ -135,6 +166,7 @@ void onVolume(const nbt::most::View& m, void*) {
         return;
     }
     if (kind == 0x19) g_telVolAt = now;
+    else if (kind == 0) mutePauseIfNeeded(now);
     char line[64], tmp[64];
     const int k = snprintf(line, sizeof(line), "%lu %u %u %d %u\n", ++n, level, max, g_muted ? 1 : 0, type);
     snprintf(tmp, sizeof(tmp), "%s.tmp", kVolumeFile);

@@ -20,6 +20,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Instrument cluster and head-up display** | The phone's navigation in the 6WB and 6WA clusters and the head-up display, with the car navigation's own arrow shapes, roundabout exit numbers, lanes and distance. It needs the shape files of the head unit's navigation, or no arrow is shown. Not tried in this fork in a car |
 | **Voice assistant** | Hold the voice button for Siri |
 | **Volume** | A compact bar at the top of the picture with the level in percent. **Show volume changes in CarPlay** in **Settings** turns it off. Not tried in a car |
+| **Mute** | The radio's on / off button also pauses the phone; pressing it again plays on. Not tried in a car |
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
 | **Calls** | A call pauses the music and resumes it afterwards |
 | **Night mode** | Dark maps with the headlights on |
