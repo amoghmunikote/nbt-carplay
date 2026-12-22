@@ -113,21 +113,16 @@ def main():
     if args.decoder and args.decoder.is_file():
         files = list(files) + [(args.decoder, 'slot/nbt_decoder', SLOT + '/nbt_decoder', '700')]
         print('including', args.decoder, '(decoder mode)')
-        # the stability notice's font (user 2026-12-11): a file next to nbt_decoder, read by it only while a new
-        # version is being checked (src/headunit/decoder/nbt_notice.h)
-        font = REPO / 'src' / 'headunit' / 'decoder' / 'nbt_notice.font'
-        files = list(files) + [(font, 'slot/nbt_notice.font', SLOT + '/nbt_notice.font', '644')]
     carplay = args.built.resolve() / 'programs' / 'nbt_carplay' if args.built else None
     if carplay and carplay.is_file():
         files = list(files) + [(carplay, 'slot/nbt_carplay', SLOT + '/nbt_carplay', '700')]
         print('including', carplay, '(CarPlay mode, used unless carplay.off is on the car)')
-    # CarPlay's car icon (2026-12-03): local/carplay.oem-icon.png, the driver's own picture (local/ is not committed),
-    # goes to the package when it is there; nbt_carplay takes it before the car's own logo (cp_airplay.c, oem_icon).
-    # Shared by both slots, as the settings: the driver's picture, not part of a version
+    # CarPlay's car icon: assets/carplay-icon.png, or the driver's own local/carplay.oem-icon.png (a PNG of at most
+    # 192 x 192; nbt_carplay takes it before the car's own logo, cp_airplay.c, oem_icon). Shared by both slots.
     icon = REPO / 'local' / 'carplay.oem-icon.png'
-    if icon.is_file():
-        files = list(files) + [(icon, 'rt/carplay.oem-icon.png', RT + '/carplay.oem-icon.png', '644')]
-        print('including', icon, "(CarPlay's car icon)")
+    if not icon.is_file():
+        icon = REPO / 'assets' / 'carplay-icon.png'
+    files = list(files) + [(icon, 'rt/carplay.oem-icon.png', RT + '/carplay.oem-icon.png', '644')]
     shim = args.built.resolve() / 'programs' / 'libnbt_a2i_shim.so' if args.built else None
     if shim and shim.is_file():
         files = list(files) + [(shim, 'slot/libnbt_a2i_shim.so', SLOT + '/libnbt_a2i_shim.so', '755')]

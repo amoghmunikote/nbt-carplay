@@ -15,7 +15,7 @@ for name in ('NbtAndroidAuto.xml', 'NbtAndroidAuto.manifest'):
     shutil.copyfile(source / name, output / name)
 # keep every line short: the page shows about 25 characters per line (car 2026-11-08)
 GERMAN = {
-    1: 'CarPlay',
+    1: 'Apple CarPlay',
     2: 'Telefon per USB verbinden',
     3: 'Kein Telefon verbunden',
     4: 'Wird gestartet ...',
@@ -69,7 +69,7 @@ GERMAN = {
     55: 'Nein',
     56: 'Neustart',
     57: 'Apple CarPlay',
-    59: 'CarPlay hoeren',
+    59: 'Apple CarPlay hoeren',
     60: 'Apple CarPlay hoeren',
     62: 'Einstellungen',
     63: 'Einstellungen',
@@ -122,7 +122,7 @@ GERMAN = {
     163: '* Gilt nach einem Neustart',
 }
 ENGLISH = {
-    1: 'CarPlay',
+    1: 'Apple CarPlay',
     2: 'Connect phone via USB',
     3: 'No phone connected',
     4: 'Starting ...',
@@ -176,7 +176,7 @@ ENGLISH = {
     55: 'No',
     56: 'Reboot',
     57: 'Apple CarPlay',
-    59: 'Listen to CarPlay',
+    59: 'Listen to Apple CarPlay',
     60: 'Listen to Apple CarPlay',
     62: 'Settings',
     63: 'Settings',
@@ -224,18 +224,6 @@ ENGLISH = {
     162: 'Logging',
     163: '* Applies after a reboot',
 }
-# The forwarded buttons' row in Advanced (user 2026-12-06; renamed 2026-12-08): 113 + mask, mask 1 MEDIA, 2 TEL,
-# 4 NAV (aa_entry_plugin.cpp kTxtRedirectFirst); its page's header on two grey lines, 121 and 122
-REDIRECT_FIRST = 113
-for texts, row, none, question in (
-        (ENGLISH, 'Forward to CarPlay: %s', 'None',
-         ('When connected, forward these buttons', 'to CarPlay:')),
-        (GERMAN, 'An CarPlay weiterleiten: %s', 'Keine',
-         ('Bei Verbindung diese Tasten an', 'CarPlay weiterleiten:'))):
-    for mask in range(8):
-        keys = [name for bit, name in ((1, 'MEDIA'), (2, 'TEL'), (4, 'NAV')) if mask & bit]
-        texts[REDIRECT_FIRST + mask] = row % (', '.join(keys) if keys else none)
-    texts[121], texts[122] = question
 # "Audio gain" (Advanced, user 2026-12-08): the gauge's text by its value, -24 .. +24 dB in 3 dB steps
 # (aa_entry_plugin.cpp kGain: GAIN_FIRST + step; 175 .. 191, 183 = 0 dB)
 GAIN_FIRST = 175

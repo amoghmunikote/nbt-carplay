@@ -131,10 +131,8 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
    - Any other error: see [Installer messages](#installer-messages).
 5. **Restart the head unit** with **Reboot head unit** in the installer. Holding the power button for 30–60 seconds
    also works, but not on every unit.
-   - On the first start a new version checks itself for **2 minutes**. It's a safety net: a version that crashes is
-     not started again, so your unit can't get stuck in a boot loop. A red box at the bottom of the screen counts
-     down. Don't turn off the ignition, lock the car or reboot until it turns green. If the check is cut short, that
-     version won't be started again until you install it once more.
+   - A new version is **not** checked for stability. If it makes iDrive crash at start, it is loaded again every
+     time: keep a USB stick with a file `disable_aacp.txt` at hand, which switches this project off.
 6. **Plug in your phone and wait.** The CarPlay screen opens and shows on two lines what it's doing,
    for example *waiting for the iPhone on USB* or *Tap Trust on the iPhone*. It's done when the phone's screen shows
    up. If the CarPlay screen isn't there, hold <kbd>BACK</kbd>.
@@ -149,7 +147,7 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
 
 ## Usage
 
-Open it from <kbd>MENU</kbd> → **Multimedia** → **CarPlay** (it takes the place of BMW's Online
+Open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** (it takes the place of BMW's Online
 Entertainment row), or just hold <kbd>BACK</kbd> on any iDrive screen.
 
 | Button | On an iDrive screen | While CarPlay is open |
@@ -157,7 +155,9 @@ Entertainment row), or just hold <kbd>BACK</kbd> on any iDrive screen.
 | <kbd>BACK</kbd>, hold | Opens CarPlay | Goes back to the iDrive screen you came from |
 | <kbd>BACK</kbd>, short press | Back, as usual | Back inside the phone, like the phone's own back button |
 | <kbd>MENU</kbd> | iDrive's main menu, as usual | Goes to iDrive's main menu. The phone keeps running |
-| <kbd>MEDIA</kbd>, <kbd>COM</kbd>, <kbd>NAV</kbd> | As usual | Go to that iDrive screen. The phone keeps running |
+| <kbd>MEDIA</kbd>, <kbd>RADIO</kbd> | As usual | Open CarPlay's **Now Playing** |
+| <kbd>TEL</kbd> | As usual | Opens CarPlay's **Phone** app |
+| <kbd>NAV</kbd> | As usual | Opens CarPlay's **Maps** |
 | <kbd>OPTION</kbd> | As usual | Opens the option panel with **Settings** |
 | Controller: turn, tilt, push | As usual | Moves around the phone's screen |
 
@@ -202,7 +202,6 @@ How to get there:
 | Color scheme | Light or dark maps. Automatic follows the headlights. | Automatic |
 | Trip / Vehicle overlay position | Which side the trip box sits on. | Right |
 | Audio source \* | Which of the car's sources plays the phone's sound: F3 (Online Entertainment) or F6. Try F6 only if CarPlay plays no music in your car (see [Troubleshooting](#troubleshooting)). | F3 |
-| Forward to CarPlay | While a phone is connected, <kbd>MEDIA</kbd>, <kbd>TEL</kbd> or <kbd>NAV</kbd> open the phone's music, phone or navigation app instead of iDrive's. <kbd>TEL</kbd> only when no phone is connected to iDrive over Bluetooth. | None |
 | Logging > Enable persistent logging \* | Keeps the logs after a restart, for bug reports (up to 20 MB). | Off |
 | Resume playback when connected | When the phone connects, the car switches to its sound and starts playing. | On |
 | Hold voice button for Siri | Holding the voice button on the steering wheel starts Siri. Off: it stays BMW voice control. | On |

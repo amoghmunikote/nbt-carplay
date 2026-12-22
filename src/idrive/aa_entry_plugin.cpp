@@ -176,10 +176,7 @@ unsigned holdText(unsigned text) {
 //       [ ] Limit display rate to 30 FPS * (decoder.30fps: the phone is asked for 30 fps), [ ] Show frame rate overlay
 //       (decoder.showfps), [ ] Prefer rounded corners in CarPlay (carplay.rounded, from the next
 //       connection; it only changes CarPlay), [ ] Always keep telephone connected via Bluetooth * (maintain-bt-on; unticked by default since
-//       2026-12-03, user: the CarPlay-only call mode and no natp shim, from the next boot; boot.sh), Forward to
-//       CarPlay: MEDIA, TEL (its text by the ticks; page 50, 2026-12-06 / 2026-12-08: [ ] MEDIA opens
-//       current music app (media-to-phone), [ ] TEL opens Phone app when no telephone in iDrive (tel-to-carplay),
-//       [ ] NAV opens current navigation app (nav-to-phone): the key opens the phone's own app, nbt_knob; see redirectJump),
+//       2026-12-03, user: the CarPlay-only call mode and no natp shim, from the next boot; boot.sh), 
 //       Logging (page 56, user 2026-12-07: see "Logging" below; the last row before the checkboxes, user 2026-12-07),
 //       [ ] Steering wheel button shows Favourites first (favourites-first:
 //       in the CarPlay-only call mode the PHONE key shows the iPhone's favourites first in the cluster; greyed out while
@@ -203,7 +200,6 @@ const char* const kPkgDir="/var/opt/hmi/data/rw/NbtAndroidAutoRT/";
 const char* const kSlotInfo="/fs/ram3/nbt-aa-slot-info";
 const char* const kSlotMain="libNbtAndroidAutoMain.so";
 const char* const kSlotMark="unproven";
-const char* const kSlotProven="proven";
 char g_slot=0;
 char g_slotDir[128];
 void slotFind() {
@@ -301,9 +297,9 @@ const Box kBoxes[]={{702,790,kFlagGate,false},{711,792,kFlagSplit,false},{712,79
                     {713,794,kFlagPanelAuto,true},{714,795,kFlagLarge,true},{721,796,kFlagSw,true},
                     {722,797,kFlag30,true},{723,798,kFlagFps,true},{724,799,kFlagNoVolume,false},
                     {725,789,kFlagDebug,true},{733,786,kFlagRestoreSource,false},
-                    {736,788,kFlagRounded,true},{737,780,kFlagBtOn,true},{738,781,kFlagTelCp,true},
-                    {739,782,kFlagFavFirst,true},{740,783,kFlagNavPhone,true},{741,784,kFlagBmwFav8,true},
-                    {903,904,kFlagResumeOff,false},{906,907,kFlagVoiceOff,false},{996,997,kFlagMediaPhone,true},
+                    {736,788,kFlagRounded,true},{737,780,kFlagBtOn,true},
+                    {739,782,kFlagFavFirst,true},{741,784,kFlagBmwFav8,true},
+                    {903,904,kFlagResumeOff,false},{906,907,kFlagVoiceOff,false},
                     {1092,1093,kFlagSessionLogs,true},{1108,1109,kFlagResumeBackOff,false},
                     {1115,1116,kFlagPromptsMute,true}};
 const int kBoxCount=sizeof(kBoxes)/sizeof(kBoxes[0]);
@@ -422,7 +418,6 @@ enum { kTxtConnectUsb=2, kTxtNoPhone=3, kTxtStarting=4, kTxtRunning=5, kTxtReplu
 // button's model changed at run time, iDrive ignored every focus event of ours after a boot until the app had been
 // entered by hand (car 2026-11-28: start at boot, long BACK).
 const unsigned kTitleModel=759, kListenTextModel=757;
-const unsigned kRedirectRowModel=993, kTxtRedirectFirst=113;   // Advanced's redirect row: 113 + mask (make_aa_entry_resources)
 void touch(const char* path) { int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0644); if(fd>=0)close(fd); }
 // --- automatic start of the CarPlay service (boot.sh of the persistent package), like the NBT-AAD reference:
 // QNX spawn() into a new process group, no zombie, stdin/out/err /dev/null. Rate-limited to one start per 30 s.
@@ -452,63 +447,7 @@ void plog(const char* what,int a);
 // started once from create(): factory-time posts did not run on this HMI (2026-11-06), so a detached thread waits
 // no delay (user 2026-11-12): boot.sh is started as soon as the HMI has created the plugin
 void* autostartThread(void*) { launchService(); return 0; }
-// The slot's "unproven" mark (aa_loader.c, user 2026-12-06): this start ran 2 minutes, so the slot is good; a start that
-// does not get so far (iDrive or the head unit went down) leaves it, and the loader starts the other slot next time.
-// Once per version (user 2026-12-11): the file "proven" goes into the slot with it, and the loader no longer sets the
-// mark, so a later start cut short (woken by a door, asleep again within 2 minutes: car 2026-12-10) does not take the
-// slot away; the installer removes "proven" with a new version. A slot proven before: nothing to do here.
-// A mark newer than this start is the installer's, writing into this very slot (--slot): it stays, the installer
-// removes it when the slot is complete, and the slot is not proven.
-// The stability notice (user 2026-12-11): during those 2 minutes nbt_decoder shows "Checking new version for stability
-// (m:ss)..." in red over iDrive and over the phone's picture, then "Successfully validated..." in green for 10 s
-// (src/headunit/decoder/nbt_decoder.c, "the stability notice"). kNoticeFile tells it which and until when, in
-// CLOCK_MONOTONIC seconds (the same clock in every process): "checking <end>" or "validated <end>". No file: nothing
-// to show. In RAM, so a reboot ends it.
-const char* const kNoticeFile="/fs/ram3/nbt-aa-notice";
-time_t g_startTime=0;
-volatile sig_atomic_t g_stopping=0;
-void noticeSet(const char* what,long end) {
-    if(!what){unlink(kNoticeFile);return;}
-    char text[48],tmp[64];
-    const int n=snprintf(text,sizeof(text),"%s %ld\n",what,end);
-    snprintf(tmp,sizeof(tmp),"%s.tmp",kNoticeFile);
-    const int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0644);
-    if(fd<0)return;
-    const bool ok=n>0&&write(fd,text,(size_t)n)==n;
-    close(fd);
-    if(ok)rename(tmp,kNoticeFile); else unlink(tmp);
-}
-// until the monotonic second end (looked at every 250 ms); false when destroy() came first
-bool provenWait(long end) {
-    while(mono_s()<end){
-        if(g_stopping)return false;
-        usleep(250000);
-    }
-    return !g_stopping;
-}
-// started by create() only for a slot not proven yet (g_slotProven): a proven one runs nothing of this
-bool g_slotProven=false;
-void* provenThread(void*) {
-    const long end=mono_s()+120;
-    noticeSet("checking",end);
-    plog("slot not proven yet: checking for 2 minutes, the notice on screen",0);
-    if(!provenWait(end)){noticeSet(0,0);return 0;}
-    char mark[160];slotPath(kSlotMark,mark,sizeof(mark));
-    struct stat st;
-    if(stat(mark,&st)==0&&st.st_mtime>g_startTime+5){
-        plog("slot ran 2 minutes, its mark is newer (an install): kept",0);
-        noticeSet(0,0);
-        return 0;
-    }
-    const int removed=unlink(mark)==0?1:0;
-    char proven[160];slotPath(kSlotProven,proven,sizeof(proven));touch(proven);
-    plog("slot ran 2 minutes: proven, its mark removed",removed);
-    const long shown=mono_s()+10;
-    noticeSet("validated",shown);
-    provenWait(shown);
-    noticeSet(0,0);
-    return 0;
-}
+volatile sig_atomic_t g_stopping=0;   // set by destroy()
 long now_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long)t.tv_sec; }
 long long now_ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long long)t.tv_sec*1000+t.tv_nsec/1000000; }
 // small diagnostic log (car 2026-11-07: after a while MENU no longer left our page); bounded to 64 KB
@@ -896,7 +835,7 @@ public:
     ChoiceSlot choiceSlots[kChoiceSlots];
     int shownChoice[kChoiceCount];
     int shownGain;   // the Audio gain gauge's step as last set (-1: not yet)
-    unsigned shownRedirectText; int shownFavEnabled;
+    int shownFavEnabled;
     bmw::PluginApp* app;
     bool stopping, polling, running;
     unsigned focusMask, visibleMask, menuMask;   // menuMask: our menu pages with the focus (1 menu, 2 settings, 4 advanced, 8 reset, 16 about, 64 logging)
@@ -919,7 +858,7 @@ public:
         for(int i=0;i<kBoxCount;++i){shownBox[i]=-1;boxSlots[i].e=this;boxSlots[i].i=i;}
         int k=0;
         for(int c=0;c<kChoiceCount;++c){shownChoice[c]=-1;for(int i=0;i<kChoices[c].n;++i,++k){choiceSlots[k].e=this;choiceSlots[k].c=c;choiceSlots[k].i=i;}}
-        shownRedirectText=0;shownFavEnabled=-1;shownGain=-1;
+        shownFavEnabled=-1;shownGain=-1;
     }
     bool holdFocused() const { return focusMask!=0; }
     bool holdVisible() const { return visibleMask!=0; }
@@ -958,18 +897,13 @@ public:
     // the menu pages' models: each only when it changed
     void showModels(bool force) {
         if(force){
-            shownListenText=shownRedirectText=0;shownListen=shownListenEnabled=shownFavEnabled=-1;
+            shownListenText=0;shownListen=shownListenEnabled=shownFavEnabled=-1;
             for(int i=0;i<kBoxCount;++i)shownBox[i]=-1;
             for(int c=0;c<kChoiceCount;++c)shownChoice[c]=-1;
             shownGain=-1;
         }
         const unsigned lt=g_phoneKind?kTxtListenCarPlay:kTxtListenAny;
         if(lt!=shownListenText){bmw::TextID tl(lt);app->updateModel(kListenTextModel,tl);shownListenText=lt;}
-        {   // "Forward to CarPlay: MEDIA, TEL" (user 2026-12-06 / 2026-12-08): what is ticked on page 50
-            const unsigned mask=(flagSet(kFlagMediaPhone)?1:0)|(flagSet(kFlagTelCp)?2:0)|(flagSet(kFlagNavPhone)?4:0);
-            const unsigned rt=kTxtRedirectFirst+mask;
-            if(rt!=shownRedirectText){bmw::TextID tr(rt);app->updateModel(kRedirectRowModel,tr);shownRedirectText=rt;}
-        }
         for(int c=0;c<kChoiceCount;++c){
             const Choice& ch=kChoices[c];
             const int v=choiceGet(ch);
@@ -2987,23 +2921,8 @@ static OeStart g_oeStart;
 bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c) {
     if(created)return 0;
     g_stopping=0;
-    g_startTime=time(0);
     unlink(kHmiDown);
     slotFind();
-    bool serviceStarted=false;
-    g_slotProven=g_slot&&slotHas(g_slot,kSlotProven);   // looked at once; a proven slot: no check, no notice
-    // First boot of an unproven version: hold plugin load for 20 s (keeping BMW's splash screen up) while boot.sh
-    // and native_service start in the background, so MARKER HMIReady has already fired when iDrive appears and the
-    // stability notice comes up right away instead of ~25 s later. Proven versions never wait here.
-    if(g_slot&&!g_slotProven){
-        noticeSet("checking",mono_s()+140);
-        pthread_attr_t at; pthread_t th;
-        pthread_attr_init(&at); pthread_attr_setdetachstate(&at,PTHREAD_CREATE_DETACHED);
-        if(pthread_create(&th,&at,autostartThread,0)==0)serviceStarted=true;
-        pthread_attr_destroy(&at);
-        plog("unproven slot: holding splash 20 s for notice startup",20);
-        sleep(20);
-    }
     bmw::PluginApp* app=new bmw::PluginApp(d,bmw::BasicString<char>(name),p,c);
     entry.app=app;entry.stopping=false;entry.polling=false;entry.checker.e=&entry;entry.checker.pending=false;entry.verifier.e=&entry;entry.verifier.pending=false;
     entry.focusMask=entry.visibleMask=0;
@@ -3072,10 +2991,8 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     {
         pthread_attr_t at; pthread_t th;
         pthread_attr_init(&at); pthread_attr_setdetachstate(&at,PTHREAD_CREATE_DETACHED);
-        if(!serviceStarted)pthread_create(&th,&at,autostartThread,0);
+        pthread_create(&th,&at,autostartThread,0);
         plog("loaded from slot",g_slot);
-        if(g_slot&&!g_slotProven)pthread_create(&th,&at,provenThread,0);
-        else if(g_slot)plog("slot proven before, no mark",0);
         pthread_attr_destroy(&at);
     }
     return reinterpret_cast<bmw::IPluginApp*>(app);

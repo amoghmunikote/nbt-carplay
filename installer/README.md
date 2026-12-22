@@ -38,12 +38,9 @@ e.g. to keep a version you trust in A and try new ones in B. The new slot is use
 iDrive's **Settings > About** shows the version in each slot and which one is in use, and switches to the other one
 with **Reboot and use slot B** (or A).
 
-A newly installed slot whose start did not run 2 minutes (iDrive or the head unit went down) is taken for broken and
-not started again: the other slot is started instead, or nothing when that one is empty or broken too. About shows
-it. Choosing a slot again (About, installing into it) gives it another try. Reboots through the page, the installer
-and `nbt_reset` do not count; resetting the head unit by hand within 2 minutes of iDrive's start does. Once a slot has
-run 2 minutes, this check is over for that version: later short starts (the car woken by a door and asleep again)
-do not count. Installing into the slot starts the check again.
+A slot the installer did not finish writing is not started: the other slot is started instead, or nothing. A version
+that is installed completely is not checked for stability: if it crashes iDrive at start, it is loaded again each time.
+Use the stick below, or switch to the other slot.
 
 If iDrive does not come up properly, a **USB stick** (FAT32) switches this project off without a laptop: put a file
 named `disable_aacp.txt` at its root (its content does not matter; Windows Explorer, when it hides extensions, shows it
@@ -78,7 +75,7 @@ python3 nbt_aa_installer.py --cli install
 
 The first line installs paramiko (version 4 no longer supports the NBT's old `ssh-rsa`), the second opens the window,
 the third installs from the terminal (`--slot a` / `--slot b` the slot);
-`--cli reboot` reboots the head unit (over SSH via `nbt_reset`, clearing the running slot's `unproven` mark; if no password is given or `nbt_reset` is not installed yet, it falls back to a direct HSFZ UDS 11 01 reset over ENET). The `payload/` folder must be next to the script.
+`--cli reboot` reboots the head unit (over SSH via `nbt_reset`, if no password is given or `nbt_reset` is not installed yet, it falls back to a direct HSFZ UDS 11 01 reset over ENET). The `payload/` folder must be next to the script.
 
 ## For developers
 

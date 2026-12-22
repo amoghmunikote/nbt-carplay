@@ -15,7 +15,7 @@
      2026-12-06: no focus events any more) (user 2026-12-04: the menu page 10 and the status page 14 are gone; Connect
      automatically and Listen to ... are on page 40, reached with OPTION). -->
 <pluginApps>
-  <pluginApp applicationType="CarSharing" applicationWeight="200" text="CarPlay">
+  <pluginApp applicationType="CarSharing" applicationWeight="200" text="Apple CarPlay">
     <entryButton id="1" action="2" model="3"/>
     <actions>
       <hmiAction id="2" target="13"/>
@@ -50,23 +50,13 @@
       <!-- "Maintain Bluetooth" (Advanced, 2026-12-03): off by default (user 2026-12-03), flag maintain-bt-on when ticked,
            read by boot.sh at the next boot (unticked: the CarPlay-only call mode, no natp shim) -->
       <raAction id="737"/>
-      <!-- "TEL to CarPlay when BT off" (Advanced, 2026-12-03): off by default, flag tel-to-carplay, read by nbt_knob at
-           each TEL press (Maintain Bluetooth off: the controller's TEL key opens CarPlay's Phone app) -->
-      <raAction id="738"/>
       <!-- "Favourites before Recent calls" (Advanced, 2026-12-03; "CALL to CarPlay when BT off" before): off by default,
            flag favourites-first, read by nbt_knob at each press (Maintain Bluetooth off: the steering wheel's PHONE key
            shows the iPhone's favourites first in the cluster, else its recent calls) -->
       <raAction id="739"/>
-      <!-- "NAV to CarPlay" (Advanced, 2026-12-03): off by default, flag nav-to-phone, read by nbt_knob at
-           each NAV press (the picture to the front, the phone's navigation opened); its text by the phone (model 760) -->
-      <raAction id="740"/>
       <!-- "BMW to favourite 8" (Advanced, 2026-12-03): off by default, flag bmw-to-fav8, read by nbt_knob at each press
            of the car's icon in CarPlay (favourite button 8 instead of MENU) -->
       <raAction id="741"/>
-      <!-- "Redirect these buttons to CarPlay" (Advanced, 2026-12-06): its row opens page 50 with MEDIA
-           (996, flag media-to-phone), TEL (738, tel-to-carplay) and NAV (740, nav-to-phone); nbt_knob at each press -->
-      <hmiAction id="992" target="50"/>
-      <raAction id="996"/>
       <!-- "Resume playback when connected" (Advanced, 2026-12-06): on by default, flag resume-off when unticked, used by
            nbt_knob at each session start (the phone plays when the car's source is already its own) -->
       <raAction id="903"/>
@@ -163,8 +153,6 @@
       <!-- Advanced (2026-12-06): the note at the top; the voice and TEL rows by the phone (plugin); the selection rows'
            texts ("Driver side: Automatic", plugin) and the selection pages' titles -->
       <textIdModel id="901" textId="80" preinst="false"/>
-      <textIdModel id="993" textId="113" preinst="false"/>
-      <textIdModel id="994" textId="112" preinst="false"/>
       <!-- the pages opened from Advanced: their grey question (user 2026-12-06) -->
       <textIdModel id="1002" textId="105" preinst="false"/>
       <textIdModel id="1006" textId="107" preinst="false"/>
@@ -220,9 +208,7 @@
       <raBoolModel id="1129"/>
       <raBoolModel id="788"/>
       <raBoolModel id="780"/>
-      <raBoolModel id="781"/>
       <raBoolModel id="782"/>
-      <raBoolModel id="783"/>
       <raBoolModel id="784"/>
       <raBoolModel id="790"/>
       <raBoolModel id="791"/>
@@ -234,7 +220,6 @@
       <raBoolModel id="797"/>
       <raBoolModel id="798"/>
       <raBoolModel id="799"/>
-      <raBoolModel id="997"/>
       <raBoolModel id="904"/>
       <raBoolModel id="1109"/>
       <raBoolModel id="907"/>
@@ -285,7 +270,7 @@
           <checkbox id="827" action="702" model="790" text="Connect automatically when a device is plugged in"/>
           <!-- its text by the phone (model 757: "Listen to CarPlay" / "Listen to Apple CarPlay"; user 2026-12-06: the only
                setting whose text follows the phone, as it changes while the driver uses the system) -->
-          <checkbox id="828" action="703" model="791" textModel="757" text="Listen to CarPlay"/>
+          <checkbox id="828" action="703" model="791" textModel="757" text="Listen to Apple CarPlay"/>
           <!-- user 2026-12-08: resume playback when returning to CarPlay if it was playing when left -->
           <checkbox id="1110" action="1108" model="1109" text="Resume playback when coming back"/>
           <!-- also without a session (2026-12-06): with no menu entry, this is the way in -->
@@ -314,9 +299,6 @@
           <!-- the main audio source the phone's sound plays as (2026-12-13): F3 (Online Entertainment, the default) or F6
                (as 2026.12.04); after a reboot, native_service -->
           <button id="1118" action="1119" model="1120" text="Audio source *: F3 (Online Entertainment)"/>
-          <!-- the controller's MEDIA / TEL / NAV open the phone's own app (page 50; TEL and NAV were rows here until
-               2026-12-06); its text says which (plugin: texts 113..120) -->
-          <button id="991" action="992" model="993" text="Forward to CarPlay: None"/>
           <!-- user 2026-12-07: Logging, the last row before the checkboxes -->
           <!-- Logging (user 2026-12-07): opens page 56, persistent logging -->
           <button id="1088" action="1089" model="1090" text="Logging"/>
@@ -391,17 +373,6 @@
           <label id="1123" model="1122" text="Play CarPlay sound as source"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <radiobutton id="1124" action="1126" model="1128" text="F3 (Online Entertainment)"/>
           <radiobutton id="1125" action="1127" model="1129" text="F6 (as in 2026.12.04)"/>
-        </components>
-      </hmiState>
-      <!-- the forwarded buttons (2026-12-06; renamed and described 2026-12-08): checkboxes, each its own -->
-      <hmiState id="50" parentId="42" textModel="994" text="Forward buttons">
-        <components>
-          <!-- the question of Advanced's row again, grey (user 2026-12-06) -->
-          <label id="1009" model="1010" text="When connected, forward these buttons"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="1023" model="1024" text="to CarPlay:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <checkbox id="995" action="996" model="997" text="MEDIA opens current music app"/>
-          <checkbox id="840" action="738" model="781" text="TEL opens Phone app when no telephone in iDrive"/>
-          <checkbox id="846" action="740" model="783" text="NAV opens current navigation app"/>
         </components>
       </hmiState>
       <hmiState id="44" parentId="42" textModel="753" text="Reset">

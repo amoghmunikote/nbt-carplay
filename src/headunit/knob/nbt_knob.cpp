@@ -1176,18 +1176,16 @@ bool noPlayInCall(const char* what) {
 }
 bool telCallNow() { return g_telMode && access(kPhoneCall, F_OK) == 0; }
 bool telModeOn() { return g_telMode; }
-// The controller's TEL key ("TEL to CarPlay when BT off" ticked: kTelToCp), or the PHONE key without a call, in the
+// The controller's TEL key, or the PHONE key without a call, in the
 // CarPlay-only call mode with CarPlay running (user 2026-12-03): CarPlay's Phone app instead of iDrive's Telephone
 // menu, which has no phone here. nbt_carplay asks the iPhone for it (/fs/ram3/nbt-cp-ui, cp_tel.c); iDrive still
 // jumps to its Telephone menu, and the plugin takes it off again (nbt-aa-phone-back): CarPlay in front "5", BACK as
 // soon as our page loses the focus (iDrive's history goes straight back to CarPlay); hidden "3", MENU, then the show
 // request. Not car-tested.
-const char* const kTelToCp = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/tel-to-carplay";
-// "Redirect these buttons to CarPlay" (Advanced > its page: MEDIA, TEL, NAV; media-to-phone,
-// tel-to-carplay, nav-to-phone; user 2026-12-06; TEL and NAV were Advanced rows of their own before). With a session,
-// the key opens the phone's own app at once, as OrpheeGT's build does:
-//   - TEL the Phone app (/fs/ram3/nbt-cp-ui, cp_tel.c), NAV and MEDIA by the keys 65538 / 65537, which nbt_carplay
-//     turns into requestUI maps: / music: (cp_input.c; carplay.nav-url / carplay.media-url replace them).
+// The buttons that open CarPlay's apps (see onKnob). With a session the key opens the phone's own app at once:
+//   - TEL the Phone app (/fs/ram3/nbt-cp-ui, cp_tel.c), NAV and MEDIA / RADIO by the keys 65538 / 65537, which
+//     nbt_carplay turns into requestUI maps: / nowplaying: (cp_input.c; carplay.nav-url / carplay.media-url replace them).
+// iDrive's RADIO / MEDIA may switch the car's source away from CarPlay: it is then switched back (sourceBackIfNeeded).
 // iDrive gets its own copy of the key and jumps to its own screen (emulator 2026-12-06: 0.06 .. 0.21 s for all three;
 // NAV in the car ~1.3 s, 2026-11-18). That jump is undone with BACK, so it does not stay in iDrive's history:
 //   - our page on screen: the plugin sends BACK as soon as our page loses the focus (kRedirect, at most 3 s old);
@@ -1253,6 +1251,7 @@ void screenIfNeeded(nbt::most::Client& most) {
     printf("[Redirect] iDrive's screen: GraphicalContext notification + Get to CF/%02X at %04X: %s\n", inst, addr,
            ok ? "sent" : "FAILED");
 }
+long long g_sourceCheckAt = 0;   // see sourceBackIfNeeded
 // callback thread: a redirected key (see above); false = not redirected (no session)
 bool redirectKey(const char* key, unsigned aaKey) {
     if (!sessionRunning()) return false;
@@ -1260,6 +1259,7 @@ bool redirectKey(const char* key, unsigned aaKey) {
     if (aaKey == nbt::AAK_TEL) {
         if (FILE* f = fopen("/fs/ram3/nbt-cp-ui", "w")) { fputs("phone\n", f); fclose(f); }
     } else {
+        if (aaKey == nbt::AAK_MEDIA && g_lastSource == (int)g_auxSource) g_sourceCheckAt = nowMs() + 1500;
         wheelKeyLine(aaKey, 1, "REDIRECT");
         wheelKeyLine(aaKey, 0, "REDIRECT");
     }
@@ -1921,19 +1921,13 @@ void callState(int call, bool other) {
 // CarPlay; no answer within 1.5 s = not known, nothing done. Another phone as the car's telephone while the iPhone is
 // only on CarPlay counts as "a phone" too: then nothing is done for the iPhone's call (not handled).
 volatile int g_telConn[3] = { -1, -1, -1 };   // per instance 1, 2: -1 no answer yet, -2 error (no such instance), else
-volatile int g_telLive[3] = { -1, -1, -1 };   // latest PhoneConnectionStatus (never cleared by telAsk; for TEL forwarding)
 long long g_telAskMs = 0;
 bool g_telNotifyAsk = true;
 unsigned g_telNotifyUnit = 0;
-long long g_telPollNext = 0;
 // a phone is the car's telephone: any instance non-zero; *known once both instances have answered (or erred)
 bool carPhoneConnected(bool* known) {
     *known = g_telConn[1] != -1 && g_telConn[2] != -1;
     return g_telConn[1] > 0 || g_telConn[2] > 0;
-}
-// latest known telephone connection in iDrive (for "TEL opens Phone app when no telephone in iDrive")
-bool idriveTelephoneConnected() {
-    return g_telLive[1] > 0 || g_telLive[2] > 0;
 }
 // the telephone unit's address, learned as the Bluetooth unit's (g_btUnit): 204E until a server message on 50/xx
 volatile unsigned g_telUnit = 0x204E;
@@ -1948,25 +1942,20 @@ void onTelephone(const nbt::most::View& m, void*) {
     else if (m.op == 0xF || m.op == 0x9) val = -2;
     else return;
     const int prevConn = g_telConn[m.inst];
-    const int prevLive = g_telLive[m.inst];
     g_telConn[m.inst] = val;
-    g_telLive[m.inst] = val;
-    if (prevConn == -1 || val != prevLive)
+    if (val != prevConn)
         printf("[Tel] 50/%02X PhoneConnectionStatus: %s %02x\n", m.inst, m.op == 0xC ? "status" : "error",
                m.len >= 1 ? m.data[0] : 0);
 }
-// main thread: subscribe to 50/01..02 PhoneConnectionStatus on link up (and poll every 10 s while TEL forwarding is on
-// during a session as a fallback if 50/xx does not push notifications), keeping g_telLive fresh without touching g_telConn
+// main thread: subscribe to 50/01..02 PhoneConnectionStatus on link up
 void telStatusIfNeeded(nbt::most::Client& most) {
     if (most.state() != nbt::most::kUp) { g_telNotifyAsk = true; return; }
     const unsigned unit = g_telUnit;
     const uint16_t me = (uint16_t)most.deviceId();
     if (!me) return;
-    const long long now = nowMs();
     if (g_telNotifyAsk || unit != g_telNotifyUnit) {
         g_telNotifyAsk = false;
         g_telNotifyUnit = unit;
-        g_telPollNext = now + 10000;
         bool ok = true;
         for (uint8_t inst = 1; inst <= 2; ++inst) {
             nbt::most::Msg m;
@@ -1980,16 +1969,6 @@ void telStatusIfNeeded(nbt::most::Client& most) {
         }
         printf("[Tel] PhoneConnectionStatus notification + Get to 50/01..02 at %04X: %s\n", unit, ok ? "sent" : "FAILED");
         return;
-    }
-    if (now >= g_telPollNext && now - g_telAskMs >= 3000 && sessionRunning() && access(kTelToCp, F_OK) == 0 &&
-        access("/fs/ram3/nbt-aa-hmi-down", F_OK) != 0) {
-        g_telPollNext = now + 10000;
-        for (uint8_t inst = 1; inst <= 2; ++inst) {
-            nbt::most::Msg m;
-            m.txType = 0; m.varTag = 1; m.varVal = 0; m.hdrTag = 0xFFFFu;
-            m.dst = (uint16_t)unit; m.src = me; m.fblock = 0x50; m.inst = inst; m.fkt = 0x700; m.opType = 0x1;
-            most.send(m);
-        }
     }
 }
 void telAsk(nbt::most::Client& most) {
@@ -2575,6 +2554,14 @@ void listenIfNeeded(nbt::most::Client& most) {
     wheelKeyLine(key, 0, "LISTEN_PLAY");
 }
 
+// MEDIA / RADIO pressed while CarPlay's sound was on: if iDrive took the source away, back to CarPlay ("Listen to")
+void sourceBackIfNeeded() {
+    if (!g_sourceCheckAt || nowMs() < g_sourceCheckAt) return;
+    g_sourceCheckAt = 0;
+    if (g_lastSource != (int)g_auxSource)
+        if (FILE* f = fopen(kListen, "w")) fclose(f);
+}
+
 // "Resume playback when coming back" (Settings, below "Listen to", ticked unless resume-back-off; user 2026-12-08):
 // when leaving CarPlay (nbt-aa-hidden created), remember whether the phone was playing on our audio
 // source; when coming back (nbt-aa-hidden removed), if it was playing when we left and is no longer playing (for
@@ -2941,22 +2928,13 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         printf("[Knob] %s %s: our own (HMI plugin), not the driver's\n", ev.what, ev.down ? "down" : "up");
         return;
     }
-    // "Forward to CarPlay" (see redirectKey): the controller's MEDIA, TEL (bit 40, "MAP" in
-    // ccs_decoder's names; car 2026-12-03: on this controller the key after NAV is TEL, the one called COM is RADIO;
-    // forwarded only when no telephone is connected in iDrive) and NAV open the phone's own app instead of iDrive's
+    // With an iPhone connected (see redirectKey) the controller's keys open CarPlay's own apps: MEDIA and RADIO (called
+    // COM here) Now Playing, TEL (bit 40, "MAP" in ccs_decoder's names; car 2026-12-03: the key after NAV) the Phone
+    // app, NAV the maps app. MENU (iDrive's main menu) and OPTION stay with iDrive.
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
-        if (!strcmp(ev.what, "MEDIA") && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/media-to-phone", F_OK) == 0 &&
-            redirectKey("MEDIA", nbt::AAK_MEDIA)) return;
-        if (!strcmp(ev.what, "MAP") && access(kTelToCp, F_OK) == 0) {
-            if (idriveTelephoneConnected()) {
-                printf("[Forward] TEL: telephone connected in iDrive (%d/%d), leaving TEL to iDrive\n",
-                       (int)g_telLive[1], (int)g_telLive[2]);
-            } else if (redirectKey("TEL", nbt::AAK_TEL)) {
-                return;
-            }
-        }
-        if (!strcmp(ev.what, "NAV") && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/nav-to-phone", F_OK) == 0 &&
-            redirectKey("NAV", nbt::AAK_NAVIGATION)) return;
+        if ((!strcmp(ev.what, "MEDIA") || !strcmp(ev.what, "COM")) && redirectKey("MEDIA", nbt::AAK_MEDIA)) return;
+        if (!strcmp(ev.what, "MAP") && redirectKey("TEL", nbt::AAK_TEL)) return;
+        if (!strcmp(ev.what, "NAV") && redirectKey("NAV", nbt::AAK_NAVIGATION)) return;
     }
     // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while CarPlay is on
     // screen: tell the HMI page (aa_entry_plugin) that the driver wants iDrive, so it does not pull the page back
@@ -3815,6 +3793,7 @@ int main(int argc, char** argv) {
         if (!trace) restoreSourceIfNeeded(most);       // before the play switch: sees the session start first
         playSwitchIfNeeded(most);
         if (!trace) listenIfNeeded(most);
+        if (!trace) sourceBackIfNeeded();
         if (!trace) resumeBackIfNeeded(most);
         if (!trace) oemIfNeeded(most);
         if (!trace) tuiKeysIfNeeded(most);
