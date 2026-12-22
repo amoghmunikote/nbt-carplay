@@ -307,9 +307,7 @@ the phone. How a release works on your car as a whole goes to
 
 ## Building
 
-[src/README.md](src/README.md) shows which program on the head unit comes from which source files;
-[CHANGELOG.md](CHANGELOG.md) what changed in each release upstream; [CONTRIBUTING.md](CONTRIBUTING.md) how to
-contribute.
+[src/README.md](src/README.md) shows which program on the head unit comes from which source files.
 
 The build needs the QNX SDP 6.5.0 toolchain (in `C:\QNX650` or `local\QNX650\`), its license (installed, or
 `local\qnxconfig\`), the two HMI libraries `libAppFramework.A.so` and `libCoreFramework.A.so` copied from
@@ -329,10 +327,12 @@ put it on the car and reboot the head unit).
   ([discussion #14](https://github.com/valinet/nbt-aacp/discussions/14)).
 - 6WA head-up display mirror: Tobias-vdp-mlm ([discussion #38](https://github.com/valinet/nbt-aacp/discussions/38)).
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for private and other noncommercial use,
-**no commercial use**. CarPlay (`nbt_carplay`), the decoder (`nbt_decoder`) and the other files listed in
-[NOTICE.md](NOTICE.md#gplv3-parts) are licensed under the [GNU GPL version 3](LICENSE-GPL-3.0.txt). Third-party
-notices (Mbed TLS, FFmpeg, lwIP, Monocypher): [NOTICE.md](NOTICE.md).
+Licences: most of the code comes from upstream under the PolyForm Noncommercial License 1.0.0 (free for private and
+other noncommercial use, **no commercial use**), including NBT-AAD's files in `src/platform/` and
+`src/service/accessory_window.c` (text: [src/platform/LICENSE.NBT-AAD.md](src/platform/LICENSE.NBT-AAD.md)). CarPlay
+(`nbt_carplay`), the decoder (`nbt_decoder`) and the other files marked `GPL-3.0-only` are under the
+[GNU GPL version 3](LICENSE). Third-party parts: Mbed TLS, FFmpeg, lwIP, Monocypher and the DejaVu fonts (Bitstream
+Vera licence), each under its own licence.
 
 Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 

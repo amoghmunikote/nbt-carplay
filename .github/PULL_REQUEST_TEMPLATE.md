@@ -1,7 +1,7 @@
 ## What does this change?
 
 ## How was it tested?
-- [ ] Builds in the QNX 6.5 VM
+- [ ] Builds (`python scripts/build_all.py`)
 - [ ] Tested on a car: model / year / NBT software level / phone:
 - [ ] Not tested on a car (say why)
 
