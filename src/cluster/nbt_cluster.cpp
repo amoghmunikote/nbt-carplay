@@ -23,6 +23,7 @@
 // head-up display's own elements, with the instance numbers measured on a 6WA extended with HUD (car 2026-11-30: TopFrame
 // 1, 1.GuidingIcon 4, ComingStreet 0x0C, Distance 0x10, Unit 0x0D); the cluster itself is not drawn into and no cluster
 // kind is detected.
+#include "../common/nbt_paths.h"
 #include "most/client.hpp"
 #include "cluster_text.hpp"
 #include "cluster_arrows.hpp"
@@ -74,8 +75,8 @@ const uint8_t kColour = 0x02;                        // white in the palette tes
 const uint8_t kLaneGrey = 0x0e;                      // grey in the palette test (lanes not to take)
 const uint8_t kLaneLine = 0x03;                      // lane outlines
 const uint8_t kLine = 0x06;                          // outline width (219): 0x16 was far too thick (car 2026-11-08)
-const char* const kNav = "/fs/ram3/nbt-cp-native/nav.state";
-const char* const kCpState = "/fs/ram3/nbt-cp-state";
+const char* const kNav = NBT_RAM_NATIVE_NAV_STATE;
+const char* const kCpState = NBT_RAM_STATE;
 
 nbt::most::Client g_most;
 

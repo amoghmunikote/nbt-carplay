@@ -13,6 +13,7 @@
  * /fs/ram3/nbt-cp-prompt-ready. --audio-dump DIR: each stream also as a WAV file as it came (before conversion).
  * The telephony stream also goes, 48 kHz mono, to shared memory for the car's own call audio (cp_callshm.h).
  */
+#include "../../common/nbt_paths.h"
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <math.h>
@@ -49,10 +50,10 @@
 static int g_rate = 48000;
 #define RATE g_rate
 #define STEREO_RATE 48000   /* input_stereo_1 / input_stereo_3 */
-#define SOURCE_FILE "/fs/ram3/nbt-cp-source"
-#define PROMPT_REQUEST "/fs/ram3/nbt-cp-prompt"
-#define PROMPT_READY "/fs/ram3/nbt-cp-prompt-ready"
-#define PROMPT_MUTE_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/prompts-mute"
+#define SOURCE_FILE NBT_RAM_SOURCE
+#define PROMPT_REQUEST NBT_RAM_PROMPT
+#define PROMPT_READY NBT_RAM_PROMPT_READY
+#define PROMPT_MUTE_FILE NBT_SET_PROMPTS_MUTE
 
 int a2i_load(struct a2i* a)
 {
@@ -417,7 +418,7 @@ int audio_stream_open(int type, const char* audio_type, unsigned long long forma
     }
     /* the call's stream as it came, while /fs/ram3/nbt-cp-dump-call exists (a WAV in /fs/ram3: to tell the iPhone's
      * sound from ours) */
-    if (g_opt.audio_dump || (!strcmp(audio_type, "telephony") && access("/fs/ram3/nbt-cp-dump-call", F_OK) == 0)) {
+    if (g_opt.audio_dump || (!strcmp(audio_type, "telephony") && access(NBT_RAM_DUMP_CALL, F_OK) == 0)) {
         char path[300];
         snprintf(path, sizeof(path), "%s/carplay-%d-%s-%lld.wav", g_opt.audio_dump ? g_opt.audio_dump : "/fs/ram3", type,
                  audio_type, ms_now());
@@ -565,9 +566,9 @@ void audio_feedback(struct bp* streams, unsigned long long ntp)
  * (g_rate, above). The car accepted f3 on 2026-11-18 (no OE coding). */
 #define MULTI_RATE 44100
 #define MULTI_CHANNELS 8
-#define OUT_OPEN_FLAG "/fs/ram3/nbt-cp-out-open"   /* the main output is open: nbt_knob asks for f3 after it */
-#define OUT_WANT_FLAG "/fs/ram3/nbt-cp-out-want"   /* nbt_knob asks us to open input_multich_0 before switching to f3 */
-#define AUX_SOURCE_FILE "/fs/ram3/nbt-cp-auxsource"
+#define OUT_OPEN_FLAG NBT_RAM_OUT_OPEN   /* the main output is open: nbt_knob asks for f3 after it */
+#define OUT_WANT_FLAG NBT_RAM_OUT_WANT   /* nbt_knob asks us to open input_multich_0 before switching to f3 */
+#define AUX_SOURCE_FILE NBT_RAM_AUXSOURCE
 
 struct out {
     const char* name;
@@ -663,8 +664,8 @@ static void clamp(int* v)
  *     per band (20k bass / 24k highs) and a -0.34 dBFS (31500) output ceiling raises perceived loudness cleanly at
  *     every +3 dB step from 0 to +24 dB while cutting bass-on-vocal intermodulation distortion ~8-15x compared to a
  *     wideband waveshaper. */
-#define GAIN_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/audio-gain"
-#define GAIN_LIVE "/fs/ram3/nbt-cp-gain"
+#define GAIN_FILE NBT_SET_AUDIO_GAIN
+#define GAIN_LIVE NBT_RAM_GAIN
 static const int k_gain_q12[17] = {
     258, 365, 516, 728, 1029, 1453, 2053, 2900, 4096,
     5786, 8173, 11544, 16306, 23034, 32536, 45958, 64917

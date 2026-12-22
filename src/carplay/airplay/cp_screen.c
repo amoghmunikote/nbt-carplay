@@ -15,6 +15,7 @@
  * the frames are not decrypted and not written, so nbt_decoder decodes nothing. Back on screen a key frame is asked for
  * (every second until it comes) and the frames go to the FIFO again from it.
  */
+#include "../../common/nbt_paths.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -99,7 +100,7 @@ static int screen_paused(void)
     if (!g_opt.pause_hidden || now - g_hidden_check < 200)
         return g_paused;
     g_hidden_check = now;
-    if (access("/fs/ram3/nbt-cp-hidden", F_OK) == 0) {
+    if (access(NBT_RAM_HIDDEN, F_OK) == 0) {
         if (!g_hidden_since)
             g_hidden_since = now;
         if (!g_paused && now - g_hidden_since >= 500) {

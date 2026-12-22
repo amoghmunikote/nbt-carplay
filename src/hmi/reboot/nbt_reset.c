@@ -20,6 +20,7 @@
  * Exit code: 0 reset accepted (or -n: connected), 1 diagnostic server not reachable, 2 reset refused, 3 no answer.
  * Every step goes to stdout (the plugin: /fs/ram3/nbt-reboot.log).
  */
+#include "../../common/nbt_paths.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -40,7 +41,7 @@ int main(int argc, char **argv)
     printf("diagnostic server %s:%d: connected\n", HSFZ_HOST, HSFZ_PORT);
     fflush(stdout);
     if (test) { printf("no reset sent (-n)\n"); return 0; }
-    if (unlink("/fs/ram3/nbt-cp-slot/unproven") == 0) printf("the running slot's mark removed\n");
+    if (unlink(NBT_RAM_SLOT_UNPROVEN) == 0) printf("the running slot's mark removed\n");
 
     r = hsfz_request(s, req, sizeof(req), resp, sizeof(resp), 5000, stdout);
     if (r >= 2 && resp[0] == 0x51 && resp[1] == 0x01) { printf("reset accepted (51 01), rebooting\n"); return 0; }

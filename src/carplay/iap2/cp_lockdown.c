@@ -11,6 +11,7 @@
  * directory (pair-*). StartSession turns on TLS (the root certificate and key as our identity); StartService
  * com.apple.carkit.service gives the port of the carkit service, TLS too, over which iAP2 runs (cp_iap2.c).
  */
+#include "../../common/nbt_paths.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -690,7 +691,7 @@ static int pair(void)
              "<key>PairingOptions</key>\n<dict>\n<key>ExtendedPairingErrors</key>\n<true/>\n</dict>\n",
              dev64, host64, g_pair.host_id, root64, g_pair.buid);
     say("pair: asking the iPhone (answer \"Trust\" on it, with the passcode if it asks)");
-    flag_set("/fs/ram3/nbt-carplay-trust", 0);
+    flag_set(NBT_RAM_CARPLAY_TRUST, 0);
     cp_step(STEP_TRUST, "Tap Trust on the iPhone");   /* until the link's stage (cp_iap2.c) */
     until = ms_now() + 120000;
     while (ms_now() < until && !g_stop) {
@@ -701,7 +702,7 @@ static int pair(void)
         tcp_close(s.c);
         if (!plist_value(g_answer, "Error", value, sizeof(value))) {
             say("pair: paired");
-            flag_clear("/fs/ram3/nbt-carplay-trust");
+            flag_clear(NBT_RAM_CARPLAY_TRUST);
             put_text("pair-host-id", g_pair.host_id);
             put_text("pair-buid", g_pair.buid);
             put_text("pair-root-key.pem", g_pair.root_key);
@@ -722,7 +723,7 @@ static int pair(void)
         }
         sleep_ms(1000);
     }
-    flag_clear("/fs/ram3/nbt-carplay-trust");
+    flag_clear(NBT_RAM_CARPLAY_TRUST);
     if (ms_now() >= until)
         say("pair: no answer on the iPhone within 2 minutes");
     return -1;

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  */
+#include "../../common/nbt_paths.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -50,11 +51,11 @@ void cp_step(int rank, const char* fmt, ...)
     vsnprintf(text, sizeof(text), fmt, ap);
     va_end(ap);
     say("step: %s", text);
-    f = fopen("/fs/ram3/nbt-cp-step.tmp", "w");
+    f = fopen(NBT_RAM_STEP_TMP, "w");
     if (f) {
         fprintf(f, "%s\n", text);
         fclose(f);
-        rename("/fs/ram3/nbt-cp-step.tmp", "/fs/ram3/nbt-cp-step");
+        rename(NBT_RAM_STEP_TMP, NBT_RAM_STEP);
     }
     pthread_mutex_unlock(&lock);
 }

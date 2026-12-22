@@ -14,6 +14,7 @@
  * The event connection (we listen, the iPhone connects) carries our commands: HID reports (knob, media keys), Siri,
  * key frame requests.
  */
+#include "../../common/nbt_paths.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -790,10 +791,10 @@ static struct bp* info_plist(void)
          * leaves it. The package file
          * carplay.no-car-btid leaves it out. 2026-12-03, not car-tested. */
         char own[24];
-        const int use = tel_mode() && access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.no-car-btid", F_OK) != 0;
-        int n = use ? file_read("/fs/ram3/nbt-bt-own-addr", own, sizeof(own) - 1) : 0;
+        const int use = tel_mode() && access(NBT_SET_CARPLAY_NO_CAR_BTID, F_OK) != 0;
+        int n = use ? file_read(NBT_RAM_BT_OWN_ADDR, own, sizeof(own) - 1) : 0;
         if (use && n < 17)   /* not read yet this boot (car 2026-12-03: /info can come first): the one kept before */
-            n = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/bt-own-addr", own, sizeof(own) - 1);
+            n = file_read(NBT_SET_BT_OWN_ADDR, own, sizeof(own) - 1);
         if (n >= 17) {
             own[17] = 0;
             if (strcmp(own, BT_ID)) {
@@ -1323,7 +1324,7 @@ void airplay_request_ui(const char* url)
 {
     struct bp* p = bp_dict();
     char how[16] = {0};
-    const int show = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.ui-command", how, sizeof(how) - 1) > 0 &&
+    const int show = file_read(NBT_SET_CARPLAY_UI_COMMAND, how, sizeof(how) - 1) > 0 &&
                      !strncmp(how, "showUI", 6);
     if (show)
         bp_set(p, "uuid", bp_str(MAIN_UUID));
@@ -1340,8 +1341,8 @@ void airplay_request_ui(const char* url)
  * second, airplay_night_poll from nbt_carplay's watch thread), as ChairPlay (GPL-3.0, upstream AirPlaySession
  * setNightMode: a pending value sent when the event channel is ready) does; /info declares the automatic UI and map
  * appearance it needs (the display's uiAppearance* / mapAppearance* keys). Not car-tested here. */
-#define COLOR_SCHEME_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/color-scheme"
-#define HEADLIGHTS_FILE "/fs/ram3/nbt-cp-headlights"
+#define COLOR_SCHEME_FILE NBT_SET_COLOR_SCHEME
+#define HEADLIGHTS_FILE NBT_RAM_HEADLIGHTS
 static int g_night_told = -1;   /* what the iPhone was told on this event connection; -1 nothing yet */
 
 /* 1 night, 0 day, -1 unknown (Automatic without the headlights' value: the iPhone keeps its own) */
@@ -1734,9 +1735,9 @@ static void handle_command(struct session* s, const struct bp* body)
                 if (bp_num_or(states->items[i], "appStateID", -1) == 1) {
                     const long long mode = bp_num_or(states->items[i], "speechMode", -1);
                     if (mode == 1 || mode == 2)
-                        flag_set("/fs/ram3/nbt-cp-voice", 0);
+                        flag_set(NBT_RAM_VOICE, 0);
                     else
-                        flag_clear("/fs/ram3/nbt-cp-voice");
+                        flag_clear(NBT_RAM_VOICE);
                 }
     } else if (!strcmp(type, "disableBluetooth") && params) {
         /* the iPhone's own Bluetooth address: nbt_knob turns the NBT's Bluetooth audio off for it while the file
@@ -1745,11 +1746,11 @@ static void handle_command(struct session* s, const struct bp* body)
         char text[40];
         if (id && strlen(id) == 17) {
             snprintf(text, sizeof(text), "%s\n", id);
-            flag_set("/fs/ram3/nbt-cp-bt-off", text);
+            flag_set(NBT_RAM_BT_OFF, text);
         }
     } else if (!strcmp(type, "requestUI")) {   /* the car's icon pressed (oem_icon): the car's action, nbt_knob */
         const char* url = params ? bp_text(params, "url") : 0;
-        flag_set("/fs/ram3/nbt-cp-oem", "carplay\n");
+        flag_set(NBT_RAM_OEM, "carplay\n");
         say("airplay: the iPhone asks for the car's own screen (requestUI%s%s): the car's icon", url ? " " : "",
             url ? url : "");
     } else if (!strcmp(type, "requestViewArea") && params) {
@@ -1882,7 +1883,7 @@ static void session_end(struct session* s)
     net_close(s->ntp_s);
     net_close(s->keepalive_s);
     net_close(s->s);
-    flag_clear("/fs/ram3/nbt-cp-voice");
+    flag_clear(NBT_RAM_VOICE);
 }
 
 static void* session_thread(void* arg)

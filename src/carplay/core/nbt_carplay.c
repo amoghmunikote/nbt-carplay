@@ -26,6 +26,7 @@
  * (right-hand drive: the dock on the right, /info rightHandDrive; native_service decides it).
  * Exit status: 0 after a session, 1 when it could not start, 2 wrong arguments.
  */
+#include "../../common/nbt_paths.h"
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -179,9 +180,9 @@ int main(int argc, char** argv)
     g_opt.width_mm = 243;     /* 10.25 inch, 8:3 */
     g_opt.height_mm = 91;
     g_opt.seconds = 15;
-    g_opt.state_dir = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay";
-    g_opt.fifo = "/fs/ram3/nbt-cp-native/annexb.fifo";
-    g_opt.input = "/fs/ram3/nbt-cp-native/input.fifo";
+    g_opt.state_dir = NBT_SET_CARPLAY;
+    g_opt.fifo = NBT_RAM_NATIVE_ANNEXB_FIFO;
+    g_opt.input = NBT_RAM_NATIVE_INPUT_FIFO;
     g_opt.audio = g_opt.mic = 1;
     g_opt.media_out = getenv("NBT_CP_MEDIA_OUT") ? getenv("NBT_CP_MEDIA_OUT") : "input_multich_0";
     g_opt.prompt_out = getenv("NBT_CP_PROMPT_OUT");
@@ -190,7 +191,7 @@ int main(int argc, char** argv)
     g_opt.right_hand_drive = getenv("NBT_DRIVE_SIDE") && !strcmp(getenv("NBT_DRIVE_SIDE"), "right");
     /* "Prefer rounded corners" (iDrive's Advanced page, 2026-12-03): read once per run, so it applies at the next
      * connection (cp_airplay.c, info_plist) */
-    g_opt.rounded = access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.rounded", F_OK) == 0;
+    g_opt.rounded = access(NBT_SET_CARPLAY_ROUNDED, F_OK) == 0;
     for (i = 1; i < argc; ++i) {
         const char* a = argv[i];
         const char* v = i + 1 < argc ? argv[i + 1] : 0;

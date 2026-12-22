@@ -22,6 +22,7 @@
  * a steady stream, or the far end hears nothing). When the plan lets go (MIC_FREE: the call is over, or its path
  * failed and the call plays in the media mix), our own capture opens again.
  */
+#include "../../common/nbt_paths.h"
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -35,7 +36,7 @@
 #include "cp_crypto.h"
 #include "cp_tel.h"
 
-#define MIC_FLAG "/fs/ram3/nbt-cp-mic-open"
+#define MIC_FLAG NBT_RAM_MIC_OPEN
 
 static pthread_t g_thread;
 static int g_on;
@@ -51,8 +52,8 @@ int mic_capture_open(void)
 {
     return g_capturing;
 }
-#define SIRI_MIC_WANT "/fs/ram3/nbt-cp-siri-mic-want"   /* to nbt_knob: Siri's microphone is open */
-#define SIRI_MIC_OK "/fs/ram3/nbt-cp-siri-mic-ok"       /* from nbt_knob: the scenario runs */
+#define SIRI_MIC_WANT NBT_RAM_SIRI_MIC_WANT   /* to nbt_knob: Siri's microphone is open */
+#define SIRI_MIC_OK NBT_RAM_SIRI_MIC_OK       /* from nbt_knob: the scenario runs */
 #define SIRI_MIC_ENDPOINT "/output_mono_MIC_Prepro"      /* natp's noise-reduced microphone, 44.1 kHz mono */
 
 /* the packet maker: samples in (any rate, channels 0 and 1 averaged), RTP packets out */

@@ -52,6 +52,7 @@
  *     (1052 - 28), which iDrive leaves alone while CarPlay is in front (car 2026-11-19)
  * The program ends with _exit(): returning through NvKdLaunch crashed in the libraries' cleanup (car 2026-11-19).
  */
+#include "../common/nbt_paths.h"
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -76,12 +77,12 @@
 #include "nbt_panel_font.h"
 #include "nbt_picture_stale.h"
 
-#define RT_DIR "/var/opt/hmi/data/rw/NbtAppleCarplayRT"
-#define HIDDEN_FILE "/fs/ram3/nbt-cp-hidden"
-#define STATE_FILE "/fs/ram3/nbt-cp-state"
+#define RT_DIR NBT_RT_DIR
+#define HIDDEN_FILE NBT_RAM_HIDDEN
+#define STATE_FILE NBT_RAM_STATE
 /* written by the HMI plugin: gear (2 = reverse) and parking assistant (1 = on screen) */
-#define GEAR_FILE "/fs/ram3/nbt-cp-gear"
-#define PDC_FILE "/fs/ram3/nbt-cp-pdc"
+#define GEAR_FILE NBT_RAM_GEAR
+#define PDC_FILE NBT_RAM_PDC
 #define GEAR_REVERSE 2
 #define PDC_ON 1
 #define LAYER_VIDEO 1052
@@ -544,9 +545,9 @@ static void car_present(const struct picture* p, int repeat)
  *   11.5°C    E 80°    O 73°    B 85%
  * White text on a translucent black background. Shown while the phone picture's window is shown full width and
  * /fs/ram3/nbt-cp-panel-off does not exist ("Show info overlay" in iDrive). */
-#define PANEL_OFF_FILE "/fs/ram3/nbt-cp-panel-off"
-#define TRIP_KOMBI_FILE "/fs/ram3/nbt-cp-tripkombi"
-#define TRIP_CDS_FILE "/fs/ram3/nbt-cp-trip"
+#define PANEL_OFF_FILE NBT_RAM_PANEL_OFF
+#define TRIP_KOMBI_FILE NBT_RAM_TRIPKOMBI
+#define TRIP_CDS_FILE NBT_RAM_TRIP
 /* user 2026-11-23: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
  * at full precision ("-12.5°C  E 105°  O 120°  B 100%" and "1036 km  57 L  112.5 L/100km" fit), inner padding 16 px
  * left / right and 8 px top / bottom: 356 x 112 */
@@ -561,7 +562,7 @@ enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_L
  * the same box with only that page. At the end of the title: the short-term average speed while it runs,
  * else (two pages only) two dots for the page (as Android Auto, which this grew from, shows pages: top right, same size, the current one
  * white, the other grey). */
-#define PANEL_PAGE2_FILE "/fs/ram3/nbt-cp-panel-page2"
+#define PANEL_PAGE2_FILE NBT_RAM_PANEL_PAGE2
 enum { PANEL_PAGED_W = 256, PANEL_PAGED_H = PANEL_H, PANEL_H_MAX = PANEL_H };
 
 static struct {
@@ -730,7 +731,7 @@ static void panel_compose(void)
             static double km, secs;
             static long long last;
             char mark[32];
-            if (panel_read("/fs/ram3/nbt-cp-avgspeed", mark, sizeof(mark))) {
+            if (panel_read(NBT_RAM_AVGSPEED, mark, sizeof(mark))) {
                 const long long now = now_ms();
                 double speed;
                 if (strcmp(mark, started)) {   /* a new start */
@@ -754,14 +755,14 @@ static void panel_compose(void)
                         snprintf(now_txt, sizeof(now_txt), "%.1f\n", km / secs * 3600.0);
                     else
                         strcpy(now_txt, "--\n");
-                    if ((nf = fopen("/fs/ram3/nbt-cp-avgspeed-now", "w")) != NULL) {
+                    if ((nf = fopen(NBT_RAM_AVGSPEED_NOW, "w")) != NULL) {
                         fputs(now_txt, nf);
                         fclose(nf);
                     }
                 }
             } else {
                 if (started[0])
-                    unlink("/fs/ram3/nbt-cp-avgspeed-now");
+                    unlink(NBT_RAM_AVGSPEED_NOW);
                 started[0] = 0;
             }
         }
@@ -1379,7 +1380,7 @@ static void box_take(void)
  * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
  * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
  * decoder.novolume (file in the package): never shown. */
-#define VOL_FILE "/fs/ram3/nbt-cp-volume"
+#define VOL_FILE NBT_RAM_VOLUME
 enum { VOL_W = 540, VOL_H = 84, VOL_SHOW_MS = 3000, VOL_POLL_MS = 50 };
 enum { VOL_ICON_X = 48, VOL_ICON_W = 22, VOL_ICON_H = 26 };
 enum { VOL_BAR_X = 108, VOL_BAR_Y = 11, VOL_BAR_W = VOL_W - VOL_BAR_X - 50, VOL_BAR_H = 22, VOL_GLOW = 12 };
@@ -1728,7 +1729,7 @@ static int side_of(const char* path)
  * "Alternative overlay position"; on a change, what is in the picture moves at once */
 static void layout_poll(void)
 {
-    const int side = side_of("/fs/ram3/nbt-cp-drive-side");
+    const int side = side_of(NBT_RAM_DRIVE_SIDE);
     const int right = side == 1;
     const long wanted = read_number(RT_DIR "/decoder.cpbar", CP_NAVBAR_W);
     const int bar = wanted < 0 ? 0 : wanted > g_sub.fw / 2 ? g_sub.fw / 2 : (int)wanted;

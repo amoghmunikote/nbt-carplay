@@ -12,6 +12,7 @@
 #ifndef NBT_CARPLAY_CALLSHM_H
 #define NBT_CARPLAY_CALLSHM_H
 
+#include "../../common/nbt_paths.h"
 #include <stdint.h>
 
 #define CALLSHM_NAME "/nbt-cp-call"   /* /dev/shmem/nbt-cp-call */
@@ -35,7 +36,7 @@ struct callshm {
 #define MICSHM_FRAMES 8192u            /* ~370 ms at 22050 Hz, a power of two */
 #define MICSHM_CHANNELS 4u             /* at most this many channels kept per frame */
 #define UPSHM_FRAMES 16384u            /* natp's uplink: ~370 ms at 44100 Hz, a power of two */
-#define MIC_RAW_FLAG "/fs/ram3/nbt-cp-mic-raw"   /* exists: the raw microphone, no downlink into natp's capture */
+#define MIC_RAW_FLAG NBT_RAM_MIC_RAW   /* exists: the raw microphone, no downlink into natp's capture */
 
 struct micshm {
     uint32_t magic, version;

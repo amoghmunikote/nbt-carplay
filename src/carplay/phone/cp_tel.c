@@ -27,6 +27,7 @@
  * Call path (connection 090): see "call path" below.
  * Not car-tested.
  */
+#include "../../common/nbt_paths.h"
 #include <math.h>
 #include <pthread.h>
 #include <sched.h>
@@ -41,11 +42,11 @@
 #include "cp_callplan.h"
 #include "cp_tel.h"
 
-#define MODE_FILE "/fs/ram3/nbt-cp-bt-mode"
-#define NAD16_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/nad-16k"
-#define TEL_WANT "/fs/ram3/nbt-cp-tel-want"
-#define TEL_HAVE "/fs/ram3/nbt-cp-tel-have"
-#define TEL_FOREIGN "/fs/ram3/nbt-cp-tel-foreign"   /* nbt_knob: a telephone connection of someone else (its id) */
+#define MODE_FILE NBT_RAM_BT_MODE
+#define NAD16_FILE NBT_SET_NAD_16K
+#define TEL_WANT NBT_RAM_TEL_WANT
+#define TEL_HAVE NBT_RAM_TEL_HAVE
+#define TEL_FOREIGN NBT_RAM_TEL_FOREIGN   /* nbt_knob: a telephone connection of someone else (its id) */
 
 static int g_mode;
 static unsigned g_nad_rate = 8000;
@@ -160,7 +161,7 @@ int tel_mic_held(void)   /* MIC_HOLD .. MIC_FREE: the plan is not idle */
 /* our microphone is down: our capture closed and Siri's scenario gone (nbt_knob removes it with the want file) */
 static int tel_mic_down(void)
 {
-    return !mic_capture_open() && access("/fs/ram3/nbt-cp-siri-mic-ok", F_OK) != 0;
+    return !mic_capture_open() && access(NBT_RAM_SIRI_MIC_OK, F_OK) != 0;
 }
 
 /* ---- nbt_knob: what we want, what it has ---- */
@@ -939,8 +940,8 @@ static void call_down(void)
 /* the controller's TEL key, or the PHONE key without a call (nbt_knob writes TEL_UI): CarPlay's Phone app instead of
  * iDrive's Telephone menu, which has no phone in this mode (user 2026-12-03). The URL: the package file
  * carplay.tel-url (one line), else "mobilephone:" (CAR-INPUT(tel-key-url)) */
-#define TEL_UI "/fs/ram3/nbt-cp-ui"
-#define TEL_URL_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.tel-url"
+#define TEL_UI NBT_RAM_UI
+#define TEL_URL_FILE NBT_SET_CARPLAY_TEL_URL
 static void ui_if_asked(void)
 {
     char url[96] = "mobilephone:";
@@ -998,10 +999,10 @@ static void* worker(void* arg)
             pthread_mutex_unlock(&g_m);
         }
         if (a & CPA_SHOW) {   /* ringing: CarPlay on screen if it is hidden (the plugin's show request, no key to iDrive) */
-            if (access("/fs/ram3/nbt-cp-hidden", F_OK) == 0) {
+            if (access(NBT_RAM_HIDDEN, F_OK) == 0) {
                 /* "call": the plugin goes back to the screen it came from once the call is over, unless the driver
                  * chose another one meanwhile (cp_entry_plugin, g_telBack; user 2026-12-03) */
-                flag_set("/fs/ram3/nbt-cp-show", "call\n");
+                flag_set(NBT_RAM_SHOW, "call\n");
                 say("tel: ringing: CarPlay to the front (back to the screen before when the call is over)");
             }
         }

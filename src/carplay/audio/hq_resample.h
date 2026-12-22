@@ -26,6 +26,7 @@
 #ifndef HQ_RESAMPLE_H
 #define HQ_RESAMPLE_H
 
+#include "../../common/nbt_paths.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -43,7 +44,7 @@
 #define HQRS_ATTEN_DB 100.0
 #define HQRS_PASS (20000.0 / 44100.0)   /* the pass band's end, of the lower rate */
 #define HQRS_PI 3.14159265358979323846
-#define HQRS_OFF_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/audio-linear"   /* the straight line as before */
+#define HQRS_OFF_FILE NBT_SET_AUDIO_LINEAR   /* the straight line as before */
 #if defined(__GNUC__)
 #define HQRS_FN static __attribute__((unused))   /* a program may use only some of these */
 #else

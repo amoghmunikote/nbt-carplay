@@ -98,6 +98,7 @@
 //        nbt_knob [--seconds N] [--fifo PATH]   observe and forward (default FIFO /fs/ram3/nbt-cp-native/input.fifo)
 // Environment: NBT_MOST_ROLE / NBT_MOST_MAJOR / NBT_MOST_MINOR, NBT_DSI_LIB, NBT_KNOB_INST, NBT_KNOB_CCS_INST,
 //              NBT_KNOB_INVERT=1, NBT_KEY_<MENU|BACK|OPTIONS|COM|MEDIA|NAV|MAP>=keycode (0 = keep for iDrive)
+#include "../common/nbt_paths.h"
 #include "most/client.hpp"
 #include "kombi_list.hpp"
 #include "car/ccs_config.hpp"
@@ -125,7 +126,7 @@
 namespace {
 volatile sig_atomic_t g_stop = 0;
 void onSignal(int) { g_stop = 1; }
-const char* g_fifo = "/fs/ram3/nbt-cp-native/input.fifo";
+const char* g_fifo = NBT_RAM_NATIVE_INPUT_FIFO;
 int g_fd = -1;
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 unsigned g_sent = 0, g_dropped = 0;
@@ -175,7 +176,7 @@ int g_ctrlProto = 0;      // 1: C10 turns, C20 keys; 2: C46 turns, C47 / C4F key
 
 bool sessionRunning();
 // the CarPlay picture is on screen AND a phone session runs (NAV's audio action)
-bool aaActive() { return access("/fs/ram3/nbt-cp-hidden", F_OK) != 0 && sessionRunning(); }
+bool aaActive() { return access(NBT_RAM_HIDDEN, F_OK) != 0 && sessionRunning(); }
 
 void onC20(const nbt::most::View& m, void*) {
     if (m.len < 7) return;
@@ -326,22 +327,22 @@ void onWheel(const nbt::most::View& m, void*) {
         if (now - last < 500) return;
         last = now;
         if (telCall) {   // the HMI plugin's call screen state decides what to do with iDrive's jump (CallScreen)
-            if (FILE* f = fopen("/fs/ram3/nbt-cp-phone-back", "w")) { fputs("6\n", f); fclose(f); }
+            if (FILE* f = fopen(NBT_RAM_PHONE_BACK, "w")) { fputs("6\n", f); fclose(f); }
             printf("[Wheel] phone button during the iPhone's call (answer / end over CarPlay)\n");
             return;
         }
         if (listPhone) {
             g_phoneListPressed = true;   // the list on the release
-            if (access("/fs/ram3/nbt-cp-hidden", F_OK) != 0)
-                if (FILE* f = fopen("/fs/ram3/nbt-cp-phone-back", "w")) { fputs("5\n", f); fclose(f); }
+            if (access(NBT_RAM_HIDDEN, F_OK) != 0)
+                if (FILE* f = fopen(NBT_RAM_PHONE_BACK, "w")) { fputs("5\n", f); fclose(f); }
             printf("[Wheel] phone button, no call: the cluster's phone list\n");
             return;
         }
     }
     if (m.fkt == 0x400 && m.len >= 1 && m.data[0] == 1 && (g_cpOnly || telCall) &&
-        access("/fs/ram3/nbt-cp-hidden", F_OK) != 0) {
-        if (access("/fs/ram3/nbt-cp-phone-back", F_OK) != 0) {
-            if (FILE* f = fopen("/fs/ram3/nbt-cp-phone-back", "w")) { if (telCall) fputs("2\n", f); fclose(f); }
+        access(NBT_RAM_HIDDEN, F_OK) != 0) {
+        if (access(NBT_RAM_PHONE_BACK, F_OK) != 0) {
+            if (FILE* f = fopen(NBT_RAM_PHONE_BACK, "w")) { if (telCall) fputs("2\n", f); fclose(f); }
             printf("[Wheel] phone button, call only over CarPlay: back to CarPlay after iDrive's %s\n",
                    telCall ? "Telephone menu" : "Bluetooth page");
         }
@@ -414,7 +415,7 @@ pthread_mutex_t g_auxMx = PTHREAD_MUTEX_INITIALIZER;
 
 bool sessionRunning() {
     char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-cp-state", "r");
+    FILE* f = fopen(NBT_RAM_STATE, "r");
     if (!f) return false;
     const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
     fclose(f);
@@ -425,7 +426,7 @@ bool sessionRunning() {
 // the session is CarPlay's (native_service's kind= line)
 bool carPlaySession() {
     char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-cp-state", "r");
+    FILE* f = fopen(NBT_RAM_STATE, "r");
     if (!f) return false;
     const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
     fclose(f);
@@ -434,7 +435,7 @@ bool carPlaySession() {
 }
 
 int mediaState() {   // 2 = playing, 3 = paused, 0 = unknown
-    FILE* f = fopen("/fs/ram3/nbt-cp-media", "r");
+    FILE* f = fopen(NBT_RAM_MEDIA, "r");
     if (!f) return 0;
     int st = 0;
     if (fscanf(f, "%d", &st) != 1) st = 0;
@@ -478,8 +479,8 @@ unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn) {
 // 2026-12-06) shares io-amp input_multich_0 with Music Collection (HDD) / CD / USB, so the sound writer only opens
 // input_multich_0 while f3 is active or kOutWant exists. Asking for f3 touches kOutWant and waits for kOutOpen (at most
 // 3 s) before sending 053, then clears kOutWant once C03 confirms f3 (or leaves f3 / times out).
-const char* const kOutOpen = "/fs/ram3/nbt-cp-out-open";
-const char* const kOutWant = "/fs/ram3/nbt-cp-out-want";
+const char* const kOutOpen = NBT_RAM_OUT_OPEN;
+const char* const kOutWant = NBT_RAM_OUT_WANT;
 pthread_mutex_t g_outWantMx = PTHREAD_MUTEX_INITIALIZER;
 long long g_auxPendingSince = 0;
 long long g_outWantSince = 0;
@@ -546,9 +547,9 @@ bool requestSourceNow(nbt::most::Client& most, unsigned source) {
 // creates kPromptReq; nbt_knob then builds connection b8 (the browser: interrupting, mutes the main source, plays
 // input_stereo_3; car-tested with nbt_key + nbt_a2i_beep), writes kPromptReady when 100E has built it and removes it
 // (054) once kPromptReq is gone. kSourceFile tells the session the current main source.
-const char* const kSourceFile = "/fs/ram3/nbt-cp-source";
-const char* const kPromptReq = "/fs/ram3/nbt-cp-prompt";
-const char* const kPromptReady = "/fs/ram3/nbt-cp-prompt-ready";
+const char* const kSourceFile = NBT_RAM_SOURCE;
+const char* const kPromptReq = NBT_RAM_PROMPT;
+const char* const kPromptReady = NBT_RAM_PROMPT_READY;
 unsigned g_promptConn = 0xB8;      // NBT_PROMPT_CONN (0 = off)
 bool g_promptBuilt = false;        // our b8 is up or requested
 unsigned g_promptHandle = 0;       // handle of our b8 build
@@ -558,8 +559,8 @@ long long g_promptNext = 0;
 // kVoice; cp_mic creates kMicOpen while the microphone is open), while another source plays (radio, Bluetooth, ...),
 // b8 is built as for a prompt: the main source is muted, so the Assistant hears the driver and its answer is heard,
 // however long listening, thinking and answering take. Not on the phone's own source: the phone handles its music.
-const char* const kVoice = "/fs/ram3/nbt-cp-voice";
-const char* const kMicOpen = "/fs/ram3/nbt-cp-mic-open";
+const char* const kVoice = NBT_RAM_VOICE;
+const char* const kMicOpen = NBT_RAM_MIC_OPEN;
 bool g_voiceMute = false;
 
 void promptRouteIfNeeded(nbt::most::Client& most) {
@@ -649,18 +650,18 @@ void onSourceResult(const nbt::most::View& m, void*) {
 //   - after every give-back (a session's end, a start's): the phone connected (BTDConnectAs, its telephone / audio
 //     bits) when no phone is the car's telephone 5 s later (btEnsureIfNeeded; until now only in the CarPlay-only mode,
 //     right after the give-back). A CarPlay session that comes drops it again as before.
-const char* const kBtUser = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/bt-user";
+const char* const kBtUser = NBT_SET_BT_USER;
 uint8_t g_btUserAddr[6];              // under g_btMx: the driver's choice seen on 54/00 (MOST thread), to be kept
 unsigned g_btUserSel = 0;
 bool g_btUserNew = false;
 long long g_btEnsureAt = 0, g_btEnsureAskMs = 0;   // main thread: btEnsureIfNeeded
-const char* const kBtOff = "/fs/ram3/nbt-cp-bt-off";
-const char* const kBtRestore = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/bt-audio-restore";
+const char* const kBtOff = NBT_RAM_BT_OFF;
+const char* const kBtRestore = NBT_SET_BT_AUDIO_RESTORE;
 bool g_btAudio = true;
 unsigned g_btSelOff = 0x01, g_btSelOn = 0x03;
 // the CarPlay-only call mode for this boot: /fs/ram3/nbt-cp-bt-mode "off" (boot.sh, from "Maintain Bluetooth")
 bool g_telMode = false;
-const char* const kBtMode = "/fs/ram3/nbt-cp-bt-mode";
+const char* const kBtMode = NBT_RAM_BT_MODE;
 bool telModeOff() {
     char b[8] = "";
     FILE* f = fopen(kBtMode, "r");
@@ -723,11 +724,11 @@ bool g_btDiscDone = false;
 // CBD_Address there, read 2026-12-03), "Maintain Bluetooth" unticked only: written to kBtOwn for nbt_carplay, which
 // adds it to /info's bluetoothIDs. Car 2026-12-03: the iPhone stayed connected to the car's Bluetooth; it only knew
 // the CarPlay link's address as this CarPlay car's, so to the iPhone the car's own Bluetooth was another device.
-const char* const kBtOwn = "/fs/ram3/nbt-bt-own-addr";
+const char* const kBtOwn = NBT_RAM_BT_OWN_ADDR;
 // the same, kept in the package (car 2026-12-03: some boots the iPhone left the car's Bluetooth, some not; CarPlay's
 // /info can come before 204C answers, so the address is kept from the first answer on and boot.sh-independent:
 // nbt_carplay reads the RAM file, else this one). Rewritten only when it differs.
-const char* const kBtOwnKept = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/bt-own-addr";
+const char* const kBtOwnKept = NBT_SET_BT_OWN_ADDR;
 bool g_btOwnSeen = false;             // under g_btMx
 int g_btOwnAsks = 0;
 long long g_btOwnNextMs = 0;
@@ -1147,8 +1148,8 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
 // eCall 015, telematics 048 / 065, A4A / voice interaction 1e0 / 1e6 / 1ec. Also never while the iPhone reports a call
 // (kPhoneCall: from ringing / dialling on), and removed as soon as it does, before 093 / 090 appear. Not car-tested.
 // NBT_SIRI_PREPRO=0 off.
-const char* const kSiriMicWant = "/fs/ram3/nbt-cp-siri-mic-want";
-const char* const kSiriMicOk = "/fs/ram3/nbt-cp-siri-mic-ok";
+const char* const kSiriMicWant = NBT_RAM_SIRI_MIC_WANT;
+const char* const kSiriMicOk = NBT_RAM_SIRI_MIC_OK;
 const char* const kSiriScenario = "AmxServerRecognition";
 bool g_siriPrepro = true;
 volatile bool g_bmwMicBusy = false;   // MOST thread writes: a telephone connection in the table
@@ -1162,7 +1163,7 @@ bool isBmwMicConnection(unsigned id) {   // a telephone, eCall, telematics or vo
     }
 }
 // The iPhone's call state (nbt_carplay from iAP2: from ringing / dialling to the end, over CarPlay or Bluetooth).
-const char* const kPhoneCall = "/fs/ram3/nbt-cp-phonecall";
+const char* const kPhoneCall = NBT_RAM_PHONECALL;
 // No automatic play while the iPhone has a call (car 2026-12-03, user: CarPlay's music played during a call). In the
 // CarPlay-only call mode a call whose path failed plays in CarPlay's media mix, so the source goes to CarPlay's for it
 // (callSourceIfNeeded); arriving there, the back-on-AUX resume sent PLAY_PAUSE and the iPhone started its music in the
@@ -1193,7 +1194,7 @@ bool telModeOn() { return g_telMode; }
 //     HMIControl GraphicalContext, see g_scr), then BACK (back to where the driver was) and the show request; no change
 //     by then (a slow jump, or no screen information): the show request at once, and a later jump is the first case.
 // Replaces the 1.2 s wait (TEL with our page hidden) and the 4 s re-take of the focus (NAV). Not car-tested.
-const char* const kRedirect = "/fs/ram3/nbt-cp-redirect";   // "<key> front|hidden": for the plugin
+const char* const kRedirect = NBT_RAM_REDIRECT;   // "<key> front|hidden": for the plugin
 struct RedirectState { bool active; const char* key; long long t0, backAt; unsigned changes0, s0; bool backSent; };
 RedirectState g_rd = {false, "", 0, 0, 0, 0, false};   // under g_scrMx
 pthread_mutex_t g_scrMx = PTHREAD_MUTEX_INITIALIZER;
@@ -1255,9 +1256,9 @@ long long g_sourceCheckAt = 0;   // see sourceBackIfNeeded
 // callback thread: a redirected key (see above); false = not redirected (no session)
 bool redirectKey(const char* key, unsigned aaKey) {
     if (!sessionRunning()) return false;
-    const bool hidden = access("/fs/ram3/nbt-cp-hidden", F_OK) == 0;
+    const bool hidden = access(NBT_RAM_HIDDEN, F_OK) == 0;
     if (aaKey == nbt::CPK_TEL) {
-        if (FILE* f = fopen("/fs/ram3/nbt-cp-ui", "w")) { fputs("phone\n", f); fclose(f); }
+        if (FILE* f = fopen(NBT_RAM_UI, "w")) { fputs("phone\n", f); fclose(f); }
     } else {
         if (aaKey == nbt::CPK_MEDIA && g_lastSource == (int)g_auxSource) g_sourceCheckAt = nowMs() + 1500;
         wheelKeyLine(aaKey, 1, "REDIRECT");
@@ -1300,16 +1301,16 @@ void redirectIfNeeded(nbt::most::Client& most) {
         sendHmiKey(most, 0x02, "BACK");
     }
     if (show) {
-        if (FILE* s = fopen("/fs/ram3/nbt-cp-show", "w")) { fputs("redirect", s); fclose(s); }
+        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) { fputs("redirect", s); fclose(s); }
         printf("[Redirect] to the front (show request) after %lld ms%s\n", age,
                back ? (returned ? ", iDrive back on its screen" : ", 0.6 s after BACK") : (jumped ? "" : ", no jump seen"));
     }
 }
 bool telPhoneApp(const char* key) {
     if (!g_telMode || !sessionRunning() || !carPlaySession()) return false;
-    const bool hidden = access("/fs/ram3/nbt-cp-hidden", F_OK) == 0;
-    if (FILE* f = fopen("/fs/ram3/nbt-cp-ui", "w")) { fputs("phone\n", f); fclose(f); }
-    if (FILE* f = fopen("/fs/ram3/nbt-cp-phone-back", "w")) { fputs(hidden ? "3\n" : "5\n", f); fclose(f); }
+    const bool hidden = access(NBT_RAM_HIDDEN, F_OK) == 0;
+    if (FILE* f = fopen(NBT_RAM_UI, "w")) { fputs("phone\n", f); fclose(f); }
+    if (FILE* f = fopen(NBT_RAM_PHONE_BACK, "w")) { fputs(hidden ? "3\n" : "5\n", f); fclose(f); }
     printf("[Tel] %s: CarPlay's Phone app (not iDrive's Telephone menu), %s\n", key,
            hidden ? "CarPlay to the front" : "BACK after iDrive's jump");
     return true;
@@ -1431,8 +1432,8 @@ void siriMicIfNeeded() {
 // again until the line changes.
 // Our own 093 / 090 (from our focus request until the connection leaves the table after our release) are no call of
 // the car's own: not in callState (/fs/ram3/nbt-cp-car-call), not "interrupting".
-const char* const kTelWant = "/fs/ram3/nbt-cp-tel-want";
-const char* const kTelHave = "/fs/ram3/nbt-cp-tel-have";
+const char* const kTelWant = NBT_RAM_TEL_WANT;
+const char* const kTelHave = NBT_RAM_TEL_HAVE;
 nbt::DsiClient g_am;
 pthread_mutex_t g_amMx = PTHREAD_MUTEX_INITIALIZER;
 enum { AM_REG_HEADER, AM_REG_PAYLOAD, AM_REG_NONE };
@@ -1463,8 +1464,8 @@ uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | 
 //   093 / 090 excepted: see TelFocus::ours) = everything down at once, nothing up while it lasts; kTelForeign holds its
 //   id for nbt_carplay (its plan goes down too), kTelHave says "blocked".
 // - the kill switch NBT_CP_TEL=0 (main: g_telMode).
-const char* const kTelHeld = "/fs/ram3/nbt-cp-tel-held";
-const char* const kTelForeign = "/fs/ram3/nbt-cp-tel-foreign";
+const char* const kTelHeld = NBT_RAM_TEL_HELD;
+const char* const kTelForeign = NBT_RAM_TEL_FOREIGN;
 volatile unsigned g_telForeign = 0;     // MOST thread: the first foreign telephone connection in the table (0 none)
 
 void onAmAttached(nbt::DsiClient*, void*) { printf("[Tel] audio manager (DMMAudioManagement) attached\n"); }
@@ -1863,7 +1864,7 @@ void callOver() {
     g_callActive = false;
     g_callGoneMs = 0;
     g_callCpCheckMs = 0;
-    unlink("/fs/ram3/nbt-cp-car-call");
+    unlink(NBT_RAM_CAR_CALL);
     const int st = mediaState();
     if (g_callPaused) {
         g_callPaused = false;
@@ -1896,7 +1897,7 @@ void callState(int call, bool other) {
     g_callActive = true;
     g_callGoneMs = 0;
     // the HMI plugin sends iDrive's call screen back while CarPlay was on screen (cp_entry_plugin, kCall)
-    if (FILE* cf = fopen("/fs/ram3/nbt-cp-car-call", "w")) fclose(cf);
+    if (FILE* cf = fopen(NBT_RAM_CAR_CALL, "w")) fclose(cf);
     const int st = mediaState();
     if (carPlaySession()) {   // the iPhone's own call or another phone's: decided in 1.5 s (callIfNeeded)
         g_callCpCheckMs = nowMs() + 1500;
@@ -2018,7 +2019,7 @@ void callSourceIfNeeded(nbt::most::Client& most) {
     const bool phone = access(kPhoneCall, F_OK) == 0 && sessionRunning();
     if (phone && !g_phoneSeen) { telAsk(most); g_phoneSinceMs = now; }   // a new call: ask the car's telephone
     g_phoneSeen = phone;
-    const bool cpOnly = phone && telCpOnly() == 1 && access("/fs/ram3/nbt-cp-car-call", F_OK) != 0;
+    const bool cpOnly = phone && telCpOnly() == 1 && access(NBT_RAM_CAR_CALL, F_OK) != 0;
     if (cpOnly != g_cpOnly) printf("[Call] call only over CarPlay: %s\n", cpOnly ? "yes" : "no");
     g_cpOnly = cpOnly;
     if (cpOnly && !g_callSwitched) {
@@ -2172,7 +2173,7 @@ void onSource(const nbt::most::View& m, void*) {
     // NBT_AUX_OPENS_AA=0 off.
     if (g_auxOpensCp && prevMain >= 0 && prevMain != (int)g_auxSource && s == (int)g_auxSource &&
         nowMs() - g_ourSourceRequestMs > 3000 && sessionRunning()) {
-        if (FILE* f = fopen("/fs/ram3/nbt-cp-show", "w")) fclose(f);
+        if (FILE* f = fopen(NBT_RAM_SHOW, "w")) fclose(f);
         printf("[Source] AUX chosen in iDrive: CarPlay to the front (show request)\n");
     }
     if (!g_auxPause || prev == -1) return;                // -1: the first status after start, nothing changed
@@ -2222,10 +2223,10 @@ nbt::most::Msg favMsg(uint16_t src, uint16_t dst, unsigned button, uint8_t v) {
 
 unsigned g_auxButton = 7, g_cpButton = 8;
 long long g_favNextCheck = 0;
-const char* const kFavDone = "/fs/ram3/nbt-cp-fav-done";                          // the first session of this boot
+const char* const kFavDone = NBT_RAM_FAV_DONE;                          // the first session of this boot
 // "Connect automatically" unticked in the menu (2026-11-27, replaces "Start at boot" / start-at-boot.off): the session
 // only starts after the driver opened our page, which then is on screen already
-const char* const kFavOff = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/gate-on";
+const char* const kFavOff = NBT_SET_GATE_ON;
 // A phone session starts (user 2026-12-06; until then "start at boot", once per boot): each session native_service
 // starts (session=N in /fs/ram3/nbt-cp-state, once it says state=running) is taken once; the number taken is kept in
 // kSessionDone, so a restarted nbt_knob does not take the same session again.
@@ -2236,9 +2237,9 @@ const char* const kFavOff = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/gate-on";
 //     CarPlay's and the phone plays, exactly what "Play audio from ..." does (kListen, listenIfNeeded:
 //     never a pause). Not while a call is up (iDrive's, nbt-cp-car-call, or the iPhone's own, kPhoneCall).
 //   - NBT_AUX_FAVORITE (by hand, off by default): favourite button N, as before.
-const char* const kSessionDone = "/fs/ram3/nbt-cp-session-done";
-const char* const kOpenOnConnect = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/open-on-connect";
-const char* const kResumeOff = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/resume-off";
+const char* const kSessionDone = NBT_RAM_SESSION_DONE;
+const char* const kOpenOnConnect = NBT_SET_OPEN_ON_CONNECT;
+const char* const kResumeOff = NBT_SET_RESUME_OFF;
 
 
 void pressFavourite(nbt::most::Client& most, uint16_t src, uint16_t dst, unsigned button) {
@@ -2277,7 +2278,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
 // removes CarPlay's source (054) when there was none. A session that drops for less than 5 s and comes back (USB
 // reconnect) is the same session. Not when the session started on CarPlay's source already, nor when the driver
 // chose another source meanwhile. On by default; unticked: restore-source-off in the package (the plugin's checkbox).
-const char* const kRestoreSourceOff = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/restore-source-off";
+const char* const kRestoreSourceOff = NBT_SET_RESTORE_SOURCE_OFF;
 bool g_sessionUp = false;               // the last state seen (sessionRunning)
 long long g_sessionDownMs = -100000;    // when it went down (0 while up)
 int g_sourceAtStart = -1;               // the main source when the session started (-1 unknown / nothing to restore)
@@ -2333,7 +2334,7 @@ void restoreSourceIfNeeded(nbt::most::Client& most) {
 // The cluster also sends them to iDrive's notification registrations; the route sees those copies too. A Get from our
 // own device every 30 s keeps them fresh (the cluster answers us and iDrive's registrations alike, as on the car).
 // Latest values go to /fs/ram3/nbt-cp-tripkombi (key=value lines) whenever one changes. NBT_TRIP=0 off.
-const char* const kTripKombi = "/fs/ram3/nbt-cp-tripkombi";
+const char* const kTripKombi = NBT_RAM_TRIPKOMBI;
 pthread_mutex_t g_tripMx = PTHREAD_MUTEX_INITIALIZER;
 int g_tripStartH = -1, g_tripStartM = -1, g_tripHours = -1, g_tripMin = -1, g_tripKm = -1, g_tripCons = -1, g_tripSpeed = -1;
 bool g_tripDirty = false;
@@ -2375,7 +2376,7 @@ void onTripStatus(const nbt::most::View& m, void*) {
 // Each C08 -> one line in /fs/ram3/nbt-cp-volume for nbt_decoder's volume popup: "<n> <level> <max> <muted> <type>"
 // (n counts up; type 1 entertainment, 2 telephone, 0x100 + the kind byte for others). Muted: the level 0 within 1 s after the mute key, until a level above 0 (level 0 from turning down is
 // not muted). Not in a --trace copy.
-const char* const kVolumeFile = "/fs/ram3/nbt-cp-volume";
+const char* const kVolumeFile = NBT_RAM_VOLUME;
 long long g_muteKeyAt = -100000;
 long long g_volKeyAt = -100000;
 long long g_volKnobHeldAt = -100000;
@@ -2502,8 +2503,8 @@ void tripIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();
     // Poll KOMBI (0x0101) only while CarPlay is on screen, the trip overlay is enabled, and the HMI
     // plugin is up; unconditional MOST Get polling while idle / locked can keep KOMBI and the MOST ring awake.
-    if (now >= g_tripNextGet && aaActive() && access("/fs/ram3/nbt-cp-panel-off", F_OK) != 0 &&
-        access("/fs/ram3/nbt-cp-hmi-down", F_OK) != 0) {
+    if (now >= g_tripNextGet && aaActive() && access(NBT_RAM_PANEL_OFF, F_OK) != 0 &&
+        access(NBT_RAM_HMI_DOWN, F_OK) != 0) {
         g_tripNextGet = now + 30000;
         static const uint16_t fkts[] = { 0x509, 0x510, 0x511 };
         for (size_t i = 0; i < 3; ++i) {
@@ -2521,18 +2522,18 @@ void tripIfNeeded(nbt::most::Client& most) {
     const int n = snprintf(buf, sizeof(buf), "start=%d:%02d\nhours=%d\nminutes=%d\nkm=%d\ncons=%d\nspeed=%d\n", g_tripStartH,
                            g_tripStartM < 0 ? 0 : g_tripStartM, g_tripHours, g_tripMin, g_tripKm, g_tripCons, g_tripSpeed);
     pthread_mutex_unlock(&g_tripMx);
-    const int fd = open("/fs/ram3/nbt-cp-tripkombi.new", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    const int fd = open(NBT_RAM_TRIPKOMBI_NEW, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return;
     const bool ok = write(fd, buf, (size_t)n) == n;
     close(fd);
-    if (ok) rename("/fs/ram3/nbt-cp-tripkombi.new", kTripKombi);
+    if (ok) rename(NBT_RAM_TRIPKOMBI_NEW, kTripKombi);
 }
 
 // "Listen to audio" in the menu (HMI plugin, 2026-11-27): /fs/ram3/nbt-cp-listen -> the source to the phone's /
 // CarPlay's and the phone's music playing (no pause: unlike NAV, the item only ever starts it). The plugin ticks the
 // item from kSourceFile and kAuxSourceFile.
-const char* const kListen = "/fs/ram3/nbt-cp-listen";
-const char* const kAuxSourceFile = "/fs/ram3/nbt-cp-auxsource";
+const char* const kListen = NBT_RAM_LISTEN;
+const char* const kAuxSourceFile = NBT_RAM_AUXSOURCE;
 void listenIfNeeded(nbt::most::Client& most) {
     if (unlink(kListen) != 0) return;
     if (!sessionRunning()) { printf("[Knob] listen: no session\n"); return; }
@@ -2567,13 +2568,13 @@ void sourceBackIfNeeded() {
 // source; when coming back (nbt-cp-hidden removed), if it was playing when we left and is no longer playing (for
 // example because the driver listened to FM Radio / HDD while in iDrive), switch the car's audio source back to ours
 // and resume playback. Not while a call is up, and never resumes a manual pause if the audio source never left ours.
-const char* const kResumeBackOff = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/resume-back-off";
+const char* const kResumeBackOff = NBT_SET_RESUME_BACK_OFF;
 bool g_wasVisible = false;
 bool g_playingWhenLeft = false;
 void resumeBackIfNeeded(nbt::most::Client& most) {
     const bool running = sessionRunning();
     if (!running) { g_wasVisible = false; g_playingWhenLeft = false; return; }
-    const bool visible = access("/fs/ram3/nbt-cp-hidden", F_OK) != 0;
+    const bool visible = access(NBT_RAM_HIDDEN, F_OK) != 0;
     if (visible == g_wasVisible) return;
     g_wasVisible = visible;
     const long long now = nowMs();
@@ -2636,7 +2637,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     if (now < g_favNextCheck) return;
     g_favNextCheck = now + 200;                     // native_service writes "running" as soon as a session starts
     char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-cp-state", "r");
+    FILE* f = fopen(NBT_RAM_STATE, "r");
     if (!f) return;
     const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
     fclose(f);
@@ -2660,11 +2661,11 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     // window got stuck for good (picture up at 22.8, 31.5, 32.0, 33.3 s after boot: stuck; 34.3 s: worked; opened by
     // hand later: always worked). With decoder.mode the show waits until the head unit
     // has run for decoder.showdelay seconds (default 40); the session itself starts as early as before.
-    if (access("/fs/ram3/nbt-cp-native/decoder.mode", F_OK) == 0) {
+    if (access(NBT_RAM_NATIVE_DECODER_MODE, F_OK) == 0) {
         static long long minUp = -1;
         if (minUp < 0) {
             minUp = 40;
-            if (FILE* d = fopen("/var/opt/hmi/data/rw/NbtAppleCarplayRT/decoder.showdelay", "r")) {
+            if (FILE* d = fopen(NBT_SET_DECODER_SHOWDELAY, "r")) {
                 long v;
                 if (fscanf(d, "%ld", &v) == 1 && v >= 0 && v <= 300) minUp = v;
                 fclose(d);
@@ -2694,7 +2695,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
         if (g_cpButton) usleep(1500000);                          // let iDrive switch the source first
     }
     if (access(kResumeOff, F_OK) == 0) printf("[Knob] session start: Resume playback unticked\n");
-    else if (access("/fs/ram3/nbt-cp-car-call", F_OK) == 0 || access(kPhoneCall, F_OK) == 0)
+    else if (access(NBT_RAM_CAR_CALL, F_OK) == 0 || access(kPhoneCall, F_OK) == 0)
         printf("[Knob] session start: a call is up, no Resume playback\n");
     else if (FILE* l = fopen(kListen, "w")) {   // listenIfNeeded: our source, then play
         fclose(l);
@@ -2702,7 +2703,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     }
     if (access(kFavOff, F_OK) == 0) { printf("[Knob] session start: manual connection, our page is open already\n"); return; }
     if (g_cpButton && (mode == 2 || (mode == 1 && firstThisBoot))) {
-        if (FILE* s = fopen("/fs/ram3/nbt-cp-show", "w")) fclose(s);   // the HMI plugin shows the picture (see the header)
+        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) fclose(s);   // the HMI plugin shows the picture (see the header)
         printf("[Knob] session start: CarPlay to the front (show request)\n");
     }
 }
@@ -2751,11 +2752,11 @@ long long g_backOutDownMs = 0;
 
 void leaveForIdrive(uint8_t bit, const char* name) {   // with g_backMx held
     g_rekeyBit = bit; g_rekeyName = name; g_rekeyAt = nowMs();
-    int fd = open("/fs/ram3/nbt-cp-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) close(fd);
-    fd = open("/fs/ram3/nbt-cp-hidden", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    fd = open(NBT_RAM_HIDDEN, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) close(fd);
-    fd = open("/fs/ram3/nbt-cp-tuikey", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    fd = open(NBT_RAM_TUIKEY, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) close(fd);
 }
 
@@ -2770,13 +2771,13 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
     } else if (g_backOutHeld && nowMs() - g_backOutDownMs >= (long long)g_backLongMs) {
         g_backOutHeld = false;
         pthread_mutex_unlock(&g_backMx);
-        if (FILE* s = fopen("/fs/ram3/nbt-cp-show", "w")) {   // "back": also without a session (user 2026-12-06)
+        if (FILE* s = fopen(NBT_RAM_SHOW, "w")) {   // "back": also without a session (user 2026-12-06)
             fputs("back", s);
             fclose(s);
         }
         printf("[Knob] BACK held %u ms: CarPlay to the front (show request)\n", g_backLongMs);
     } else pthread_mutex_unlock(&g_backMx);
-    if (unlink("/fs/ram3/nbt-cp-rekey") == 0) {
+    if (unlink(NBT_RAM_REKEY) == 0) {
         pthread_mutex_lock(&g_backMx);
         const bool fresh = g_rekeyBit && nowMs() - g_rekeyAt < 3000;
         if (fresh) g_rekeyReady = true; else g_rekeyBit = 0;
@@ -2801,8 +2802,8 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
 // plugin lets it through the full screen page, then it goes to iDrive: iDrive's menu); with "BMW to favourite 8"
 // (Advanced, bmw-to-fav8) favourite button 8, whatever the driver has put there. Not car-tested.
 void oemIfNeeded(nbt::most::Client& most) {
-    if (unlink("/fs/ram3/nbt-cp-oem") != 0) return;
-    if (access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/bmw-to-fav8", F_OK) == 0) {
+    if (unlink(NBT_RAM_OEM) != 0) return;
+    if (access(NBT_SET_BMW_TO_FAV8, F_OK) == 0) {
         const uint16_t dst = g_hmiDev, src = g_hmiSrc;
         if (!dst || !src) { printf("[Knob] car icon: favourite 8, but the HMI's address is not known yet\n"); return; }
         printf("[Knob] car icon: favourite 8 (%04X->%04X)\n", src, dst);
@@ -2852,7 +2853,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     // "Hold voice button for Siri / Google Assistant" is unticked (Advanced, voice-off; user 2026-12-06): then the long
     // press stays with iDrive's voice control, which sees the button anyway
     if (ev.keycode == nbt::CPK_SEARCH && !strcmp(ev.what, "PTT") &&
-        access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/voice-off", F_OK) == 0) {
+        access(NBT_SET_VOICE_OFF, F_OK) == 0) {
         if (ev.down) printf("[Knob] voice button held: for iDrive's voice control (Siri / Assistant unticked)\n");
         return;
     }
@@ -2883,11 +2884,11 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
             pthread_mutex_unlock(&g_backMx);
             return;
         }
-        const bool hidden = access("/fs/ram3/nbt-cp-hidden", F_OK) == 0;
+        const bool hidden = access(NBT_RAM_HIDDEN, F_OK) == 0;
         // "Hold BACK button to open CarPlay" (user 2026-12-06): with or without a session (without one the
         // page shows its status); the plugin has no menu entry any more, so this is the driver's way in
         const bool mayShow = ev.down && !ev.cancel && hidden &&
-                             access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/hold-back-off", F_OK) != 0;
+                             access(NBT_SET_HOLD_BACK_OFF, F_OK) != 0;
         pthread_mutex_lock(&g_backMx);
         if (mayShow) { g_backOutHeld = true; g_backOutDownMs = nowMs(); }
         else if (!ev.down) g_backOutHeld = false;
@@ -2938,12 +2939,12 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     }
     // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while CarPlay is on
     // screen: tell the HMI page (cp_entry_plugin) that the driver wants iDrive, so it does not pull the page back
-    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && access("/fs/ram3/nbt-cp-hidden", F_OK) != 0) {
-        int fd = open("/fs/ram3/nbt-cp-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && access(NBT_RAM_HIDDEN, F_OK) != 0) {
+        int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         // and hide the picture at once: the plugin only reacts to a focus CHANGE of its hold state, which does not come
         // when the state had already lost the focus (car 2026-11-07: MENU without effect after a while)
-        fd = open("/fs/ram3/nbt-cp-hidden", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        fd = open(NBT_RAM_HIDDEN, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         if (!strcmp(ev.what, "MENU")) {   // the full screen page keeps MENU from iDrive: sent again on its release
             pthread_mutex_lock(&g_backMx);
@@ -2957,12 +2958,12 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     // the same key while the picture is hidden (car 2026-11-18): a show request may still be pending in the HMI plugin
     // (its retry after an ignored focus event), which must not pull CarPlay back over the iDrive screen chosen now
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
-        int fd = open("/fs/ram3/nbt-cp-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
     }
     if (!ev.keycode) return;
     const bool release = ev.kind == 1 && !ev.down;
-    if (!release && access("/fs/ram3/nbt-cp-hidden", F_OK) == 0) {
+    if (!release && access(NBT_RAM_HIDDEN, F_OK) == 0) {
         printf("[Knob] %s ignored: CarPlay page not on screen\n", ev.what);
         return;
     }
@@ -3076,7 +3077,7 @@ int probe() {
 // 40 ms after each list or close of the HMI's while one of ours is up. The HMI's position updates (C03) are left alone.
 namespace {
 namespace kl {
-const char* const kFavFirst = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/favourites-first";
+const char* const kFavFirst = NBT_SET_FAVOURITES_FIRST;
 const char* const kRt = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/";
 enum Kind { kNone, kRecents, kFavs, kRing, kDial, kCall, kEnded, kMedia, kMenu };
 const char* const kKindName[] = { "none", "recent calls", "favourites", "incoming call", "dialling", "call",
@@ -3218,7 +3219,7 @@ void extend() {
 // the phone's signal bars: the iPhone's signal strength (nbt_carplay, 0..5)
 kombi::Info phone(kombi::Info i) {
     std::string s;
-    if (readText("/fs/ram3/nbt-cp-signal", s) && !s.empty()) g_signal = atoi(s.c_str());
+    if (readText(NBT_RAM_SIGNAL, s) && !s.empty()) g_signal = atoi(s.c_str());
     i.phone = 1;
     i.signal = (uint16_t)(g_signal < 0 ? 0 : g_signal);
     return i;
@@ -3226,7 +3227,7 @@ kombi::Info phone(kombi::Info i) {
 
 // --- phone ---
 void phoneList(bool favs) {
-    const char* const path = favs ? "/fs/ram3/nbt-cp-favourites" : "/fs/ram3/nbt-cp-recents";
+    const char* const path = favs ? NBT_RAM_FAVOURITES : NBT_RAM_RECENTS;
     std::string s;
     const bool have = readText(path, s);
     begin(favs ? kFavs : kRecents, phone(kombi::phoneListInfo()), kTimeoutMs);
@@ -3279,14 +3280,14 @@ void endedList() {
 }
 // a command for the iPhone (nbt_carplay, cp_iap2.c)
 void command(const std::string& c) {
-    touchFile("/fs/ram3/nbt-cp-cmd.new", (c + "\n").c_str());
-    rename("/fs/ram3/nbt-cp-cmd.new", "/fs/ram3/nbt-cp-cmd");
+    touchFile(NBT_RAM_CMD_NEW, (c + "\n").c_str());
+    rename(NBT_RAM_CMD_NEW, NBT_RAM_CMD);
     printf("[Cluster] to the iPhone: %s\n", c.c_str());
 }
 
 // --- track ---
 // the track playing: nbt_carplay's file (title, artist, queue position)
-const char* nowFile() { return "/fs/ram3/nbt-cp-nowplaying"; }
+const char* nowFile() { return NBT_RAM_NOWPLAYING; }
 std::string nowTitle() {
     std::string s;
     readText(nowFile(), s);
@@ -3319,41 +3320,41 @@ void mediaKey(unsigned key, const char* what) {
 // --- overlay menu ---
 // the overlay's mode now: 0 Trip (small, page 1), 1 Vehicle (small, page 2), 2 Hidden, 3 Large (nbt_decoder's files)
 int overlayMode() {
-    if (access("/fs/ram3/nbt-cp-panel-off", F_OK) == 0) return 2;
+    if (access(NBT_RAM_PANEL_OFF, F_OK) == 0) return 2;
     std::string s;
     if (readText(rt("decoder.panelsize").c_str(), s) && !s.compare(0, 4, "full")) return 3;
-    return access("/fs/ram3/nbt-cp-panel-page2", F_OK) == 0 ? 1 : 0;
+    return access(NBT_RAM_PANEL_PAGE2, F_OK) == 0 ? 1 : 0;
 }
 // switches the overlay and keeps it for the next session: panel-at-start ("Show info overlay"), decoder.panelsize
 // ("Use large info overlay"), decoder.panelpage2 (the small box starts on its second page, nbt_decoder)
 void overlaySet(int mode) {
     static const char* const names[] = { "Trip", "Vehicle", "Hidden", "Large" };
     if (mode == 2) {
-        touchFile("/fs/ram3/nbt-cp-panel-off", 0);
+        touchFile(NBT_RAM_PANEL_OFF, 0);
         unlink(rt("panel-at-start").c_str());
     } else {
         if (mode == 3) touchFile(rt("decoder.panelsize").c_str(), "full\n");
         else {
             unlink(rt("decoder.panelsize").c_str());
             if (mode == 1) {
-                touchFile("/fs/ram3/nbt-cp-panel-page2", 0);
+                touchFile(NBT_RAM_PANEL_PAGE2, 0);
                 touchFile(rt("decoder.panelpage2").c_str(), 0);
             } else {
-                unlink("/fs/ram3/nbt-cp-panel-page2");
+                unlink(NBT_RAM_PANEL_PAGE2);
                 unlink(rt("decoder.panelpage2").c_str());
             }
         }
         touchFile(rt("panel-at-start").c_str(), 0);
-        unlink("/fs/ram3/nbt-cp-panel-off");
+        unlink(NBT_RAM_PANEL_OFF);
     }
     printf("[Cluster] overlay: %s (kept for the next session)\n", names[mode]);
 }
 void menuList(unsigned focus) {
     begin(kMenu, kombi::stationListInfo(), kTimeoutMs);
     std::string avg = "Start average";   // the texts: user 2026-12-03
-    if (access("/fs/ram3/nbt-cp-avgspeed", F_OK) == 0) {
+    if (access(NBT_RAM_AVGSPEED, F_OK) == 0) {
         std::string v;   // nbt_decoder: the average so far, once a second ("--" before the first second)
-        readText("/fs/ram3/nbt-cp-avgspeed-now", v);
+        readText(NBT_RAM_AVGSPEED_NOW, v);
         v = split(v, '\n')[0];
         char b[16] = "--";
         if (!v.empty() && v[0] != '-') snprintf(b, sizeof(b), "%.0f", atof(v.c_str()));
@@ -3388,7 +3389,7 @@ void act(nbt::most::Client& most, const std::string& a) {
     else if (a == "next") mediaKey(87, "CLUSTER_NEXT");
     else if (a == "playpause") mediaKey(g_wheelPush, "CLUSTER_PLAY_PAUSE");
     else if (a == "avg") {
-        const char* const file = "/fs/ram3/nbt-cp-avgspeed";
+        const char* const file = NBT_RAM_AVGSPEED;
         if (unlink(file) == 0) printf("[Cluster] average speed off\n");
         else {
             char b[32];
@@ -3471,7 +3472,7 @@ void callPoll(nbt::most::Client& most) {
     std::string s;
     Call c;
     c.st = c.dir = 0;
-    if (readText("/fs/ram3/nbt-cp-call", s)) {
+    if (readText(NBT_RAM_CALL, s)) {
         const std::vector<std::string> l = split(s, '\n');
         if (sscanf(l[0].c_str(), "%d %d", &c.st, &c.dir) != 2) c.st = c.dir = 0;
         if (l.size() > 1) c.number = l[1];
@@ -3727,7 +3728,7 @@ int main(int argc, char** argv) {
     unlink(kSourceFile);
     unlink(kOutWant);
     if (!trace) if (FILE* f = fopen(kAuxSourceFile, "w")) { fprintf(f, "%04x\n", g_auxSource); fclose(f); }
-    if (!trace) unlink("/fs/ram3/nbt-cp-car-call");
+    if (!trace) unlink(NBT_RAM_CAR_CALL);
     if (trace && !most.setTap(&onTap, NULL)) return 3;
     // iDrive's current screen, for the redirected keys (see g_scr)
     if (!trace && (!most.addRoute(0xCF, nbt::most::kAny, nbt::most::kAny, nbt::most::kAny, &onScrStatus, NULL) ||
@@ -3779,10 +3780,10 @@ int main(int argc, char** argv) {
         // its sensor bit in hex (01 MENU)
         if (!trace) {
             char kb[8] = "";
-            if (FILE* kf = fopen("/fs/ram3/nbt-cp-hmi-key", "r")) {
+            if (FILE* kf = fopen(NBT_RAM_HMI_KEY, "r")) {
                 if (!fgets(kb, sizeof(kb), kf)) kb[0] = 0;
                 fclose(kf);
-                unlink("/fs/ram3/nbt-cp-hmi-key");
+                unlink(NBT_RAM_HMI_KEY);
                 const unsigned bit = (unsigned)strtoul(kb, 0, 16) & 0x7F;
                 if (bit) sendHmiKey(most, (uint8_t)bit, bit == 0x02 ? "BACK" : bit == 0x01 ? "MENU" : "key");
             }

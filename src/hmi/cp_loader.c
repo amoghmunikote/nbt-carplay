@@ -28,6 +28,7 @@
  * libc.so.3 iDrive itself runs on, which the real plugin's version does not change. No constructors, no allocation,
  * no errno; C only. Every other function is local.
  */
+#include "../common/nbt_paths.h"
 #include <stdio.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -35,8 +36,8 @@
 #include <sys/pathmgr.h>
 
 #define RT "/var/opt/hmi/data/rw/NbtAppleCarplayRT/"
-#define LINK "/fs/ram3/nbt-cp-slot"
-#define INFO "/fs/ram3/nbt-cp-slot-info"
+#define LINK NBT_RAM_SLOT
+#define INFO NBT_RAM_SLOT_INFO
 #define MAIN "libNbtAppleCarplayMain.so"
 #define MARK "unproven"
 #define STICK "disable_carplay.txt"

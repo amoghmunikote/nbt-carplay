@@ -17,6 +17,7 @@
  *   CarPlay went to CarPlay, whose microphone the car's telephone holds during its call: no sound after ~4 s, no
  *   microphone; answered or made in iDrive, the call stays on Bluetooth and works)
  */
+#include "../../common/nbt_paths.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -145,7 +146,7 @@ static void line(const char* l)
                      * (nowplaying:, the current music / audio app; carplay.media-url replaces it). */
         if (value) {
             char url[96] = "nowplaying:", b[96];
-            const int k = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.media-url", b, sizeof(b) - 1);
+            const int k = file_read(NBT_SET_CARPLAY_MEDIA_URL, b, sizeof(b) - 1);
             if (k > 0) {
                 b[k] = 0;
                 b[strcspn(b, "\r\n")] = 0;
@@ -159,7 +160,7 @@ static void line(const char* l)
     case 65538:   /* NAVIGATION (nbt_knob, "NAV to CarPlay"): the navigation app, requestUI maps: */
         if (value) {
             char url[96] = "maps:", b[96];
-            const int k = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.nav-url", b, sizeof(b) - 1);
+            const int k = file_read(NBT_SET_CARPLAY_NAV_URL, b, sizeof(b) - 1);
             if (k > 0) {
                 b[k] = 0;
                 b[strcspn(b, "\r\n")] = 0;
@@ -171,7 +172,7 @@ static void line(const char* l)
         }
         break;
     case 79:
-        if (value && access("/fs/ram3/nbt-cp-car-call", F_OK) == 0)
+        if (value && access(NBT_RAM_CAR_CALL, F_OK) == 0)
             say("input: phone button, call %d: the car's telephone has it, iDrive answers / ends it", g_call_status);
         else if (value) {
             const int st = g_call_status;

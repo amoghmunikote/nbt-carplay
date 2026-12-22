@@ -16,6 +16,7 @@
  * Log: /fs/ram3/nbt-a2i-shim.log.
  * NBT_A2I_SHIM_TARGET: another endpoint than input_stereo_4.
  */
+#include "../../common/nbt_paths.h"
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -32,8 +33,8 @@
 
 #ifndef REAL_LIB
 #define REAL_LIB "/opt/sys/lib/liba2i_client.so"
-#define REAL_COPY "/fs/ram3/nbt-a2i-real.so"
-#define LOG_FILE "/fs/ram3/nbt-a2i-shim.log"
+#define REAL_COPY NBT_RAM_A2I_REAL_SO
+#define LOG_FILE NBT_RAM_A2I_SHIM_LOG
 #endif
 #define OLD_SONAME "liba2i_client.so"
 #define NEW_SONAME "liba2i_nbtrea.so"   /* same length */

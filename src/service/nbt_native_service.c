@@ -20,6 +20,7 @@
  * Status for the HMI: status.txt (private) and /fs/ram3/nbt-cp-state (world readable), see report().
  * Exit status: 2 = wrong arguments, not root, runtime directory missing or service already running; otherwise 0.
  */
+#include "../common/nbt_paths.h"
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -33,13 +34,13 @@
 #include <time.h>
 #include <dirent.h>
 
-#define RUNTIME_DIR "/fs/ram3/nbt-cp-native"
-#define HMI_STATE_FILE "/fs/ram3/nbt-cp-state"
-#define HMI_STEP_FILE "/fs/ram3/nbt-cp-step"
-#define HMI_REQUEST_FILE "/fs/ram3/nbt-cp-request"
+#define RUNTIME_DIR NBT_RAM_NATIVE
+#define HMI_STATE_FILE NBT_RAM_STATE
+#define HMI_STEP_FILE NBT_RAM_STEP
+#define HMI_REQUEST_FILE NBT_RAM_REQUEST
 /* "Connect automatically" unticked in iDrive's menu (cp_entry_plugin, 2026-11-27): the package's gate-on, looked at
  * before every connection, so the setting applies without a restart */
-#define GATE_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/gate-on"
+#define GATE_FILE NBT_SET_GATE_ON
 #define SYSTEM_LIBRARY_PATH "/opt/sys/lib:/lib:/usr/lib"
 #define DECODER_LIBRARY_PATH "/proc/boot:/lib:/usr/lib:/opt/sys/lib"
 
@@ -594,9 +595,9 @@ static int decoder_ready(Child* ndec, char** ndargv, unsigned session)
  * or DSI property), so nothing writes DRIVE_SIDE_CAR yet. The result goes to nbt_carplay as
  * NBT_DRIVE_SIDE (/info rightHandDrive); and to DRIVE_SIDE_FILE ("left" or "right", then "from=..."), where
  * nbt_decoder places its overlays clear of the dock. */
-#define DRIVE_SIDE_FILE "/fs/ram3/nbt-cp-drive-side"
-#define DRIVE_SIDE_CAR "/fs/ram3/nbt-cp-drive-side-car"
-#define DRIVE_SIDE_PKG "/var/opt/hmi/data/rw/NbtAppleCarplayRT/drive-side"
+#define DRIVE_SIDE_FILE NBT_RAM_DRIVE_SIDE
+#define DRIVE_SIDE_CAR NBT_RAM_DRIVE_SIDE_CAR
+#define DRIVE_SIDE_PKG NBT_SET_DRIVE_SIDE
 static int g_side_env = -1;   /* NBT_DRIVE_SIDE as native_service was started with it (read once: we set it after) */
 
 /* 0 left, 1 right, -1 neither */
@@ -667,7 +668,7 @@ static void drive_side(void)
  * Read once at the start: the children (nbt_carplay, nbt_knob) take it from the
  * environment set below, so a change applies after a reboot (or a service restart). Variables set by the caller win, as
  * before. With F6 the plugin leaves Multimedia's Online Entertainment row alone (its source is F3). */
-#define AUDIO_SOURCE_PKG "/var/opt/hmi/data/rw/NbtAppleCarplayRT/audio-source"
+#define AUDIO_SOURCE_PKG NBT_SET_AUDIO_SOURCE
 
 static int audio_source_f6(void)
 {
@@ -832,8 +833,8 @@ int main(int argc, char** argv)
      * CarPlay session reads. Runs for the whole service life, independent of sessions.
      * nbt_knob needs /opt/sys/lib (libsys_dsi_colibry.so.3 and its dependencies; car 2026-11-07: "Library cannot be found"
      * with the Cinemo library path), so it gets its own library path for the fork. */
-    unlink("/fs/ram3/nbt-cp-bt-off");   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
-    unlink("/fs/ram3/nbt-cp-phonecall");   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
+    unlink(NBT_RAM_BT_OFF);   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
+    unlink(NBT_RAM_PHONECALL);   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
     if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
         char* args[] = {"./nbt_knob", 0};
         /* steering-wheel voice button: a long press starts Siri while CarPlay is on screen; a short press stays with
@@ -922,7 +923,7 @@ int main(int argc, char** argv)
             args[na++] = "30";
         }
         args[na] = 0;
-        unlink("/fs/ram3/nbt-cp-media");
+        unlink(NBT_RAM_MEDIA);
         drive_side();
         step("CarPlay: starting");   /* nbt_carplay goes on */
         carplay = spawn(args, 0, cpname);
@@ -934,8 +935,8 @@ int main(int argc, char** argv)
         }
         report("draining", session);
         end(&carplay);
-        unlink("/fs/ram3/nbt-cp-bt-off");   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
-        unlink("/fs/ram3/nbt-cp-phonecall");
+        unlink(NBT_RAM_BT_OFF);   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
+        unlink(NBT_RAM_PHONECALL);
         if (ms() - began >= 60000)
             carplay_failures = 0;
         else if (++carplay_failures >= 3) {
