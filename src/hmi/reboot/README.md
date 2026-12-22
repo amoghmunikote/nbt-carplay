@@ -4,19 +4,15 @@ nbt_reset talks UDS to the head unit (0x63) through its own diagnostic server: `
 It listens on every interface (its socket is bound to 0.0.0.0; user's analysis of the car's binary, 2026-12-07), so
 nbt_reset connects to `127.0.0.1:6801` and needs no address at all. Its packet filter (`pf_OBD_*.conf`) only covers the
 external interface. The frame, the acknowledgement and the replies: `hsfz.h` (as EdiabasLib's Ethernet interface).
-Not car-tested this way: until 2026-12-07 nbt_reset went through the car's gateway (ZGW), which passed the request back
-to the head unit (car 2026-11-12: accepted, the head unit rebooted); its address had to be stored, searched for, and
-changed now and then.
+Not tried in the car this way.
 
 ## nbt_reset - Advanced > Reboot
 
 Advanced > **Reboot** -> "Reboot head unit now?" -> **Yes** (pages 33 / 34 of `src/hmi/NbtAppleCarplay.xml`, code in
-`src/hmi/cp_entry_plugin.cpp`), also About's "Reboot and use slot B" and the installer after an install. It sends
+`src/hmi/plugin_system.cpp` and `plugin_entry.hpp`), also About's "Reboot and use slot B" and the installer after an install. It sends
 UDS `11 01` (hardReset), the same request as Tool32's `STEUERGERAETE_RESET`. No HMI process is stopped.
 
-Right before the reset, nbt_reset removes the running slot's "unproven" mark (`/fs/ram3/nbt-cp-slot/unproven`,
-2026-12-06): a reboot of ours is no crash, so the loader must not take the slot for broken. It is in each slot's
-folder (`/fs/ram3/nbt-cp-slot/nbt_reset` for the running one).
+Each slot has its own copy (`/fs/ram3/nbt-cp-slot/nbt_reset` for the running one).
 
 Exit code: 0 reset accepted, 1 diagnostic server not reachable, 2 reset refused, 3 no answer. Log:
 `/fs/ram3/nbt-reboot.log` (nbt_reset's output), the plugin's decisions in `/fs/ram3/nbt-cp-plugin.log`.

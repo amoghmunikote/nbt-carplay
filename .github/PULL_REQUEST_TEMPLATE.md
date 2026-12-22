@@ -8,4 +8,4 @@
 ## Checklist
 - [ ] No passwords, keys, head-unit libraries or private logs in the diff
 - [ ] Docs updated if behaviour or setup changed
-- [ ] I agree that this contribution is licensed under PolyForm Noncommercial 1.0.0
+- [ ] I agree that my changes are under the licence of the files they change

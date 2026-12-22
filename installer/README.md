@@ -1,7 +1,8 @@
 # NBT CarPlay installer
 
 Installs CarPlay on an original BMW NBT (QNX, coded with REMOTE_HMI and TERMINALUI active).
-Afterwards **holding BACK** on any iDrive screen opens **CarPlay** (there is no menu entry). The installer only needs SSH access to the NBT: IP address and root password. The password
+Afterwards CarPlay is in <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** (in place of BMW's Online Entertainment
+row), and holding <kbd>BACK</kbd> on any iDrive screen opens it. The installer only needs SSH access to the NBT: IP address and root password. The password
 is not stored anywhere. Its window is in German or English, following the computer's language.
 
 ## First: SSH access
@@ -20,14 +21,14 @@ Unlocking SSH changes the head unit's configuration. Like everything here, you d
 ## Use
 
 1. Connect the laptop to the car with the ENET cable, ignition on. The NBT usually answers at `169.254.199.99`.
-2. Start the installer:
+2. Start the installer you [built](#building):
    - Windows: `NBT-CarPlay-Installer.exe`
    - macOS: `NBT-CarPlay-Installer.app`; the first time open it with right-click → Open (the app is not signed).
 3. Enter the IP address and the password, click **Install / Update**.
 4. Restart iDrive — click **Reboot head unit** or hold the power button for about 30 s.
 5. Plug in the phone: it comes up by itself at the first connection after the car starts; later hold BACK.
 
-**Update:** run the installer of the new release the same way; settings are kept. **Uninstall** removes exactly the
+**Update:** run the installer of the new build the same way; settings are kept. **Uninstall** removes exactly the
 two installed folders. **Save diagnostic logs** downloads the logs as a zip, e.g. for a bug report.
 
 ## Slots and the USB stick
@@ -53,15 +54,15 @@ out and restart: everything is as before. Not tried in the car yet: whether the 
 
 | Folder | Content |
 |---|---|
-| `/var/opt/hmi/data/rw/NbtAppleCarplayRT/` | Settings files, CarPlay pairing (`carplay/`), `logs/`, `snapshots/`, the slot file `slot`, and the two slots `slot-a/` and `slot-b/`: each a complete version (the iDrive plugin and its pages, `boot.sh`, the programs, the certificates) |
+| `/var/opt/hmi/data/rw/NbtAppleCarplayRT/` | Settings files, CarPlay pairing (`carplay/`), `logs/`, `snapshots/`, the slot file `slot`, and the two slots `slot-a/` and `slot-b/`: each a complete version (the iDrive plugin and its pages, `boot.sh`, the programs) and the car's icon for CarPlay |
 | `/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay/` | The small loader iDrive loads, which loads the plugin of a slot, and its manifest |
 
 Every file is written as `.tmp` first, read back, compared byte by byte and only then renamed. The slot being written
 is marked first and only named in the slot file once it is complete, so a lost connection never leaves a half
 version in use; the loader and the manifest are swapped in together. No other system file is changed. In memory only,
 gone at the next reboot: the loader's link `/fs/ram3/nbt-cp-slot` to the running slot; at every boot `boot.sh` links the CarPlay call library as the car's
-hands-free engine's `/opt/speech/lib/liba2i_client.so` (process manager link; only with "Maintain
-Bluetooth" ticked in iDrive's Advanced settings, unticked by default since 2026-12-03), and the service keeps
+hands-free engine's `/opt/speech/lib/liba2i_client.so` (process manager link; only while **Always keep telephone
+connected via Bluetooth \*** is ticked in iDrive's Advanced settings; it is unticked by default), and the service keeps
 its state in `/fs/ram3` and `/dev/shmem`. After **Uninstall**, reboot the head unit: the hands-free engine keeps the
 library loaded until then (it only passes the car's audio through while no CarPlay call runs).
 
@@ -77,6 +78,29 @@ The first line installs paramiko (version 4 no longer supports the NBT's old `ss
 the third installs from the terminal (`--slot a` / `--slot b` the slot);
 `--cli reboot` reboots the head unit (over SSH via `nbt_reset`, if no password is given or `nbt_reset` is not installed yet, it falls back to a direct HSFZ UDS 11 01 reset over ENET). The `payload/` folder must be next to the script.
 
+## Building
+
+You need:
+
+- the QNX SDP 6.5.0 toolchain, in `C:\QNX650` or `local\QNX650\`, and its license (installed, or `local\qnxconfig\`);
+- `libAppFramework.A.so` and `libCoreFramework.A.so`, copied from `/opt/hmi/lib` on your own head unit into
+  `local\hmi-libs\`. Without the real ones, do not trust the iDrive plugin;
+- Python 3.8 or later, and for the installer app a virtual environment with PyInstaller and paramiko.
+
+Then:
+
+```
+python scripts/build_all.py
+python -m venv build\installer-venv
+build\installer-venv\Scripts\python -m pip install pyinstaller "paramiko>=3.4,<4"
+installer\build_windows.ps1
+```
+
+The first line builds every program and collects them into `installer/payload/`; the last one makes
+`installer\dist\NBT-CarPlay-Installer.exe`. On a Mac, copy `installer/payload` over and run `installer/build_mac.sh`.
+`build_all.py --install` puts the build on the car and restarts the head unit instead (root password in
+`local\password.txt`). Which source file becomes which program: [src/README.md](../src/README.md).
+
 ## For developers
 
 - `python installer/make_payload.py [version]` collects the build's files into `installer/payload/`, with
@@ -87,6 +111,5 @@ the third installs from the terminal (`--slot a` / `--slot b` the slot);
   `2026.12.07-b345a1ff` from a build here; then `+CLEAN` when the working tree had no change and the commit is on
   GitHub, else `+DIRTY` (modified or new files, or commits not pushed yet). `make_payload.py` without a version
   makes it so; `build_all.py` makes it before it builds.
-- `installer/build_windows.ps1` builds the Windows .exe, `installer/build_mac.sh` the app on a Mac.
 - For tests in a QNX VM there are hidden options `--key <ssh-key>` and `--root <test folder>`, which install below a
   test folder instead of the system.

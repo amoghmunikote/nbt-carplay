@@ -1,7 +1,6 @@
 # Source map
 
-What runs on the head unit, which source files it is built from, and how the parts talk to each other. Build commands
-and the QNX setup are in [README.md](../README.md#building).
+What runs on the head unit, which source files it is built from, and how the parts talk to each other. How to build: [installer/README.md](../installer/README.md#building).
 
 ## The processes on the NBT
 
@@ -53,7 +52,7 @@ Build and development scripts are in
 | `libNbtAppleCarplay.so` | `hmi/cp_loader.c` | Picks the slot, honours the USB stick and the broken mark. |
 | `libnbt_a2i_shim.so` | `carplay/audio/nbt_a2i_shim.c` | |
 
-The plugin links against two libraries from your own head unit (see [README.md](../README.md#building)); its XML,
+The plugin links against two libraries from your own head unit (see [installer/README.md](../installer/README.md#building)); its XML,
 manifest and texts come from `hmi/NbtAppleCarplay.xml`, `.manifest` and `make_cp_entry_resources.py`.
 
 ## Inside `carplay/`
