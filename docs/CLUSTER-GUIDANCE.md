@@ -21,6 +21,9 @@ The arrows were redrawn in 2026.12.13.43 and the distance bar changed in 2026.12
 against every maneuver type and roundabout angle, and have not been driven yet: if an arrow looks wrong in your car, a
 photo and what the phone showed is all we need.
 
+> **This fork:** the HUD mode from its earlier code is on by default, for a 6WA extended cluster with a head-up display
+> (used in an F15). It replaces what the table above says for that car. On any other car create `hud-off` (see Options).
+
 ## Which apps send turns
 
 | Phone | Sends turns | Does not |
@@ -61,6 +64,7 @@ remove it with `rm`, then restart the head unit.
 |---|---|
 | `cluster-6wa` | The cluster is a 6WA, don't ask |
 | `cluster-6wb` | The cluster is a 6WB, don't ask |
+| `hud-off` | This fork draws into the HUD of a 6WA with a head-up display **by default** (arrow, distance, street; nothing in the cluster). Create this file on any other car, or to draw into the cluster instead |
 | `cluster-off` | No turn-by-turn in the cluster or the HUD (the cluster's call and track lists stay) |
 | `hud-6wa` | 6WA with a head-up display: the arrow is also drawn into the HUD. One line `0.63,60,51` in the file (scale, centre x, centre y) sizes and moves it; empty means those values |
 

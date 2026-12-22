@@ -19,6 +19,10 @@
 // draws a route itself; then nothing is sent until 20 s after its last activity.
 // Reads /fs/ram3/nbt-aa-native/nav.state (written by the AA session from the phone's navigation status).
 // usage: nbt_cluster [--seconds N]      Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI library).
+// HUD mode (--topframe-hud; nbt-aa-boot.sh passes it unless the package file hud-off exists): the guidance goes into the
+// head-up display's own elements, with the instance numbers measured on a 6WA extended with HUD (car 2026-11-30: TopFrame
+// 1, 1.GuidingIcon 4, ComingStreet 0x0C, Distance 0x10, Unit 0x0D); the cluster itself is not drawn into and no cluster
+// kind is detected.
 #include "most/client.hpp"
 #include "cluster_text.hpp"
 #include "cluster_arrows.hpp"
@@ -84,6 +88,12 @@ volatile long long g_bmwUntil = 0;
 volatile unsigned g_bmwResults = 0;
 
 bool g_probe = false;                                // --bmp: log every HUDTerminal answer
+bool g_topHud = false;                               // HUD mode, see the top of the file
+struct Hud { unsigned frame, icon, street, dist, unit; };
+const Hud g_h = { 1, 4, 0x0C, 0x10, 0x0D };
+const unsigned kHudBar = 0x13;                       // factory distance bar (Potentiometer) of the 6WA with HUD (NBT-AAD F15 profile)
+const int kHudStreetMax = 24;                        // the HUD shows more of a street than the 6WB cluster (car line of biofotis: 24)
+const int kNear = 1000;                              // HUD mode: metres over which the distance bar counts down
 void put16(std::vector<uint8_t>& b, int v) { b.push_back((uint8_t)((v >> 8) & 0xff)); b.push_back((uint8_t)(v & 0xff)); }
 void send(uint16_t fkt, const std::vector<uint8_t>& data, uint32_t tx = 4) {
     nbt::most::Msg m;
@@ -140,7 +150,8 @@ void onMsg(const nbt::most::View& m, nbt::most::MsgClass cls, void*) {
         // the iDrive navigation draws in bursts (polygons 21D, buffer swaps 20E, cursor C06, bar 227): only several foreign
         // drawing results within 3 s count (car 2026-11-08: single stray results made v2 yield wrongly)
         static long long first = 0; static unsigned count = 0;
-        const bool drawing = m.fkt == 0x21D || m.fkt == 0x20E || m.fkt == 0xC06 || m.fkt == 0x227 || m.fkt == 0xC09;
+        const bool drawing = m.fkt == 0x21D || m.fkt == 0x20E || m.fkt == 0xC06 || m.fkt == 0x227 || m.fkt == 0xC09 ||
+                             (g_topHud && (m.fkt == 0x204 || m.fkt == 0x210 || m.fkt == 0x220 || m.fkt == 0x21B));
         if (t - first > 3000) { first = t; count = 0; }
         if (drawing) ++count;
         static long long lastLog = 0;
@@ -296,6 +307,134 @@ bool aaRunning() {
 }
 std::string unitText(int u) {
     switch (u) { case 1: return "m"; case 2: case 3: return "km"; case 4: case 5: return "mi"; case 6: return "ft"; case 7: return "yd"; default: return ""; }
+}
+
+// ---- HUD mode ----------------------------------------------------------------------------------------------------------
+// the distance number from the metres in the phone's display unit (newer Android Auto sends the text "0" at times; biofotis,
+// car 2026-11-30): 2 / 3 km (3 with a decimal), 4 / 5 mi (5 with a decimal), 6 ft, 7 yd, else metres
+std::string distFromMeters(long long m, int unit) {
+    char t[16];
+    switch (unit) {
+    case 2: snprintf(t, sizeof(t), "%.0f", m / 1000.0); break;
+    case 3: snprintf(t, sizeof(t), "%.1f", m / 1000.0); break;
+    case 4: snprintf(t, sizeof(t), "%.0f", m / 1609.344); break;
+    case 5: snprintf(t, sizeof(t), "%.1f", m / 1609.344); break;
+    case 6: snprintf(t, sizeof(t), "%.0f", m * 3.28084); break;
+    case 7: snprintf(t, sizeof(t), "%.0f", m * 1.09361); break;
+    default: snprintf(t, sizeof(t), "%lld", m); break;
+    }
+    return t;
+}
+// The arrow area of the HUD reports no size (0 x 0); what is visible is about x 22..95, y 24..76 (car 2026-11-30: an arrow
+// from x = 10 lost its tip, one from x = 22 to 95 / y 24 to 76 was whole). Everything below stays inside that.
+// Colour 15 is white by day and the HUD turns it red at night by itself.
+const uint8_t kHudColour = 15;
+const double kCx = 58;                                  // centre line of the arrow
+void hudShaft(const std::vector<carrow::V>& path, double half = 7, double headLen = 18, double headHalf = 16) {
+    polyline(carrow::arrow(path, half, headLen, headHalf, 3));   // type 3 = filled
+}
+void hudTurn(double ang) {
+    std::vector<carrow::V> p; p.push_back(carrow::mk(kCx, 78));
+    if (ang == 0) { p.push_back(carrow::mk(kCx, 54)); hudShaft(p); return; }
+    const bool sharp = ang > 100 || ang < -100;
+    const carrow::V knee = carrow::mk(kCx, sharp ? 54.0 : 58.0);
+    p.push_back(knee); p.push_back(carrow::at(knee, ang, sharp ? 10 : 14));
+    hudShaft(p, 7, sharp ? 16 : 18, sharp ? 14 : 16);
+}
+void hudUTurn(bool left) {
+    const double s = left ? -1 : 1;
+    std::vector<carrow::V> p; p.push_back(carrow::mk(kCx - s * 14, 78)); p.push_back(carrow::mk(kCx - s * 14, 40));
+    p.push_back(carrow::mk(kCx + s * 14, 40)); p.push_back(carrow::mk(kCx + s * 14, 56));
+    hudShaft(p, 5, 12, 11);
+}
+void hudRoundabout(double exitDeg) {
+    const carrow::V c = carrow::mk(kCx, 52);
+    std::vector<Pt> ring;
+    for (int i = 0; i <= 16; ++i) { const carrow::V q = carrow::at(c, i * 22.5, 13); ring.push_back(P(q.x, q.y)); }
+    polyline(ring, 2);
+    std::vector<Pt> in; in.push_back(P(kCx, 78)); in.push_back(P(kCx, 65)); polyline(in, 2);
+    std::vector<carrow::V> ex; ex.push_back(carrow::at(c, exitDeg, 13)); ex.push_back(carrow::at(c, exitDeg, 22));
+    hudShaft(ex, 4, 10, 9);
+}
+void hudDestination() {
+    std::vector<Pt> pole; pole.push_back(P(48, 78)); pole.push_back(P(48, 28)); polyline(pole, 2);
+    std::vector<Pt> flag; flag.push_back(P(48, 28)); flag.push_back(P(76, 40)); flag.push_back(P(48, 52)); polyline(flag, 3);
+}
+void hudManeuver(int type, bool hasAngle, long long angle) {
+    switch (type) {
+        case 3: case 5: hudTurn(-45); break;                // keep / slight left
+        case 4: case 6: hudTurn(45); break;                 // keep / slight right
+        case 7: hudTurn(-90); break;                        // turn left
+        case 8: hudTurn(90); break;                         // turn right
+        case 9: hudTurn(-135); break;                       // sharp left
+        case 10: hudTurn(135); break;                       // sharp right
+        case 11: hudUTurn(true); break;
+        case 12: hudUTurn(false); break;
+        case 13: case 15: case 17: case 19: case 21: case 23: case 25: case 27: hudTurn(-35); break;
+        case 14: case 16: case 18: case 20: case 22: case 24: case 26: case 28: hudTurn(35); break;
+        case 29: case 30: case 31: case 32: case 33: case 34: case 35: case 43: case 44: case 45: case 46: {
+            double exitDeg = hasAngle ? 180.0 - (double)angle : 0.0;   // as the 6WB drawing: counter-clockwise roundabouts
+            if (type == 32 || type == 33 || type == 43 || type == 44) exitDeg = hasAngle ? (double)angle - 180.0 : 0.0;
+            hudRoundabout(exitDeg);
+            break;
+        }
+        case 39: case 40: case 41: case 42: hudDestination(); break;
+        default: hudTurn(0); break;                         // straight, depart, name change, unknown
+    }
+}
+struct HudState { bool shown; int drawn; long long angle; std::string street, dist, unit; int bar; long long keep; };
+HudState g_hs = { false, -1000, -999, "\x01", "\x01", "\x01", -1, 0 };
+void hudHide() {
+    clearInst(g_h.icon); text(g_h.street, ""); text(g_h.dist, ""); text(g_h.unit, "");
+    visible(g_h.icon, false); visible(g_h.dist, false); visible(g_h.unit, false); visible(kHudBar, false); visible(g_h.frame, false);
+    g_hs.shown = false; g_hs.bar = -1;
+}
+// one pass of the main loop in HUD mode: want = the phone guides and the iDrive navigation does not
+void hudStep(bool want, bool bmw, const Nav& n) {
+    if (want && !g_hs.shown) {
+        printf("[cluster] HUD show (navigation active)\n");
+        visible(g_h.frame, true); usleep(80000);                       // the panel first, then the texts (NBT-AAD order)
+        visible(g_h.dist, true); visible(g_h.unit, true); visible(g_h.icon, true);
+        g_hs.shown = true; g_hs.bar = -1; g_hs.keep = nowMs(); g_hs.drawn = -1000; g_hs.angle = -999; g_hs.street = g_hs.dist = g_hs.unit = "\x01";
+    }
+    if (want && g_hs.shown) {
+        const long long ang = n.hasAngle ? n.angle : -999;
+        if (n.type != g_hs.drawn || ang != g_hs.angle) {
+            printf("[cluster] HUD arrow: type %d (%lld m)\n", n.type, n.dist);
+            clearInst(g_h.icon); g_inst = g_h.icon; g_item = 0x80;
+            colour(g_h.icon, kHudColour);
+            hudManeuver(n.type, n.hasAngle, n.angle);
+            g_hs.drawn = n.type; g_hs.angle = ang;
+        }
+        if (nowMs() - g_hs.keep > 5000) { visible(g_h.frame, true); g_hs.keep = nowMs(); }   // the panel goes off by itself: put it on again
+        // the HUD shows the start of a long name in big letters and drops the rest, so "A / B" ended in "/" (biofotis, car
+        // 2026-11-30): only the first name
+        std::string road = n.road;
+        const size_t slash = road.find(" / ");
+        if (slash != std::string::npos && slash > 0) road.erase(slash);
+        const std::string street = ctext::street(road, kHudStreetMax);
+        std::string dist = n.distText;
+        if ((dist.empty() || dist == "0") && n.dist > 0) dist = distFromMeters(n.dist, n.unit);   // the phone's text is "0" at times
+        for (size_t i = 0; i < dist.size(); ++i) if (dist[i] == ',') dist[i] = '.';   // the big font has no comma
+        if (dist.size() > 5) dist = dist.substr(0, 5);
+        const std::string unit = unitText(n.unit);
+        if (street != g_hs.street) { streetText(g_h.street, street); g_hs.street = street; }
+        if (dist != g_hs.dist) { text(g_h.dist, dist); g_hs.dist = dist; }
+        if (unit != g_hs.unit) { text(g_h.unit, unit); g_hs.unit = unit; }
+        if (n.dist >= 0 && n.dist < kNear) {                                   // distance bar: counts down over the last kNear metres
+            const int v = (int)(n.dist * 255 / kNear);
+            if (g_hs.bar < 0 || abs(v - g_hs.bar) >= 4) {
+                std::vector<uint8_t> b; put16(b, kHudBar); b.push_back(0); b.push_back(0); b.push_back(0); b.push_back((uint8_t)v); b.push_back(2);
+                send(0x227, b);
+                if (g_hs.bar < 0) visible(kHudBar, true);
+                g_hs.bar = v;
+            }
+        } else if (g_hs.bar >= 0) { visible(kHudBar, false); g_hs.bar = -1; }
+    }
+    if (!want && g_hs.shown) {
+        if (!bmw) { printf("[cluster] HUD hide\n"); hudHide(); }
+        else { printf("[cluster] handing the HUD to the iDrive navigation\n"); g_hs.shown = false; }
+    }
 }
 
 // ---- road shields as bitmaps ------------------------------------------------------------------------------------------
@@ -640,6 +779,7 @@ int main(int argc, char** argv) {
         if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atol(argv[++i]);
         else if (!strcmp(argv[i], "--6wa")) forceCluster = 1;
         else if (!strcmp(argv[i], "--6wb")) forceCluster = 2;
+        else if (!strcmp(argv[i], "--topframe-hud")) g_topHud = true;
         else if (!strcmp(argv[i], "--6wa-hud")) g_hud = true;   // 6WA: mirror the arrow into the HUD buffers 0x07/0x08
         else if (!strcmp(argv[i], "--hud") && i + 1 < argc) {    // --hud S,CX,CY  e.g. --hud 0.63,60,51 (tuning on the car)
             double s = 0, cx = 0, cy = 0;
@@ -666,7 +806,7 @@ int main(int argc, char** argv) {
     printf("[cluster] v2 up, own device 0x%04X\n", g_most.deviceId());
     if (forceCluster == 1) { g_6wa = true; printf("[cluster] forced 6WA\n"); }
     else if (forceCluster == 2) { g_6wa = false; printf("[cluster] forced 6WB\n"); }
-    else detectCluster();
+    else if (!g_topHud) detectCluster();
     if (g_6wa) printf("[cluster] 6WA HUD mirror %s (scale %.2f, centre %.0f,%.0f)\n", g_hud ? "on" : "off", g_hudScale, g_hudCx, g_hudCy);
     if (doBench) { bench(); fflush(stdout); _exit(0); }
     if (doBench2) { bench2(); fflush(stdout); _exit(0); }
@@ -731,6 +871,7 @@ int main(int argc, char** argv) {
         const bool bmw = t < g_bmwUntil;
         if (g_bmwResults != lastBmw) { if (!bmw || shown) printf("[cluster] iDrive navigation draws: yielding\n"); lastBmw = g_bmwResults; }
         const bool want = !bmw && fresh && (n.status == 1 || n.status == 3) && (demo || aaRunning());
+        if (g_topHud) { hudStep(want, bmw, n); usleep(250000); continue; }
         if (want && !shown) {
             printf("[cluster] show (%s navigation active)\n", g_6wa ? "6WA" : "6WB");
             if (g_6wa) {
@@ -847,6 +988,7 @@ int main(int argc, char** argv) {
         }
         usleep(250000);
     }
+    if (g_topHud && g_hs.shown && !(nowMs() < g_bmwUntil)) { hudHide(); usleep(300000); }
     if (shown && !(nowMs() < g_bmwUntil)) {
         if (g_6wa) {
             visible(k6waDist, false); visible(k6waUnit, false);

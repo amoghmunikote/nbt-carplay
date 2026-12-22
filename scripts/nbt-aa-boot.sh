@@ -154,6 +154,10 @@ if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
   # 6WA or 6WB is asked at the start; touch $P/cluster-6wa or $P/cluster-6wb to skip the question. A 6WA with a HUD:
   # touch $P/hud-6wa to draw the arrow into the HUD too (not yet tried in a car; a line "S,CX,CY" in it sets the geometry)
   CA=
+  # Head-up display: the guidance goes into the HUD's own elements (6WA extended with HUD), and the cluster is left
+  # alone. For a 6WB / FPK cluster, or to draw into the cluster instead: touch $P/hud-off
+  TF=--topframe-hud
+  test -e $P/hud-off && TF=
   test -e $P/cluster-6wa && CA=--6wa
   test -e $P/cluster-6wb && CA=--6wb
   HA=
@@ -163,9 +167,9 @@ if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
     read HG < $P/hud-6wa
   fi
   if test -n "$HG"; then
-    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA --hud "$HG" </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
+    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF --hud "$HG" </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
   else
-    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $HA </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
+    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF $HA </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
   fi
   echo 'cluster guidance started'
 fi
