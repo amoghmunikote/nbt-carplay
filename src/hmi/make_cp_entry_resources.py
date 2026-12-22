@@ -16,11 +16,11 @@ for name in ('NbtAppleCarplay.xml', 'NbtAppleCarplay.manifest'):
 # keep every line short: the page shows about 25 characters per line (car 2026-11-08)
 GERMAN = {
     1: 'Apple CarPlay',
-    2: 'Telefon per USB verbinden',
+    2: 'Telefon: Bluetooth an',
     3: 'Kein Telefon verbunden',
     4: 'Wird gestartet ...',
     5: 'Geraet verbunden',   # session running (back since 2026-12-04, user; a space 2026-11-30 to 12-04)
-    6: 'Telefon neu anstecken',
+    6: 'Telefon neu verbinden',
     7: 'Geraet nicht unterstuetzt',
     8: 'Dienst laeuft nicht',
     9: 'Nur das Telefon anstecken',
@@ -29,7 +29,7 @@ GERMAN = {
     12: 'Full width',
     13: 'Tipp: 16:9 + Split-Screen',
     14: 'Breitbild: etwas weicher',
-    15: 'Wechsel: Telefon abziehen',
+    15: 'Wechsel: Telefon trennen',
     16: 'Split screen (aktiv)',
     17: 'Full width (aktiv)',
     18: 'Bildmodus gespeichert',
@@ -106,7 +106,7 @@ GERMAN = {
 }
 ENGLISH = {
     1: 'Apple CarPlay',
-    2: 'Connect phone via USB',
+    2: 'Connect via Bluetooth',
     3: 'No phone connected',
     4: 'Starting ...',
     5: 'Device connected',   # session running (back since 2026-12-04, user)
@@ -119,7 +119,7 @@ ENGLISH = {
     12: 'Full width',
     13: 'Tip: 16:9 + split screen',
     14: 'Widescreen: a bit softer',
-    15: 'To switch: unplug phone',
+    15: 'To switch: disconnect',
     16: 'Split screen (active)',
     17: 'Full width (active)',
     18: 'Picture mode saved',

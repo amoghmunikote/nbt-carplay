@@ -1,4 +1,4 @@
-/* The link between nbt_wifi (the access point on the USB Wi-Fi stick) and nbt_carplay (lwIP, AirPlay): a stream
+/* The link between nbt_wifi (the access point on the head unit's Wi-Fi module) and nbt_carplay (lwIP, AirPlay): a stream
  * socket (AF_UNIX) at WIFI_LINK_PATH, nbt_wifi listening, records both ways (docs/WIRELESS-LOCAL-WIFI.md).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
@@ -13,11 +13,8 @@
 #define WIFI_LINK_PATH "/fs/ram3/nbt-cp-native/wifi.sock"
 #define WIFI_LINK_HELLO "nbt-wifi-link 1"
 /* while the access point is up (nbt_wifi, 0600, RAM): "ssid ...", "passphrase ...", "channel N", "bssid aa:..",
- * one per line; wired nbt_carplay offers that network to the iPhone ("set up over the cable") */
+ * one per line, for nbt_btlink */
 #define WIFI_AP_FILE "/fs/ram3/nbt-wifi-ap"
-/* the same, kept on flash (rewritten only when it changes): the car has one USB port, so the wired session that offers
- * the network usually runs without the stick (user 2026-12-14) */
-#define WIFI_AP_KEPT "/var/opt/hmi/data/rw/NbtAppleCarplayRT/wifi.ap"
 #define WL_MAX 2048   /* the largest payload */
 
 enum {
@@ -29,7 +26,7 @@ enum {
     WL_STA_JOINED = 6,     /* the station's MAC address (6 bytes): associated and through WPA2 */
     WL_STA_LEFT = 7,       /* the station's MAC address (6), the reason (2, big endian) */
     WL_LEASE = 8,          /* DHCP: the station's MAC address (6), its IPv4 address (4) */
-    WL_BEACONS = 9         /* nbt_carplay -> nbt_wifi: beacons off for N seconds (2, big endian; 0 = on again) */
+    WL_BEACONS = 9         /* not used: the module makes its own beacons */
 };
 enum { WL_DOWN_STOP = 0, WL_DOWN_UNPLUGGED = 1, WL_DOWN_ERROR = 2 };
 

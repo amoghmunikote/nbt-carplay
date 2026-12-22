@@ -217,7 +217,7 @@
       <!-- textModel 759: the title of iDrive's option panel (CarPlay; without it the panel said "CD/DVD") -->
       <terminalUI action="726" id="13" textModel="759">
         <components>
-          <label id="41" model="761" text="                              Connect phone via USB"/>
+          <label id="41" model="761" text="                              Connect via Bluetooth"/>
           <!-- the session's stage (user 2026-12-07, English only, free text): in place of label 41 on two lines while a
                session is being set up (native_service and nbt_carplay write /fs/ram3/nbt-cp-step); the
                second line stays empty otherwise (plugin) -->

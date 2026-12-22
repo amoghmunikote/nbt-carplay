@@ -35,7 +35,7 @@
 
 #define PATH "/dev/IAP1"
 
-static const char* g_allow[16] = {"nbt_carplay_wl"};
+static const char* g_allow[16] = {"nbt_carplay"};
 static unsigned g_nallow = 1;
 static volatile int g_stop;
 static unsigned long g_refused, g_passed, g_unnamed;

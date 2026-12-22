@@ -72,7 +72,7 @@ if test -e $R/service.lock; then
   esac
   if kill -0 $pid 2>/dev/null; then echo "service already running (lock, pid $pid)"; exit 0; fi
   echo "service.lock left by native_service pid $pid, which is gone: its programs stopped, the lock removed"
-  slay -f -Q nbt_carplay nbt_carplay_wl nbt_wifi nbt_btlink nbt_iapgate nbt_knob accessory_window 2>/dev/null
+  slay -f -Q nbt_carplay nbt_wifi nbt_btlink nbt_iapgate nbt_knob accessory_window 2>/dev/null
   sleep 1
   rm -f $R/service.lock
 fi
@@ -107,20 +107,16 @@ if test -f $S/nbt_decoder; then
   test -f $P/decoder.delay && cp $P/decoder.delay $R/decoder.delay   # seconds after "MARKER HMIReady" at boot (default 2)
   echo "video: nbt_decoder (`test -e $R/decoder.60fps && echo 60 || echo 30` fps)"
 fi
-# CarPlay: with nbt_carplay installed, an iPhone gets CarPlay through that decoder and window.
-# touch $P/carplay.off = Apple devices left alone.
-rm -f $R/nbt_carplay
+# CarPlay (wireless only): nbt_carplay, the access point on the car's own Wi-Fi module (nbt_wifi) and the car's Bluetooth
+# (nbt_btlink, nbt_iapgate). touch $P/carplay.off = no CarPlay. $P/key.inside: which key search values mean "the key is in
+# the car" (src/service/car_guard.h); read at every service start.
+rm -f $R/nbt_carplay $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate $R/key.inside
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
-  cp $S/nbt_carplay $R/nbt_carplay && chmod 700 $R/nbt_carplay && echo "CarPlay: nbt_carplay"
-fi
-# Wireless CarPlay over the USB Wi-Fi stick (TL-WN725N), used while the stick is plugged in.
-# touch $P/wireless.off = the stick is ignored.
-rm -f $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate
-if test -x $R/nbt_carplay -a ! -e $P/wireless.off -a -f $S/nbt_carplay_wl; then
-  for f in nbt_carplay_wl nbt_wifi nbt_btlink nbt_iapgate; do
+  for f in nbt_carplay nbt_wifi nbt_btlink nbt_iapgate; do
     test -f $S/$f && cp $S/$f $R/$f && chmod 700 $R/$f
   done
-  echo "CarPlay: wireless with the Wi-Fi stick"
+  test -f $P/key.inside && cp $P/key.inside $R/key.inside
+  echo "CarPlay: wireless with the car's own Wi-Fi"
 fi
 # picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
 rm -f $R/split800

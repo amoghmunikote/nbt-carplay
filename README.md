@@ -2,8 +2,8 @@
 
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%20%2B%20GPL--3.0-blue)](LICENSE)
 
-CarPlay on the original BMW NBT, iDrive 4 (F-series, 2013–2016). Plug the phone into the car's USB port and it
-shows up on the iDrive screen, with sound through the car's speakers and the iDrive controller to drive it.
+CarPlay on the original BMW NBT, iDrive 4 (F-series, 2013–2016). The iPhone
+connects by itself, wirelessly, over the car's own Bluetooth and Wi-Fi, with sound through the car's speakers and the iDrive controller to drive it.
 
 [![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white)](#install)
 
@@ -11,7 +11,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 
 | | |
 |---|---|
-| **Phones** | iPhone, over a USB cable, or wirelessly with a TP-Link TL-WN725N stick (this branch) |
+| **Phones** | iPhone, wireless only (this branch, `inbuilt-wireless`); a cable just charges it |
 | **Picture** | Full screen, 1280×480, up to 60 fps |
 | **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
@@ -26,19 +26,36 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Night mode** | Dark maps with the headlights on |
 | **Car GPS** | Off by default (**Settings** → **Advanced** → **Use the car's GPS in CarPlay**, then reboot). The iPhone gets the car's position and speed, and estimates from the wheels and turn rate where there is no GPS signal. Not tried in this fork in a car |
 | **Parking sensors** | Steps aside for the parking view and comes back after |
-| **Reconnecting** | Comes back by itself after unplugging the phone or restarting the car |
+| **Reconnecting** | Comes back by itself when the phone is in reach again or the car restarts |
 
 ## Wireless CarPlay
 
-Needs a TP-Link TL-WN725N (USB ID `0bda:8179`, 2.4 GHz). Plug it into the car's USB port and pair the iPhone with the car's
-Bluetooth as for calls. With the stick in and no iPhone on a cable, the head unit makes a Wi-Fi network, hands the iPhone
-its name and password over Bluetooth and starts CarPlay. There is no menu for it yet: any paired iPhone is used.
-`touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/wireless.off` ignores the stick. Logs: `wifi.log`, `btlink.log`,
-`iapgate.log`, `carplay-N.log`.
+Nothing to plug in: the head unit's own Wi-Fi module makes the network (2.4 GHz). **The head unit needs a Wi-Fi antenna**:
+upstream measured good reception with one and poor reception without. Not tried in this fork in a car yet.
 
-The wireless program (`src/carplay-wireless/`), `src/wireless-bt/` and the access point (`src/wifi/`) come from
-[nbt-aacp](https://github.com/valinet/nbt-aacp) (branch `next`, a2c385d) and
-[nbt-wifi-8188eu](https://github.com/amoghmunikote/nbt-wifi-8188eu). Wired CarPlay does not use them.
+Pair the iPhone with the car's Bluetooth as for calls, and leave Wi-Fi on. The car hands the iPhone the network's name and
+password over Bluetooth and starts CarPlay; Bluetooth is needed for every start, not for the session itself. There is no
+menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.off` turns CarPlay off. Logs:
+`wifi.log`, `btlink.log`, `iapgate.log`, `carplay-N.log`.
+
+### When CarPlay may run
+
+The key is inside the car, **or** the car is on (ignition; auto start-stop counts as on).
+
+| | CarPlay |
+|---|---|
+| Car off, key not inside (also locked) | No; a running session ends after 3 s and the Wi-Fi goes off |
+| Car off, key inside | Yes, while the head unit is awake (**needs `key.inside`, below**) |
+| Car on, the key's battery empty | Yes |
+| Car on, key outside | Yes |
+
+BMW's software has a message for the key (`KeySearchState`, MOST 05/CDE, 7 bytes), but not what its values mean, and it
+is not known whether every car sends it. `nbt_knob` logs every change (`[Key]` in `knob.log`). Once a log shows the value
+with the key inside, put it into `/var/opt/hmi/data/rw/NbtAppleCarplayRT/key.inside`, one pattern a line, `..` for any
+byte (for example `02 .. .. .. .. .. ..`), and restart the service. Without that file CarPlay runs only with the car on.
+
+`src/carplay/`, `src/wireless-bt/` and `src/wifi/` come from [nbt-aacp](https://github.com/valinet/nbt-aacp) (branch
+`next`, a2c385d).
 
 ## Install
 
@@ -73,7 +90,7 @@ The wireless program (`src/carplay-wireless/`), `src/wireless-bt/` and the acces
 - [ ] **SSH root access to the NBT.** The stock unit doesn't allow it, so you need to unlock it once, for example with
   FeatureInstaller and a feature code (FC), or through the debug serial port
   ([upstream's guide](https://github.com/valinet/nbt-aacp/blob/main/docs/SSH-ACCESS-SERIAL.md)).
-- [ ] **A good quality USB cable that carries data**, plugged into the NBT's own USB port.
+- [ ] **A Wi-Fi antenna on the head unit** (see [Wireless CarPlay](#wireless-carplay)).
 
 ### Steps
 
@@ -96,13 +113,9 @@ The wireless program (`src/carplay-wireless/`), `src/wireless-bt/` and the acces
    also works, but not on every unit.
    - A new version is **not** checked for stability. If it makes iDrive crash at start, it is loaded again every
      time: keep a USB stick with a file `disable_carplay.txt` at hand, which switches this project off.
-6. **Plug in your phone and wait.** The CarPlay screen opens and shows on two lines what it's doing,
-   for example *waiting for the iPhone on USB* or *Tap Trust on the iPhone*. It's done when the phone's screen shows
-   up. If the CarPlay screen isn't there, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
-   - The **first** connection can take up to **3 minutes**: the NBT makes its security keys once, and an iPhone asks
-     whether to **Trust** the car (tap Trust and enter your code). After that it usually connects in 10–30 seconds.
-   - Keep the phone unlocked, and don't unplug or replug the cable while it's connecting, or it has to start over.
-   - Later, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
+6. **Pair the iPhone** with the car's Bluetooth, with Wi-Fi on, and wait with the ignition on. The CarPlay screen shows on
+   two lines what it's doing. If it isn't there, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
+   - If it gets stuck at the first connection, remove the pairing in the car and on the iPhone and pair again.
 
 **Updating:** build the new version and run its installer the same way. Your settings stay.
 

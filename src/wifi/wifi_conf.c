@@ -96,7 +96,7 @@ int wifi_conf_parse(const char* text, struct wifi_conf* c, char* err, unsigned e
         } else if (!strcmp(key, "channel")) {
             char* end = 0;
             const long ch = strcmp(val, "auto") ? strtol(val, &end, 10) : WIFI_DEFAULT_CHANNEL;
-            if ((end && *end) || !(ch == 36 || (ch >= 1 && ch <= 13))) {
+            if ((end && *end) || !(ch == WIFI_DEFAULT_CHANNEL || (ch >= 1 && ch <= 13))) {
                 snprintf(err, err_size, "line %u: channel: auto or 1..13", line);
                 return -1;
             }

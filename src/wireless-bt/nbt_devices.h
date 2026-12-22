@@ -167,7 +167,7 @@ static inline int nbt_bt_on(const char* dir, const char* addr)
 {
     (void)dir;
     (void)addr;
-    return 1;   /* this fork has no menu for the ticks yet: with the stick in, any paired iPhone */
+    return 1;   /* this fork has no menu for the ticks yet: any paired iPhone */
 }
 
 /* at least one phone is ticked for wireless */

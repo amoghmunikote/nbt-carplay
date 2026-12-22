@@ -333,80 +333,29 @@ LWIP = ["core/init.c", "core/def.c", "core/inet_chksum.c", "core/ip.c", "core/me
         "core/ipv6/ethip6.c", "core/ipv6/icmp6.c", "core/ipv6/inet6.c", "core/ipv6/ip6.c", "core/ipv6/ip6_addr.c",
         "core/ipv6/ip6_frag.c", "core/ipv6/mld6.c", "core/ipv6/nd6.c", "api/api_lib.c", "api/api_msg.c", "api/err.c",
         "api/netbuf.c", "api/sockets.c", "api/tcpip.c", "netif/ethernet.c"]
-# nbt_carplay's sources, under src/carplay; CARPLAY_FOLDERS is its include path (the headers are included by name)
-CARPLAY = ["core/nbt_carplay", "core/cp_util", "core/cp_input", "usb/cp_usb", "usb/cp_ncm", "usb/cp_net_lwip",
-           "usb/lwip_port/sys_arch", "iap2/cp_acp", "iap2/cp_lockdown", "iap2/cp_iap2", "iap2/cp_bplist",
-           "airplay/cp_crypto", *("airplay/cp_airplay" + part for part in ("", "_identity", "_tlv", "_wire", "_info", "_pairing",
-                                              "_events", "_timing", "_setup", "_control")), "airplay/cp_screen", "audio/cp_audio", "audio/cp_codec",
-           "audio/cp_mic", "phone/cp_tel", "phone/cp_callplan", "location/cp_location", "location/cp_dr",
-           "location/cp_loc_feed"]
-CARPLAY_FOLDERS = ["core", "usb", "usb/lwip_port", "iap2", "airplay", "audio", "phone", "location"]
-
-
-def carplay(b, tlsinc, tlslibs):
-    w = b.work
-    objects = w / "carplay-obj"
-    objects.mkdir(exist_ok=True)
-    lw = w / "lwip" / "src"
-    inc = ["-I" + p.as_posix() for p in (*(w / "src/carplay" / d for d in CARPLAY_FOLDERS), lw / "include",
-                                         w / "monocypher/src", w / "monocypher/src/optional")] + tlsinc
-    jobs = []
-    # third-party code without warnings; ours with
-    third = [lw / name for name in LWIP] + [w / "monocypher/src/monocypher.c",
-                                            w / "monocypher/src/optional/monocypher-ed25519.c"]
-    for c in third:
-        jobs.append((b.cc("-O2", "-w", "-Wc,-std=gnu99", *inc, "-c", c.as_posix(),
-                          "-o", (objects / (c.stem + ".o")).as_posix()), w))
-    for c in CARPLAY:
-        jobs.append((b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", *inc, "-c", c + ".c",
-                          "-o", (objects / ("cp-" + c.split("/")[-1] + ".o")).as_posix()), w / "src/carplay"))
-    ok = all(b.run_all(jobs))
-    # relative object names: one command line for a few hundred objects stays short
-    link = sorted("carplay-obj/" + p.name for p in objects.glob("*.o"))
-    if not (ok and b.run(b.cc(*link, *tlslibs, "-lusbdi", "-lm", "-o", (b.out / "nbt_carplay").as_posix()), w)):
-        b.say("SKIPPED: nbt_carplay did not compile (see build.log)")
-
-
-# nbt_wifi (src/wifi/): the access point on the USB Wi-Fi stick (TL-WN725N, RTL8188EUS). freebsd/ is FreeBSD's rtwn(4)
-# chip code, unchanged, with compat/ in place of its kernel headers; rtwn_r88eu.c drives it
-WIFI = ["nbt_wifi", "wifi_usb", "wifi_ap", "wifi_crypto", "wifi_dhcp", "wifi_link", "wifi_conf"]
-RTWN = ["if_rtwn_efuse", "if_rtwn_fw",
-        *("rtl8188e/r88e_" + n for n in ("init", "calib", "chan", "fw", "rf", "rom", "beacon", "tx")),
-        "rtl8188e/usb/r88eu_init",
-        *("rtl8192c/r92c_" + n for n in ("init", "calib", "chan", "rf", "llt", "rom", "beacon"))]
+# nbt_wifi (src/wifi/): the access point on the head unit's own Wi-Fi module
+WIFI = ["nbt_wifi", "wifi_onboard", "wifi_dhcp", "wifi_link", "wifi_conf"]
 
 
 def wifi(b, tlsinc, tlslibs):
-    src = b.work / "src" / "wifi"
-    objects = b.work / "wifi-obj"
-    objects.mkdir(exist_ok=True)
-    flags = ["-O2", "-Wc,-std=gnu99"]
-    chip = ["-Wc,-fcommon", "-Icompat", "-Ifreebsd", "-I."]
-    units = [("freebsd/dev/rtwn/" + n, chip) for n in RTWN]
-    units.append(("rtwn_r88eu", chip + ["-Wall"]))
-    units += [(n, ["-Wall", "-Wextra", "-I.", *tlsinc]) for n in WIFI]
-    jobs = [(b.cc(*flags, *extra, "-c", name + ".c", "-o", (objects / (name.split("/")[-1] + ".o")).as_posix()), src)
-            for name, extra in units]
-    ok = all(b.run_all(jobs))
-    link = sorted("wifi-obj/" + p.name for p in objects.glob("*.o"))
-    if not (ok and b.run(b.cc(*link, tlslibs[-1], "-lusbdi", "-lsocket", "-o", (b.out / "nbt_wifi").as_posix()), b.work)):
+    if not b.run(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", "-I.", *tlsinc, *(n + ".c" for n in WIFI),
+                      tlslibs[-1], "-lsocket", "-o", (b.out / "nbt_wifi").as_posix()), b.work / "src" / "wifi"):
         b.say("SKIPPED: nbt_wifi did not compile (see build.log)")
 
 
-# nbt_carplay_wl (src/carplay-wireless/): upstream nbt-aacp's CarPlay with its wireless modes, run instead of
-# nbt_carplay while the USB Wi-Fi stick is in; the wired path does not use it
-CARPLAY_WL = ["nbt_carplay", "cp_util", "cp_acp", "cp_usb", "cp_lockdown", "cp_iap2", "cp_ncm", "cp_net_lwip",
-              "cp_bplist", "cp_crypto", "cp_airplay", "cp_screen", "cp_alt", "cp_audio", "cp_codec", "cp_mic",
-              "cp_input", "cp_tel", "cp_callplan", "lwip_port/sys_arch", "cp_location", "cp_dr", "cp_loc_feed",
-              "cp_wifi", "cp_bt", "cp_mdns", "cp_mdns_msg", "cp_web", "../wifi/wifi_link"]
+# nbt_carplay (src/carplay/): upstream nbt-aacp's CarPlay, wireless only
+CARPLAY = ["nbt_carplay", "cp_util", "cp_acp", "cp_iap2", "cp_net_lwip", "cp_bplist", "cp_crypto", "cp_airplay",
+           "cp_screen", "cp_alt", "cp_audio", "cp_codec", "cp_mic", "cp_input", "cp_tel", "cp_callplan",
+           "lwip_port/sys_arch", "cp_location", "cp_dr", "cp_loc_feed", "cp_wifi", "cp_bt", "cp_mdns", "cp_mdns_msg",
+           "cp_web", "../wifi/wifi_link"]
 LWIP_IPV4 = ["core/ipv4/etharp.c", "core/ipv4/icmp.c", "core/ipv4/ip4.c", "core/ipv4/ip4_addr.c",
              "core/ipv4/ip4_frag.c"]
 
 
-def carplay_wireless(b, tlsinc, tlslibs):
+def carplay(b, tlsinc, tlslibs):
     w = b.work
-    src = w / "src" / "carplay-wireless"
-    objects = w / "carplay-wl-obj"
+    src = w / "src" / "carplay"
+    objects = w / "carplay-obj"
     objects.mkdir(exist_ok=True)
     lw = w / "lwip" / "src"
     inc = ["-I" + p.as_posix() for p in (src, src / "lwip_port", lw / "include", w / "monocypher/src",
@@ -435,13 +384,12 @@ def carplay_wireless(b, tlsinc, tlslibs):
             "-I" + (w / "faad2/libfaad").as_posix()]
     for c in sorted((w / "faad2" / "libfaad").glob("*.c")):
         unit(faad, c.as_posix(), "faad-" + c.stem)
-    for c in CARPLAY_WL:   # without CP_ALT: no AltScreen
+    for c in CARPLAY:   # without CP_ALT: no AltScreen
         unit([*own, "-Wall", "-Wextra", *inc], c + ".c", "cp-" + c.split("/")[-1])
     ok = all(b.run_all(jobs))
-    link = sorted("carplay-wl-obj/" + p.name for p in objects.glob("*.o"))
-    if not (ok and b.run(b.cc(*link, *tlslibs, "-lusbdi", "-lsocket", "-lm", "-o",
-                              (b.out / "nbt_carplay_wl").as_posix()), w)):
-        b.say("SKIPPED: nbt_carplay_wl did not compile (see build.log)")
+    link = sorted("carplay-obj/" + p.name for p in objects.glob("*.o"))
+    if not (ok and b.run(b.cc(*link, *tlslibs, "-lsocket", "-lm", "-o", (b.out / "nbt_carplay").as_posix()), w)):
+        b.say("SKIPPED: nbt_carplay did not compile (see build.log)")
 
 
 def build(work, out, hmi_libs, log_path, jobs=None):
@@ -483,8 +431,8 @@ def compile_all(b, work, out, hmi_libs):
                 (b.cxx(inc, "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), cluster)])
 
     b.section("libnbt_a2i_shim.so (CarPlay calls in the car's call audio, loaded into natp by a2i-shim.sh)")
-    if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "-I../phone", "-I../core", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),
-                 w / "src/carplay/audio"):
+    if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),
+                 w / "src/carplay"):
         b.say("SKIPPED: libnbt_a2i_shim.so did not compile (see above)")
 
     b.section("nbt_decoder (decoder mode: FFmpeg 2.8.22 H.264 decoder + the car's video interface)")
@@ -515,25 +463,19 @@ def compile_all(b, work, out, hmi_libs):
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/hmi/reboot")
 
-    b.section("nbt_wifi (wireless CarPlay: the access point on the USB Wi-Fi stick)")
+    b.section("nbt_wifi (the access point on the car's own Wi-Fi module)")
     wifi(b, tlsinc, tlslibs)
-
-    b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS)")
-    if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src")):
-        b.say("SKIPPED: no lwIP / Monocypher sources (build_all.py could not get them)")
-    else:
-        carplay(b, tlsinc, tlslibs)
 
     b.section("nbt_iapgate, nbt_btlink (wireless CarPlay: the iPhone over the car's Bluetooth)")
     bt = w / "src/wireless-bt"
     b.must_all([(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", "nbt_iapgate.c", "-o", o("nbt_iapgate")), bt),
                 (b.cc("-O2", "-Wall", "-Wc,-std=gnu99", "nbt_btlink.c", "aa_bt.c", "-o", o("nbt_btlink")), bt)])
 
-    b.section("nbt_carplay_wl (wireless CarPlay: Opus, FAAD2, lwIP with IPv4)")
+    b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS, Opus, FAAD2)")
     if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src", "opus/celt", "faad2/libfaad")):
-        b.say("SKIPPED: nbt_carplay_wl, a source library is missing (build_all.py could not get it)")
+        b.say("SKIPPED: nbt_carplay, a source library is missing (build_all.py could not get it)")
     else:
-        carplay_wireless(b, tlsinc, tlslibs)
+        carplay(b, tlsinc, tlslibs)
 
     built = sorted(p.name for p in out.iterdir() if p.is_file())
     b.say_times()
