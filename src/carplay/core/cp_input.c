@@ -9,7 +9,7 @@
  *   push (23) -> knob select held while pressed; BACK (4) -> knob back; HOME (3) -> knob home
  *   media keys: PLAY_PAUSE 85, PLAY 126, PAUSE 127, NEXT 87, PREVIOUS 88 -> the media HID (1 play, 2 pause,
  *   3 play/pause, 4 next, 5 previous; then 0)
- *   voice (84, the long press of the steering wheel button) -> Siri
+ *   voice (84, the steering wheel button while CarPlay is on screen) -> Siri
  *   phone button (79, HEADSETHOOK) -> the telephony HID (then 0): hook switch while a call
  *   rings or is held (answer / resume), drop while one is dialled or active (end); without a call nothing.
  *   Not while the car's own telephone has the call (nbt_knob: /fs/ram3/nbt-cp-car-call while its call connection is up):

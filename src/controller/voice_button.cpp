@@ -9,7 +9,8 @@ namespace knob {
 // phone (PLAY_PAUSE), and it plays again when the dialog is over: when CarPlay's source, muted by the dialog's
 // interrupting connection (state 04 in the 100E table), plays again (state 00). If the source is not muted within 4 s
 // of the press, the dialog did not take the sound and the phone plays again then. Leaving CarPlay's source in the
-// meantime drops the resume. A long press is the Google Assistant (CcsInput, NBT_PTT_ASSISTANT): nothing here.
+// meantime drops the resume. A long press stays
+// with iDrive: nothing here.
 // Calls (pause on a call made / answered in iDrive, play again after it). Car 2026-11-20: a call
 // does not mute CarPlay's source with state 04; it adds connection 090 to the 100E table (00 f6 01 00 90 01, then
 // 00 f6 00 00 90 00). While 090 (or 093, the second phone's in the same category: a guess) is in the table, the
@@ -71,13 +72,14 @@ void onVoiceButton(const nbt::most::View& m) {
     }
     if ((v != 0 && v != 3) || !g_voiceHeld) return; // 2 ignored; a release copy after the first one
     g_voiceHeld = false;
-    if (v == 3 || t - g_voiceDownMs >= 750) return; // cancelled, or a long press (the Assistant)
-    if (g_voiceSiri) {                             // CarPlay ducks its own music for Siri: no pause from us
-        printf("[Voice] short press: Siri\n");
+    if (v == 3) return;                            // cancelled
+    if (g_voiceSiri) {                             // however long it was held; CarPlay ducks its own music: no pause
+        printf("[Voice] press: Siri\n");
         wheelKeyLine(nbt::CPK_SEARCH, 1, "VOICE_SIRI");
         wheelKeyLine(nbt::CPK_SEARCH, 0, "VOICE_SIRI");
         return;
     }
+    if (t - g_voiceDownMs >= 750) return;          // held: iDrive's long press, no dialog to pause for
     const int st = mediaState();
     pthread_mutex_lock(&g_voiceMx);
     if (g_voicePaused || !sessionRunning() || g_lastSource != (int)g_auxSource || st != 2) {

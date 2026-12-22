@@ -837,10 +837,6 @@ int main(int argc, char** argv)
     unlink(NBT_RAM_PHONECALL);   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
     if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
         char* args[] = {"./nbt_knob", 0};
-        /* steering-wheel voice button: a long press starts Siri while CarPlay is on screen; a short press stays with
-         * BMW's voice control.
-         * NBT_PTT_ASSISTANT=0 leaves the long press to iDrive too. */
-        setenv("NBT_PTT_ASSISTANT", "1", 0);
         setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
         knob = spawn(args, 0, "knob.log");
     }

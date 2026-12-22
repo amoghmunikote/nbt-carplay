@@ -56,8 +56,8 @@
       <!-- "Resume playback when coming back" (Settings, user 2026-12-08): on by default, flag resume-back-off when
            unticked, used by nbt_knob when returning to CarPlay if it was playing when we left it -->
       <raAction id="1108"/>
-      <!-- "Hold voice button for Siri / Google Assistant" (Advanced, 2026-12-06): on by default, flag voice-off when
-           unticked, used by nbt_knob at each long press; its text by the phone (model 908) -->
+      <!-- "Voice button starts Siri in CarPlay" (Advanced): on by default, flag voice-off when
+           unticked, used by nbt_knob; its text by the phone (model 908) -->
       <raAction id="906"/>
       <!-- the selection pages (Advanced, 2026-12-06): a row opens its page (46, 48, 49); a page's radiobuttons are
            raActions, the plugin keeps one ticked, writes the package file (none for the default) and goes back to Advanced -->
