@@ -4,9 +4,10 @@
  * media service and the HMI are never signalled.
  *
  * What it does, in a loop for as long as it runs:
- *   1. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
- *   2. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the car's Wi-Fi module)
- *   3. run one nbt_carplay session, until the iPhone goes or the session fails
+ *   1. wait for the USB Wi-Fi stick (TP-Link TL-WN725N); without it there is no CarPlay
+ *   2. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
+ *   3. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the stick)
+ *   4. run one nbt_carplay session, until the iPhone goes, the stick is unplugged or the session fails
  * nbt_knob (iDrive controller) runs for the whole service life. A cable only charges the iPhone
  * (accessory_window keeps iDrive's own iPod driver off it).
  *
@@ -524,9 +525,41 @@ static void drive_side(void)
 
 /* ---- wireless CarPlay ----------------------------------------------------------------------------------------------- */
 
-/* nbt_iapgate (keeps iDrive's iPod driver off the iPhone's Bluetooth channel /dev/IAP1; first, so that driver never gets
- * it), nbt_btlink (opens that channel) and nbt_wifi (the access point, which outlives the sessions) run for the whole
- * service life. A program that ended is started again after 10 s. */
+/* The USB Wi-Fi stick (nbt_wifi.c, WUSB_IDS). BMW's media launcher (vdev-medialaunch) resets a USB device it does not know
+ * 2 to 3 s after it appears (upstream nbt-aacp, in a car): the stick is left alone till then, so the reset does not fall
+ * into the loading of its firmware. */
+#define STICK_VENDOR 0x0bda
+#define STICK_PRODUCT 0x8179
+#define STICK_SETTLE_MS 6000
+static long long g_stick_since;   /* when it was first seen, 0 = not plugged in */
+
+/* asks the QNX "usb" tool; 1: the stick is plugged in and has settled */
+static int stick_ready(void)
+{
+    FILE* f = popen("LD_LIBRARY_PATH=/lib:/usr/lib:/opt/sys/lib usb", "r");
+    char line[256];
+    unsigned vendor = 0, x;
+    int there = 0;
+    if (!f)
+        return 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "Device Address : %u", &x) == 1)
+            vendor = 0;
+        else if (sscanf(line, "Vendor : 0x%x", &x) == 1)
+            vendor = x;
+        else if (sscanf(line, "Product : 0x%x", &x) == 1 && vendor == STICK_VENDOR && x == STICK_PRODUCT)
+            there = 1;
+    }
+    pclose(f);
+    if (there && !g_stick_since)
+        printf("[native] the Wi-Fi stick is plugged in\n");
+    g_stick_since = !there ? 0 : g_stick_since ? g_stick_since : ms();
+    return there && ms() - g_stick_since >= STICK_SETTLE_MS;
+}
+
+/* The programs that run while the stick is plugged in: nbt_iapgate (keeps iDrive's iPod driver off the iPhone's Bluetooth
+ * channel /dev/IAP1; first, so that driver never gets it), nbt_btlink (opens that channel), nbt_wifi (the access point,
+ * which outlives the sessions). A program that ended is started again after 10 s. */
 static Child g_iapgate, g_btlink, g_wifi;
 
 static void wireless_up(void)
@@ -551,13 +584,16 @@ static void wireless_up(void)
     }
 }
 
-static void wifi_down(const char* why)
+static void wireless_down(const char* why)
 {
-    if (!alive(&g_wifi))
+    if (!alive(&g_iapgate) && !alive(&g_btlink) && !alive(&g_wifi))
         return;
-    printf("[native] wireless: the access point off (%s)\n", why);
+    printf("[native] wireless: stopped (%s)\n", why);
+    end(&g_btlink);   /* closes the phone's channel first; the gate last, it keeps BMW's iPod driver out until then */
     end(&g_wifi);
+    end(&g_iapgate);
     unlink(NBT_RAM_WIFI_SOCKET);
+    unlink(NBT_RAM_BT_WAIT);
 }
 
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
@@ -693,7 +729,7 @@ int main(int argc, char** argv)
 
     able = dmode && access("nbt_carplay", X_OK) == 0 && access("nbt_wifi", X_OK) == 0 &&
            access("nbt_iapgate", X_OK) == 0 && access("nbt_btlink", X_OK) == 0;
-    printf("[native] %s\n", able ? "CarPlay: wireless, over the car's own Wi-Fi and Bluetooth"
+    printf("[native] %s\n", able ? "CarPlay: wireless, with the TP-Link TL-WN725N plugged in"
                                  : "no CarPlay: carplay.off is set or a program is missing");
 
     /* ---- processes that run for the whole service life ---- */
@@ -746,11 +782,19 @@ int main(int argc, char** argv)
 
     /* ---- one CarPlay session per loop pass ---- */
     while (!stopping) {
+        long long next_look;
         char* args[8];
         int na = 0, waited = 0, up = 0, was_up = 0;
         char cpname[40];
         g_phone_present = 0;
         if (!able) {
+            report("waiting_for_phone", session);
+            sleep(1);
+            continue;
+        }
+        if (!stick_ready()) {
+            if (!g_stick_since)
+                wireless_down("no Wi-Fi stick");
             report("waiting_for_phone", session);
             sleep(1);
             continue;
@@ -787,6 +831,7 @@ int main(int argc, char** argv)
         /* "running" (the other programs then treat CarPlay as active) only once an iPhone has come: nbt_carplay has its
          * BT_WAIT file there while it waits for one */
         report("connecting", session);
+        next_look = ms() + 2000;
         while (!stopping && alive(&carplay) && alive(&ndec)) {
             const int waits = access(NBT_RAM_BT_WAIT, F_OK) == 0;
             waited |= waits;
@@ -797,6 +842,11 @@ int main(int argc, char** argv)
                 report(up ? "running" : "connecting", session);
             }
             keep_reported(session);
+            if (ms() >= next_look) {
+                if (!stick_ready())
+                    break;   /* unplugged */
+                next_look = ms() + 2000;
+            }
             wireless_up();
             usleep(200000);
         }
@@ -814,9 +864,7 @@ int main(int argc, char** argv)
 
 done:
     end(&carplay);
-    end(&g_btlink);   /* closes the phone's channel first; the gate last, it keeps BMW's iPod driver out until then */
-    wifi_down("the service stops");
-    end(&g_iapgate);
+    wireless_down("the service stops");
     /* nbt_decoder stays for the next service run (keep_decoder) */
     if (dmode && alive(&ndec))
         kept = 1;

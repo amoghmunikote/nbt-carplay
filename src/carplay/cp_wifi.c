@@ -1,4 +1,4 @@
-/* nbt_carplay, local wireless mode (docs/WIRELESS-LOCAL-WIFI.md): the lwIP interface on the car's Wi-Fi network,
+/* nbt_carplay, local wireless mode (docs/WIRELESS-LOCAL-WIFI.md): the lwIP interface on the USB Wi-Fi stick's network,
  * through nbt_wifi's socket (src/wifi/wifi_link.h): Ethernet frames both ways, the access point's data (SSID,
  * passphrase, channel, BSSID, our address 192.168.105.1/24).
  * SPDX-License-Identifier: GPL-3.0-only
@@ -225,7 +225,9 @@ static void* run(void* arg)
                             bring_up();
                         }
                     } else if (type == WL_LINK_DOWN)
-                        take_down(len && p[0] == WL_DOWN_ERROR ? "the Wi-Fi module failed" : "nbt_wifi stopped it");
+                        take_down(len && p[0] == WL_DOWN_UNPLUGGED ? "the stick was unplugged"
+                                  : len && p[0] == WL_DOWN_ERROR   ? "nbt_wifi reset the stick"
+                                                                   : "nbt_wifi stopped it");
                     else if (type == WL_STA_JOINED && len == 6) {
                         memcpy(g_station_mac, p, 6);
                         g_station = 1;

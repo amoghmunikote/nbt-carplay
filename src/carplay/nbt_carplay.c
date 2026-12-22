@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Valentin Radu (upstream nbt-aacp; here only its wireless mode over the car's own radios)
  * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
  *
- *   network (cp_wifi.c)   nbt_wifi has the access point (the head unit's own Wi-Fi module) and carries our network frames
+ *   network (cp_wifi.c)   nbt_wifi has the access point (the USB Wi-Fi stick) and carries our network frames
  *                         over its socket: lwIP, 192.168.105.1/24
  *   iAP2 (cp_bt.c)        over the car's own Bluetooth (/dev/IAP1; nbt_btlink opens it, nbt_iapgate keeps iDrive's iPod
  *                         driver away): identification, authentication with the car's chip, the Wi-Fi's name and
@@ -136,7 +136,7 @@ static void stopped(int s)
     g_stop = 1;
 }
 
-/* ---- the session: the car's Wi-Fi (nbt_wifi) and the car's Bluetooth ---- */
+/* ---- the session: the car's Wi-Fi (nbt_wifi, the USB stick) and its Bluetooth ---- */
 
 /* The car's name (g_opt.car_name), and what the iPhone knows it by (AirPlay's deviceID): one made of the head unit's Bluetooth address (car_address), over Wi-Fi and over the cable.
  * Each car has its own and it stays. Until 2026-12-17 it was the access point's address, and the head unit's own Wi-Fi
@@ -169,12 +169,12 @@ static int wireless_local(struct iap2_carplay* cp)
     long long until;
     int r;
     say("wireless: waiting for nbt_wifi's access point");
-    cp_step(STEP_BOARD, "Wireless: starting the car's Wi-Fi");
+    cp_step(STEP_BOARD, "Wireless: starting the Wi-Fi stick");
     flag_set(BT_WAIT_FLAG, 0);   /* the car connects the iPhone (some 14 s) while the access point comes up (some 7 s) */
     if (wifi_link_wait(&up, 40000)) {   /* some 7 s when the module works */
         if (!g_stop) {
             say("wireless: no access point after 40 s, waiting on (wifi.log says why)");
-            cp_step(STEP_BOARD, "Wireless: the car's Wi-Fi does not start");
+            cp_step(STEP_BOARD, "Wireless: the Wi-Fi stick does not start");
         }
         if (g_stop || wifi_link_wait(&up, -1)) {
             flag_clear(BT_WAIT_FLAG);

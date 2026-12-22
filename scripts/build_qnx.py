@@ -333,13 +333,29 @@ LWIP = ["core/init.c", "core/def.c", "core/inet_chksum.c", "core/ip.c", "core/me
         "core/ipv6/ethip6.c", "core/ipv6/icmp6.c", "core/ipv6/inet6.c", "core/ipv6/ip6.c", "core/ipv6/ip6_addr.c",
         "core/ipv6/ip6_frag.c", "core/ipv6/mld6.c", "core/ipv6/nd6.c", "api/api_lib.c", "api/api_msg.c", "api/err.c",
         "api/netbuf.c", "api/sockets.c", "api/tcpip.c", "netif/ethernet.c"]
-# nbt_wifi (src/wifi/): the access point on the head unit's own Wi-Fi module
-WIFI = ["nbt_wifi", "wifi_onboard", "wifi_dhcp", "wifi_link", "wifi_conf"]
+# nbt_wifi (src/wifi/): the access point on the USB Wi-Fi stick (TL-WN725N, RTL8188EUS). freebsd/ is FreeBSD's rtwn(4)
+# chip code, unchanged, with compat/ in place of its kernel headers; rtwn_r88eu.c drives it
+WIFI = ["nbt_wifi", "wifi_usb", "wifi_ap", "wifi_crypto", "wifi_dhcp", "wifi_link", "wifi_conf"]
+RTWN = ["if_rtwn_efuse", "if_rtwn_fw",
+        *("rtl8188e/r88e_" + n for n in ("init", "calib", "chan", "fw", "rf", "rom", "beacon", "tx")),
+        "rtl8188e/usb/r88eu_init",
+        *("rtl8192c/r92c_" + n for n in ("init", "calib", "chan", "rf", "llt", "rom", "beacon"))]
 
 
 def wifi(b, tlsinc, tlslibs):
-    if not b.run(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", "-I.", *tlsinc, *(n + ".c" for n in WIFI),
-                      tlslibs[-1], "-lsocket", "-o", (b.out / "nbt_wifi").as_posix()), b.work / "src" / "wifi"):
+    src = b.work / "src" / "wifi"
+    objects = b.work / "wifi-obj"
+    objects.mkdir(exist_ok=True)
+    flags = ["-O2", "-Wc,-std=gnu99"]
+    chip = ["-Wc,-fcommon", "-Icompat", "-Ifreebsd", "-I."]
+    units = [("freebsd/dev/rtwn/" + n, chip) for n in RTWN]
+    units.append(("rtwn_r88eu", chip + ["-Wall"]))
+    units += [(n, ["-Wall", "-Wextra", "-I.", *tlsinc]) for n in WIFI]
+    jobs = [(b.cc(*flags, *extra, "-c", name + ".c", "-o", (objects / (name.split("/")[-1] + ".o")).as_posix()), src)
+            for name, extra in units]
+    ok = all(b.run_all(jobs))
+    link = sorted("wifi-obj/" + p.name for p in objects.glob("*.o"))
+    if not (ok and b.run(b.cc(*link, tlslibs[-1], "-lusbdi", "-lsocket", "-o", (b.out / "nbt_wifi").as_posix()), b.work)):
         b.say("SKIPPED: nbt_wifi did not compile (see build.log)")
 
 
@@ -463,7 +479,7 @@ def compile_all(b, work, out, hmi_libs):
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/hmi/reboot")
 
-    b.section("nbt_wifi (the access point on the car's own Wi-Fi module)")
+    b.section("nbt_wifi (the access point on the USB Wi-Fi stick)")
     wifi(b, tlsinc, tlslibs)
 
     b.section("nbt_iapgate, nbt_btlink (wireless CarPlay: the iPhone over the car's Bluetooth)")

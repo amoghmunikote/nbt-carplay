@@ -26,7 +26,7 @@ Unlocking SSH changes the head unit's configuration. Like everything here, you d
    - macOS: `NBT-CarPlay-Installer.app`; the first time open it with right-click → Open (the app is not signed).
 3. Enter the IP address and the password, click **Install / Update**.
 4. Restart iDrive — click **Reboot head unit** or hold the power button for about 30 s.
-5. Pair the iPhone with the car's Bluetooth: CarPlay comes up by itself with the ignition on; later open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
+5. Plug the TP-Link stick into the car's USB port and pair the iPhone with the car's Bluetooth: CarPlay comes up by itself with the ignition on; later open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
 
 **Update:** run the installer of the new build the same way; settings are kept. **Uninstall** removes exactly the
 two installed folders. **Save diagnostic logs** downloads the logs as a zip, e.g. for a bug report.

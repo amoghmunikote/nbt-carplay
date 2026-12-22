@@ -107,14 +107,14 @@ if test -f $S/nbt_decoder; then
   test -f $P/decoder.delay && cp $P/decoder.delay $R/decoder.delay   # seconds after "MARKER HMIReady" at boot (default 2)
   echo "video: nbt_decoder (`test -e $R/decoder.60fps && echo 60 || echo 30` fps)"
 fi
-# CarPlay (wireless only): nbt_carplay, the access point on the car's own Wi-Fi module (nbt_wifi) and the car's Bluetooth
+# CarPlay (wireless only): nbt_carplay, the access point on the USB Wi-Fi stick TL-WN725N (nbt_wifi) and the car's Bluetooth
 # (nbt_btlink, nbt_iapgate). touch $P/carplay.off = no CarPlay.
 rm -f $R/nbt_carplay $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
   for f in nbt_carplay nbt_wifi nbt_btlink nbt_iapgate; do
     test -f $S/$f && cp $S/$f $R/$f && chmod 700 $R/$f
   done
-  echo "CarPlay: wireless with the car's own Wi-Fi"
+  echo "CarPlay: wireless with the TP-Link Wi-Fi stick"
 fi
 # picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
 rm -f $R/split800

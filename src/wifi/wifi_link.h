@@ -1,4 +1,4 @@
-/* The link between nbt_wifi (the access point on the head unit's Wi-Fi module) and nbt_carplay (lwIP, AirPlay): a stream
+/* The link between nbt_wifi (the access point on the USB Wi-Fi stick) and nbt_carplay (lwIP, AirPlay): a stream
  * socket (AF_UNIX) at WIFI_LINK_PATH, nbt_wifi listening, records both ways (docs/WIRELESS-LOCAL-WIFI.md).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
@@ -26,7 +26,7 @@ enum {
     WL_STA_JOINED = 6,     /* the station's MAC address (6 bytes): associated and through WPA2 */
     WL_STA_LEFT = 7,       /* the station's MAC address (6), the reason (2, big endian) */
     WL_LEASE = 8,          /* DHCP: the station's MAC address (6), its IPv4 address (4) */
-    WL_BEACONS = 9         /* not used: the module makes its own beacons */
+    WL_BEACONS = 9         /* nbt_carplay -> nbt_wifi: beacons off for N seconds (2, big endian; 0 = on again) */
 };
 enum { WL_DOWN_STOP = 0, WL_DOWN_UNPLUGGED = 1, WL_DOWN_ERROR = 2 };
 

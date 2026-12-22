@@ -71,7 +71,7 @@ struct cp_options {
     unsigned aux_source;               /* the car's main source of our media input (f6) */
     int knob_invert;
     int wireless;                      /* always 1: the iPhone over Wi-Fi */
-    int wireless_local;                /* always 1: the car's Wi-Fi module (nbt_wifi) and its Bluetooth
+    int wireless_local;                /* always 1: the USB Wi-Fi stick (nbt_wifi) and its Bluetooth
                                           (docs/WIRELESS-LOCAL-WIFI.md); wireless is set too */
     int pause_hidden;                  /* NBT_CP_BG_FOCUS=1: no frames to the decoder while the page is not on screen */
     char car_name[33];                 /* what the iPhone calls the car ("": "BMW NBT") */

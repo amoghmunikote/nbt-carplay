@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%20%2B%20GPL--3.0-blue)](LICENSE)
 
 CarPlay on the original BMW NBT, iDrive 4 (F-series, 2013–2016). The iPhone
-connects by itself, wirelessly, over the car's own Bluetooth and Wi-Fi, with sound through the car's speakers and the iDrive controller to drive it.
+connects by itself, wirelessly, through a TP-Link TL-WN725N stick in the car's USB port, with sound through the car's speakers and the iDrive controller to drive it.
 
 [![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white)](#install)
 
@@ -11,7 +11,7 @@ connects by itself, wirelessly, over the car's own Bluetooth and Wi-Fi, with sou
 
 | | |
 |---|---|
-| **Phones** | iPhone, wireless only (this branch, `inbuilt-wireless`); a cable just charges it |
+| **Phones** | iPhone, wireless only, with a TP-Link TL-WN725N stick (this branch); there is no wired CarPlay |
 | **Picture** | Full screen, 1280×480, up to 60 fps |
 | **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
@@ -30,16 +30,17 @@ connects by itself, wirelessly, over the car's own Bluetooth and Wi-Fi, with sou
 
 ## Wireless CarPlay
 
-Nothing to plug in: the head unit's own Wi-Fi module makes the network (2.4 GHz). **The head unit needs a Wi-Fi antenna**:
-upstream measured good reception with one and poor reception without. Not tried in this fork in a car yet.
+Needs a **TP-Link TL-WN725N** (USB ID `0bda:8179`, 2.4 GHz) in the car's USB port: it makes the network. Without the stick
+there is no CarPlay; the head unit's own Wi-Fi is not used.
 
 Pair the iPhone with the car's Bluetooth as for calls, and leave Wi-Fi on. The car hands the iPhone the network's name and
 password over Bluetooth and starts CarPlay; Bluetooth is needed for every start, not for the session itself. There is no
 menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.off` turns CarPlay off. Logs:
 `wifi.log`, `btlink.log`, `iapgate.log`, `carplay-N.log`.
 
-`src/carplay/`, `src/wireless-bt/` and `src/wifi/` come from [nbt-aacp](https://github.com/valinet/nbt-aacp) (branch
-`next`, a2c385d).
+`src/carplay/`, `src/wireless-bt/` and the access point (`src/wifi/`) come from
+[nbt-aacp](https://github.com/valinet/nbt-aacp) (branch `next`, a2c385d) and
+[nbt-wifi-8188eu](https://github.com/amoghmunikote/nbt-wifi-8188eu).
 
 ## Install
 
@@ -74,7 +75,7 @@ menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarp
 - [ ] **SSH root access to the NBT.** The stock unit doesn't allow it, so you need to unlock it once, for example with
   FeatureInstaller and a feature code (FC), or through the debug serial port
   ([upstream's guide](https://github.com/valinet/nbt-aacp/blob/main/docs/SSH-ACCESS-SERIAL.md)).
-- [ ] **A Wi-Fi antenna on the head unit** (see [Wireless CarPlay](#wireless-carplay)).
+- [ ] **A TP-Link TL-WN725N Wi-Fi stick** (see [Wireless CarPlay](#wireless-carplay)).
 
 ### Steps
 
@@ -97,7 +98,7 @@ menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarp
    also works, but not on every unit.
    - A new version is **not** checked for stability. If it makes iDrive crash at start, it is loaded again every
      time: keep a USB stick with a file `disable_carplay.txt` at hand, which switches this project off.
-6. **Pair the iPhone** with the car's Bluetooth, with Wi-Fi on, and wait with the ignition on. The CarPlay screen shows on
+6. **Plug the TP-Link stick into the car's USB port and pair the iPhone** with the car's Bluetooth, with Wi-Fi on, and wait with the ignition on. The CarPlay screen shows on
    two lines what it's doing. If it isn't there, open it from <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**.
    - If it gets stuck at the first connection, remove the pairing in the car and on the iPhone and pair again.
 

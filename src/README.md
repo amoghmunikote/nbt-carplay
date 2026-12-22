@@ -11,7 +11,7 @@ boot.sh (src/service/nbt-cp-boot.sh, started by the HMI plugin 15 s after the HM
  │   ├─ nbt_knob .............. iDrive controller (MOST, observe-only) ──▶ input.fifo
  │   ├─ nbt_decoder ........... annexb.fifo ▶ the picture on iDrive (kept across sessions)
  │   ├─ nbt_iapgate, nbt_btlink  the car's Bluetooth channel to the iPhone (/dev/IAP1)
- │   ├─ nbt_wifi .............. access point on the car's Wi-Fi module (whole service life) ◀▶ wifi.sock
+ │   ├─ nbt_wifi .............. access point on the USB Wi-Fi stick (while it is plugged in) ◀▶ wifi.sock
  │   └─ per session: nbt_carplay
  │             Bluetooth ▶ iAP2; wifi.sock ▶ AirPlay ▶ H.264 ▶ annexb.fifo, sound ▶ the amplifier
  │             input.fifo ▶ controller ▶ iPhone
@@ -31,7 +31,7 @@ settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/
 | `common/` | `nbt_paths.h`: every RAM file and setting path, named once. |
 | `service/` | `native_service`, `accessory_window`, and the shell scripts (boot, restart, GPU watch, call audio). |
 | `carplay/` | `nbt_carplay` (below) and the call audio shim. |
-| `wifi/` | `nbt_wifi`: the access point on the head unit's Wi-Fi module, DHCP, the socket to `nbt_carplay`. |
+| `wifi/` | `nbt_wifi`: the access point on the USB Wi-Fi stick (RTL8188EUS; `freebsd/` is FreeBSD's chip code), DHCP, the socket to `nbt_carplay`. |
 | `wireless-bt/` | `nbt_iapgate`, `nbt_btlink`: iAP2 over the car's Bluetooth. |
 | `controller/` | `nbt_knob`: the iDrive controller, steering wheel, car audio source and cluster lists. |
 | `cluster/` | `nbt_cluster`: guidance in the instrument cluster and head-up display. |
@@ -49,7 +49,7 @@ Build and development scripts are in
 | `native_service` | `service/nbt_native_service.c` | Its file header: the session flow and the mode files. |
 | `accessory_window` | `service/accessory_window.c` | |
 | `nbt_carplay` | `carplay/` | `carplay/nbt_carplay.c` |
-| `nbt_wifi` | `wifi/` | `wifi/nbt_wifi.c`, `wifi/wifi_onboard.c` |
+| `nbt_wifi` | `wifi/` | `wifi/nbt_wifi.c`, `wifi/rtwn_r88eu.c` |
 | `nbt_iapgate`, `nbt_btlink` | `wireless-bt/` | |
 | `nbt_knob` | `controller/*.cpp` + `platform/` | `controller/nbt_knob.cpp` (main), `controller/knob.hpp` |
 | `nbt_cluster` | `cluster/` + `platform/` | `cluster/nbt_cluster.cpp` |

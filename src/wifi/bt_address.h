@@ -1,5 +1,5 @@
 /* The head unit's Bluetooth address, from BMW's file: the one address each car has of its own. The car's ID for the
- * iPhone (nbt_carplay.c, car_id) and the address of the head unit's own Wi-Fi module (wifi_onboard.c) are made of it.
+ * iPhone (nbt_carplay.c, car_id) is made of it.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
@@ -45,7 +45,7 @@ static inline int hex12(const char* s, unsigned char m[6])
 }
 
 
-/* the car's own address made of it, marked as self-assigned (9c:.. -> 9e:..): the head unit's own Wi-Fi module gets it and the
+/* the car's own address made of it, marked as self-assigned (9c:.. -> 9e:..): the
  * iPhone knows the car by it. Not the Bluetooth address itself: told that one, the iPhone joined the Wi-Fi, was asked "Use
  * CarPlay", and never opened CarPlay (car 2026-12-17) */
 static inline void car_address(unsigned char m[6])

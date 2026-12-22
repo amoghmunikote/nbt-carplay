@@ -98,11 +98,14 @@ def main():
     if args.decoder and args.decoder.is_file():
         files = list(files) + [(args.decoder, 'slot/nbt_decoder', SLOT + '/nbt_decoder', '700')]
         print('including', args.decoder, '(decoder mode)')
-    # CarPlay needs all of these (none of them: carplay.off is as good)
+    # CarPlay needs all of these, and the Wi-Fi stick's firmware, shared by both slots (none of them: carplay.off is as good)
     carplay = [args.built.resolve() / 'programs' / n for n in ('nbt_carplay', 'nbt_wifi', 'nbt_btlink', 'nbt_iapgate')
                ] if args.built else []
     if carplay and all(p.is_file() for p in carplay):
-        files = list(files) + [(p, 'slot/' + p.name, SLOT + '/' + p.name, '700') for p in carplay]
+        firmware = REPO / 'src' / 'wifi' / 'firmware'
+        files = list(files) + [(p, 'slot/' + p.name, SLOT + '/' + p.name, '700') for p in carplay] + [
+            (firmware / n, 'rt/wifi-firmware/' + n, RT + '/wifi-firmware/' + n, '644')
+            for n in ('rtwn-rtl8188eufw.fw', 'LICENSE')]
         print('including CarPlay (used unless carplay.off is on the car)')
     else:
         print('NOT including CarPlay: one of its programs did not build')
