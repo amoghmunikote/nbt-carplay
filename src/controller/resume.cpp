@@ -29,12 +29,24 @@ void listenIfNeeded(nbt::most::Client& most) {
     wheelKeyLine(key, 0, "LISTEN_PLAY");
 }
 
-// MEDIA / RADIO pressed while CarPlay's sound was on: if iDrive took the source away, back to CarPlay ("Listen to")
-void sourceBackIfNeeded() {
-    if (!g_sourceCheckAt || nowMs() < g_sourceCheckAt) return;
-    g_sourceCheckAt = 0;
-    if (g_lastSource != (int)g_auxSource)
-        if (FILE* f = fopen(kListen, "w")) fclose(f);
+// MEDIA / RADIO pressed while CarPlay's sound was on: iDrive takes the source away (the radio starts), so back to
+// CarPlay's the moment it does (main loop, every 20 ms), and again if iDrive moves it once more. Meanwhile the phone is
+// not paused (onSource), so there is nothing to resume. Still away when the time is up: pause it after all.
+void sourceBackIfNeeded(nbt::most::Client& most) {
+    static long long askedAt = 0;
+    if (!g_sourceBackUntil) return;
+    const long long now = nowMs();
+    const int s = g_lastSource;
+    const bool away = s >= 0 && s != (int)g_auxSource;
+    if (now >= g_sourceBackUntil) {
+        g_sourceBackUntil = 0;
+        if (away) { wheelKeyLine(127, 1, "SOURCE_LEFT_PAUSE"); wheelKeyLine(127, 0, "SOURCE_LEFT_PAUSE"); }
+        return;
+    }
+    if (!away || now - askedAt < 700) return;
+    askedAt = now;
+    printf("[Source] iDrive's key moved the source to %02X: back to CarPlay's %02X\n", s, g_auxSource);
+    requestSource(most, g_auxSource);
 }
 
 // "Resume playback when coming back" (Settings, below "Listen to", ticked unless resume-back-off):
@@ -108,6 +120,17 @@ static int openMode() {
     return 1;
 }
 
+// the session's picture is about to come (nbt_carplay's stage, cp_step). "running" is said as soon as the iPhone is on
+// Bluetooth, about 12 s before: CarPlay opened then showed iDrive's page without a picture (car 2026-12-22)
+static bool pictureComes() {
+    char b[64] = {0};
+    if (FILE* f = fopen(NBT_RAM_STEP, "r")) {
+        if (!fgets(b, sizeof(b), f)) b[0] = 0;
+        fclose(f);
+    }
+    return !strncmp(b, "ready", 5) || strstr(b, "waiting for the picture") != 0;
+}
+
 // main thread, every 200 ms: a session that starts (see kSessionDone)
 void favouritesIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();
@@ -130,6 +153,7 @@ void favouritesIfNeeded(nbt::most::Client& most) {
         }
         if (d[0] && (unsigned)strtoul(d, 0, 10) == session) return;   // this session was taken already
     }
+    if (!pictureComes()) return;
     pthread_mutex_lock(&g_backMx);
     const uint16_t dst = g_hmiDev, src = g_hmiSrc;
     pthread_mutex_unlock(&g_backMx);

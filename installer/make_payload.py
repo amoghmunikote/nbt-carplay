@@ -98,10 +98,17 @@ def main():
     if args.decoder and args.decoder.is_file():
         files = list(files) + [(args.decoder, 'slot/nbt_decoder', SLOT + '/nbt_decoder', '700')]
         print('including', args.decoder, '(decoder mode)')
-    carplay = args.built.resolve() / 'programs' / 'nbt_carplay' if args.built else None
-    if carplay and carplay.is_file():
-        files = list(files) + [(carplay, 'slot/nbt_carplay', SLOT + '/nbt_carplay', '700')]
-        print('including', carplay, '(CarPlay mode, used unless carplay.off is on the car)')
+    # CarPlay needs all of these, and the Wi-Fi stick's firmware, shared by both slots (none of them: carplay.off is as good)
+    carplay = [args.built.resolve() / 'programs' / n for n in ('nbt_carplay', 'nbt_wifi', 'nbt_btlink', 'nbt_iapgate')
+               ] if args.built else []
+    if carplay and all(p.is_file() for p in carplay):
+        firmware = REPO / 'src' / 'wifi' / 'firmware'
+        files = list(files) + [(p, 'slot/' + p.name, SLOT + '/' + p.name, '700') for p in carplay] + [
+            (firmware / n, 'rt/wifi-firmware/' + n, RT + '/wifi-firmware/' + n, '644')
+            for n in ('rtwn-rtl8188eufw.fw', 'LICENSE')]
+        print('including CarPlay (used unless carplay.off is on the car)')
+    else:
+        print('NOT including CarPlay: one of its programs did not build')
     # CarPlay's car icon: assets/carplay-icon.png, or the driver's own local/carplay.oem-icon.png (a PNG of at most
     # 192 x 192; nbt_carplay takes it before the car's own logo, cp_airplay.c, oem_icon). Shared by both slots.
     icon = REPO / 'local' / 'carplay.oem-icon.png'

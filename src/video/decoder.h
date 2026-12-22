@@ -22,7 +22,7 @@
  *            any copy on the CPU (nbt_hwdec.h). If the car refuses the decoder at the start, the CPU path takes over;
  *            if hardware decoding keeps failing later, the program writes decoder.hwfail into the current folder and
  *            ends (native_service then starts the next session without --hw)
- * Files: decoder.stale in the current folder (ms without a new picture before the window is hidden, default 5000,
+ * Files: decoder.stale in the current folder (ms without a new picture or CP_ALIVE before the window is hidden, default 5000,
  *   0 = never); in /var/opt/hmi/data/rw/NbtAppleCarplayRT: decoder.timeout (NV_NMSDK_TASK_TIMEOUT_MS, default 3000),
  *   decoder.repeat (ms without a new picture before the last one is handed to the car again, default 50, 0 = never).
  *
@@ -184,6 +184,7 @@ extern clockid_t g_wait_clock;
 struct g_win_t {
     volatile int shown;   /* -1 not set yet */
     long long refresh_at, hide_from, last_picture, state_read, stopped_since;
+    long long alive_at;  /* the last "the phone is there" of nbt_carplay (CP_ALIVE): a still picture stays */
     long long away_at;   /* the last moment our page was not on the screen (nbt_picture_stale.h) */
     int running, stale_said;
 };
@@ -229,7 +230,8 @@ int car_open(void);
 void panel_open(void);
 void panel_reset_for_reconfigure(void);
 void sub_mixer(int w, int h, int buf_w, int out_h);
-void vol_base(int muted, int type);
+void vol_prepare(void);
+void vol_clear(void);
 void display_pause(void);
 void display_resume(void);
 int car_stream_with(int w, int h, uint32_t decoder, uint32_t surfaces, const struct rect* source, const struct rect* destination, int out_h);
@@ -241,93 +243,23 @@ extern int g_display_started;
 void car_close(void);
 void car_present(const struct picture* p, int repeat);
 
-/* ---- trip computer box (shown per "Show info overlay" in iDrive) ----
- * User: instead of iDrive's split screen, a box over CarPlay at x 880, y 100, 380 x 136 with the trip computer (20 px from the right edge, icons before the values).
- * Car 2026-11-23, a stream of its own for the box: (1) in this process it took over CarPlay's window (only its
- * top-left 280 x 100 was left, as the reference decoder's 64x64 stream created first was taken over by the real one);
- * (2) in a process of its own it never showed, with stream id -27 or 0 (slog: window 1052=VIDEO placed at 1000/120,
- * 280/100, visible, z 1, nothing on screen): a window shows the stream its owner accepts (kdAcceptClientStreamNV), and
- * 1052 belongs to another application (conn 151586_2).
- * Then a WAL sprite (2026-11-23 to 11-26, a process of its own, nbt_decoder --panel). Removed: the head unit went down
- * on 2026-11-26 19:40 with "NVRM: PUSHER RESERVED CMD ERROR", Fifo Parse Error on channel 1 (WalServer); in
- * WalServer's GPU command ring (NVshm_44) a later command batch had been written into the middle of our sprite's
- * pixel upload (the 2D engine's SIFC data, ~60 % of the ring each second): two writers in one ring.
- * Now libnmsdk's subpicture: our own stream's video mixer blends it into every picture in
- * VideoRenderFrame, in our process's GPU channel; the WalServer only sees the finished buffers, as before. Traced in
- * libnmsdk.so (2014):
+/* ---- the overlays ----
+ * The volume popup and the frame rate box, drawn over CarPlay as libnmsdk's subpicture. */
+/* the overlay font (scripts/gen_panel_font.py) */
+int panel_glyph(unsigned char c);
+
+/* libnmsdk's subpicture: our own stream's video mixer blends it into every picture in VideoRenderFrame, in our
+ * process's GPU channel. Traced in libnmsdk.so (2014):
  *   - SubPictureConfigure (method 21, {width, height}): an NVVA output surface of that size for the stream
  *   - SubPicturePalette (22): 16 entries of Y, Cr, Cb bytes, converted to RGB with alpha 255
  *   - SubPictureFrame (23, h, format (unused), bits, start, end, 0): NVVAOutputSurfacePutBitsIndexed of the whole
  *     surface, one byte per pixel, alpha in the high 4 bits and the palette index in the low 4, pitch = width; sets
- *     the stream's subpicture flag. VideoRenderFrame adds the surface as a layer over the whole picture (no source or
- *     destination rectangle) while start <= the stream's time <= end (unsigned 64 bit; without a clock the start
- *     itself)
- *   - SubPictureAbort (24) clears the flag; SubPictureEnd / Display / RegisterSubPictureAsync only trace (unsupported)
- *   - but the stream's mixer is created without room for a layer: see sub_mixer, which replaces it
- * So the subpicture is as large as the stream's buffers (1280 x 480 for the full window, one byte per pixel, 600 KB
- * per upload) with the box in it and the rest transparent; uploaded only when the box's picture changed (at most once
- * a second; the video itself is 0.9 MB per picture on the CPU path). It shows and hides with the phone picture's window by
- * itself, and also with hardware decoding. No box if the buffers are not the window's size (it would be scaled).
- * Position in the window: decoder.panelx / decoder.panely (default 875 + 384 - the box's width / 96: the right edge;
- * with the phone's navigation bar on the right, the left edge; "Alternative overlay position": next to the bar, see
- * g_lay).
- * Data: /fs/ram3/nbt-cp-tripkombi (nbt_knob, from the cluster: trip start, duration, distance, averages) and
- * /fs/ram3/nbt-cp-trip (HMI plugin, CDS: range, tank, temperatures, instantaneous consumption, averages as fallback).
- *   12:04        44 min        30 km
- *   7.4 L/100km           42.1 km/h
- *   833 km        52 L        0.7 L/h (stationary) / 6.3 L/100km (moving)
- *   11.5°C    E 80°    O 73°    B 85%
- * White text on a translucent black background. Shown while the phone picture's window is shown full width and
- * /fs/ram3/nbt-cp-panel-off does not exist ("Show info overlay" in iDrive). */
-#define PANEL_OFF_FILE NBT_RAM_PANEL_OFF
-#define TRIP_KOMBI_FILE NBT_RAM_TRIPKOMBI
-#define TRIP_CDS_FILE NBT_RAM_TRIP
-/* user request: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
- * at full precision ("-12.5°C  E 105°  O 120°  B 100%" and "1036 km  57 L  112.5 L/100km" fit), inner padding 16 px
- * left / right and 8 px top / bottom: 356 x 112 */
-enum { PANEL_PAD_X = 12, PANEL_PAD_Y = 8 };
-enum { PANEL_LINE = PANEL_FONT_HEIGHT + 4 };   /* line pitch: 31 px at 22 px */
-enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_LINE + PANEL_FONT_HEIGHT, PANEL_BG = 24, PANEL_FG = 235, PANEL_RADIUS = 16 };
-/* small box: "Widget size" in iDrive's CarPlay page, decoder.panelsize in RT_DIR (read when
- * the session starts): "full" = the full box; none (the default) or "small" = a third narrower (256 px, the right edge where the full box's
- * is, so x 1003), two pages of a title and four lines ("Trip": start, duration, distance, average consumption, average
- * speed; "Vehicle", "Car" until 2026-12-03: range, tank, instantaneous consumption, temperatures, battery), as tall as the full box,
- * page 2 while /fs/ram3/nbt-cp-panel-page2 exists (long NAV in nbt_knob cycled them until 2026-11-28); "trip" / "car" =
- * the same box with only that page. At the end of the title: the short-term average speed while it runs,
- * else (two pages only) two dots for the page (as Android Auto, which this grew from, shows pages: top right, same size, the current one
- * white, the other grey). */
-#define PANEL_PAGE2_FILE NBT_RAM_PANEL_PAGE2
-enum { PANEL_PAGED_W = 256, PANEL_PAGED_H = PANEL_H, PANEL_H_MAX = PANEL_H };
-
-struct g_panel_t {
-    int ok, have;
-    volatile int shown;
-    int w, h, paged, pages, page;          /* size (PANEL_W x PANEL_H, or small), pages 1 or 2, page 1 or 2 */
-    uint8_t draw[PANEL_W * PANEL_H_MAX];   /* coverage over PANEL_BG, rows of w */
-    long long text_at;
-};
-extern struct g_panel_t g_panel;
-
-/* our own icons (scripts/gen_panel_font.py), characters 1..12 in the strings */
-#define I_CLOCK "\x01"
-#define I_STOPWATCH "\x02"
-#define I_ROAD "\x03"
-#define I_PUMP "\x04"
-#define I_GAUGE "\x05"
-#define I_RANGE "\x06"
-#define I_CAN "\x07"
-#define I_DROP "\x08"
-#define I_THERMO "\x09"
-#define I_COOLANT "\x0a"
-#define I_OIL "\x0b"
-#define I_BATTERY "\x0c"
-int panel_glyph(unsigned char c);
-int panel_read(const char* path, char* buf, size_t size);
-void panel_compose(void);
-extern uint8_t g_corner[PANEL_W * PANEL_H_MAX], g_inner[PANEL_W * PANEL_H_MAX];
-void corner_mask(void);
-
-/* the box as libnmsdk's subpicture, composited by our own stream's video mixer (see the comment above) */
+ *     the stream's subpicture flag. VideoRenderFrame adds the surface as a layer over the whole picture while
+ *     start <= the stream's time <= end
+ *   - SubPictureAbort (24) clears the flag
+ *   - the stream's mixer is created without room for a layer: see sub_mixer, which replaces it
+ * The subpicture is as large as the stream's buffers, with the overlays in it and the rest transparent; uploaded only
+ * when it changed. No overlays if the buffers are not the window's size (they would be scaled). */
 typedef int (*nv_sub_configure_fn)(void*, void*, const uint32_t*);   /* 21 SubPictureConfigure(h, {width, height}) */
 typedef int (*nv_sub_palette_fn)(void*, void*, const uint8_t*);      /* 22 SubPicturePalette(h, 16 x {Y, Cr, Cb}) */
 typedef int (*nv_sub_frame_fn)(void*, void*, int, const uint8_t*, uint64_t, uint64_t, void*);   /* 23 SubPictureFrame */
@@ -336,26 +268,21 @@ enum { NV_SUB_CONFIGURE = 21, NV_SUB_PALETTE = 22, NV_SUB_FRAME = 23, NV_SUB_ABO
 /* libnmsdk (2014) stream object: the subpicture's NVVA output surface (OnSubPictureConfigure) and the flag that puts
  * it into VideoRenderFrame's mixer (set by OnSubPictureFrame, cleared by OnSubPictureAbort); read for the log only */
 enum { SUB_SURFACE_AT = 0x114, SUB_FLAG_AT = 0x1a8 };
-extern unsigned g_bg_r, g_bg_g, g_bg_b, g_bg_a;
-
 /* The subpicture's palette (16 entries, one for everything in it): 0 = black (transparent pixels are byte 0, alpha 0),
- * 1..9 = the trip box, from its background to its text colour (sub_box), 10..15 = the volume popup's own colours. */
-enum { SUB_BOX_FIRST = 1, SUB_BOX_STEPS = 9 };
+ * 10..15 = the overlays' colours. */
 enum { VOL_DARK = 10, VOL_LIGHT, VOL_EDGE, VOL_TRACK, VOL_CREAM, VOL_PALE };
 extern const unsigned char g_vol_rgb[6][3];
 
 struct g_sub_t {
     void* stream;   /* the stream the subpicture belongs to */
     int fw, fh;     /* its size: the stream's buffers */
-    int x, y, flip;
     uint8_t* frame;   /* fw x fh, one byte per pixel (alpha << 4 | index), 0 = transparent */
-    uint8_t box[PANEL_W * PANEL_H_MAX], last[PANEL_W * PANEL_H_MAX];
-    int dirty;    /* the box composed since it was last put into the frame */
-    int box_in;   /* the box is in the frame */
     int vol_in;   /* the volume popup is in the frame */
     int fps_in;   /* the frame rate overlay is in the frame */
     int live;     /* the frame is in the mixer (uploaded, not aborted) */
     int upload;   /* the frame changed */
+    int ok;       /* this stream can have overlays */
+    long long poll_at;   /* when the settings are read next */
 };
 extern struct g_sub_t g_sub;
 
@@ -363,8 +290,11 @@ extern struct g_sub_t g_sub;
 struct g_vol_t {
     long seq;          /* the last line's number; -1 = none read yet (the first is only the starting point) */
     int level, max, muted, type;
-    int fade;          /* the fade-out step in the frame, 0 = not fading */
-    long long until;   /* shown until (monotonic ms), then faded out */
+    int fade;          /* the bar's phase: 0 hidden, 1 sliding in, 2 shown, 3 sliding out */
+    long long until;   /* when the phase began (monotonic ms) */
+    int drawn_x, drawn_y, drawn_w, drawn_h;   /* the bar's last rectangle in g_sub.frame, to erase it */
+    int last_alpha;    /* the 4-bit alpha scale it was last put with (0..15) */
+    int disp_fill;     /* the fill shown, eased towards the level (pixels x16) */
     long long read_at; /* the file is read at most every VOL_POLL_MS */
     int off;           /* decoder.novolume */
     unsigned shown;    /* how many times, for the log */
@@ -385,24 +315,16 @@ extern struct g_fps_t g_fps;
 /* ---- where the overlays go (not car-tested) ----
  * CarPlay's dock, the phone's navigation bar, runs down the driver's side of the picture
  * (/fs/ram3/nbt-cp-drive-side, written by native_service: "left" or "right"; none = left). Every overlay drawn into
- * the subpicture (the trip box, the volume popup, the frame rate box) stays clear of it:
+ * the subpicture (the volume popup, the frame rate box) stays clear of it:
  *   the volume popup centred as before, pushed past the bar only if it would reach it; the frame rate box in the top
  *     corner, past the bar's width when the bar is on its side
- *   the trip box ("Trip / Vehicle overlay: Right / Left" in Advanced, decoder.altoverlay in the
- *     package, none = right; the side is the driver's choice, the steering wheel's side does not move it): at the right
- *     or left edge as always; when the bar runs down that side, next to it instead, ALT_TRIP_INTO_BAR px into the bar's
- *     assumed width and ALT_TRIP_DROP px below its default height (the user's place, seen in the car on 2026-12-03:
- *     33 px left of the bar's edge with CarPlay's 140). Until 2026-12-06 the default was the edge away from the bar
- *     and the setting ("Alternative overlay position") the place next to it
- * decoder.panelx / decoder.panely still place the trip box exactly when they exist.
  * CAR-INPUT(cp-navbar-width): the bar's width is provisional, a little wider than it looks to be, so the overlays
  * rather keep away too far; decoder.cpbar (pixels, in the package) overrides it while it is measured. All of it is
  * read once a second (settings_poll) and applies at once: what is in the picture moves. */
-enum { CP_NAVBAR_W = 140, ALT_TRIP_DROP = 128, ALT_TRIP_INTO_BAR = 33 };
+enum { CP_NAVBAR_W = 140 };
 struct g_lay_t {
     int right;   /* the bar is on the right (right-hand drive) */
     int bar;     /* its width now (CarPlay's) */
-    int left;    /* the trip box on the left (decoder.altoverlay), else on the right */
 };
 extern struct g_lay_t g_lay;
 
@@ -413,50 +335,38 @@ extern struct g_lay_t g_lay;
  * library then: the worker thread is idle, no buffers, no stream, no picture yet) the same mixer with 1 layer replaces
  * it: created with the same arguments, put where the stream keeps it (CVideo + 0x60, which VideoRenderFrame and
  * CVideo::Destroy use), the old one destroyed. Its per-layer arrays are sized at creation ((2 x layers + 3) entries),
- * so the old mixer's limit cannot simply be raised in place. Only when the box can be shown at all. */
+ * so the old mixer's limit cannot simply be raised in place. Only when the overlays can be shown at all. */
 enum { NV_DEVICE_AT = 0x1e0, CVIDEO_MIXER_AT = 0x60 };
 typedef void* (*nvva_mixer_create_fn)(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 typedef void (*nvva_destroy_fn)(void*);
 void sub_mixer(int w, int h, int buf_w, int out_h);
-extern char g_panel_size[16];
-void panel_geometry(void);
 void panel_reset_for_reconfigure(void);
 void panel_open(void);
 void sub_put(int x, int y, int w, int h, const uint8_t* src);
 void sub_commit(void);
-void box_put(void);
-void box_take(void);
 
-/* ---- the volume popup ----
- * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: the stock look
- * (photo of the car's screen, the user's: a dark translucent panel with a light top edge, a speaker, a
- * dark bar with a light outline and a cream fill with a bright end, below it the audio's name: "Entertainment"
- * where the photo had "Navigation"). 540 x 84, centred, its middle at 2/3 of the height. Sizes
- * measured on that photo (a camera picture of the screen, so to a pixel or two), but 64 px narrower than its 604
- * (it covered the trip box at its alternative place, 110..366 x 229..396 in a 1280 picture, and
- * erased part of it on the way out; 540 starts at 370, the bar is shorter). Kept clear of the phone's navigation bar
- * (vol_x, g_lay). The name in our font (DejaVu Sans
- * 22 px, made bold by drawing it twice, 1 px apart), at the bar's left edge as on the photo.
+/* ---- the volume bar ----
+ * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: a 376 x 48 pill at the top, centred
+ * beside CarPlay's bar (vol_x, g_lay), with an icon by the kind of sound, a bar and the percent. It slides down and
+ * fades in, stays PILL_SHOW_MS after the last change and slides back up.
  * The level comes from /fs/ram3/nbt-cp-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
  * nbt_knob from the audio master's volume status (MOST 20/00 C08) on every step (the number counts up, so the same
- * level again, at the maximum, shows the popup too). Type 1 = "Entertainment", 2 = "Telephone call" (the keys during a call,
- * car test), others "Volume".
+ * level again, at the maximum, shows the bar too). Type 1 = entertainment (speaker), 2 = telephone call (handset; the
+ * keys during a call, car test), others a microphone.
  * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-cp-volume
- * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
- * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
- * decoder.novolume (file in the package): never shown. */
+ * The first line read is only the starting point. Shown only while the phone picture's window is shown (otherwise
+ * iDrive's own popup is on screen). decoder.novolume (file in the package): never shown. */
 #define VOL_FILE NBT_RAM_VOLUME
-enum { VOL_W = 540, VOL_H = 84, VOL_SHOW_MS = 3000, VOL_POLL_MS = 50 };
-enum { VOL_ICON_X = 48, VOL_ICON_W = 22, VOL_ICON_H = 26 };
-enum { VOL_BAR_X = 108, VOL_BAR_Y = 11, VOL_BAR_W = VOL_W - VOL_BAR_X - 50, VOL_BAR_H = 22, VOL_GLOW = 12 };
-enum { VOL_TEXT_TOP = 40 };   /* the name's glyph box (its capitals from about 5 px lower) */
-enum { VOL_RADIUS = PANEL_RADIUS, VOL_ALPHA = 12 };   /* corners as the box's; the panel's opacity (of 15) */
-/* dismissed: faded out in VOL_FADE_STEPS uploads over VOL_FADE_MS */
-enum { VOL_FADE_MS = 300, VOL_FADE_STEPS = 6 };
-extern uint8_t g_vol_px[VOL_W * VOL_H];
+enum { VOL_POLL_MS = 50 };
+enum { PILL_W = 376, PILL_H = 48, PILL_RADIUS = 24, PILL_ALPHA = 13 };
+enum { PILL_SHOW_MS = 1800, PILL_IN_MS = 180, PILL_OUT_MS = 220 };
+enum { PILL_Y_TARGET = 14, PILL_Y_START = -24, PILL_Y_END = -18 };
+enum { PILL_ICON_X = 20, PILL_ICON_W = 24, PILL_ICON_H = 24 };
+enum { PILL_BAR_X = 56, PILL_BAR_W = 228, PILL_BAR_H = 10, PILL_BAR_Y = (PILL_H - PILL_BAR_H) / 2, PILL_BAR_R = 5 };
+enum { PILL_TEXT_RIGHT = PILL_W - 18, PILL_TEXT_TOP = (PILL_H - PANEL_FONT_HEIGHT) / 2 + 1 };
+extern uint8_t g_vol_px[PILL_W * PILL_H];
 int vol_x(void);
 int vol_y(void);
-void vol_base(int muted, int type);
 void vol_policy(long long now);
 extern uint8_t g_fps_px[FPS_W * FPS_H];
 int fps_x(void);

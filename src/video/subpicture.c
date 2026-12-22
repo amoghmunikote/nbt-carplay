@@ -1,7 +1,29 @@
 // nbt_decoder: where the overlays go and how they get into the picture
 #include "decoder.h"
 
-struct g_lay_t g_lay = {0, CP_NAVBAR_W, 0};
+struct g_lay_t g_lay = {0, CP_NAVBAR_W};
+
+/* the overlays' colours (palette 10..15, see VOL_DARK) */
+const unsigned char g_vol_rgb[6][3] = {
+    {16, 18, 22},     /* VOL_DARK: obsidian glass pill (also notice bg) */
+    {96, 102, 112},   /* VOL_LIGHT: crisp 1 px pill outline + muted text */
+    {170, 178, 188},  /* VOL_EDGE: mid-tone anti-alias */
+    {42, 48, 56},     /* VOL_TRACK: slim rounded empty track */
+    {245, 247, 250},  /* VOL_CREAM: crisp CarPlay white bar fill */
+    {255, 255, 255},  /* VOL_PALE: pure white icon, highlight & % text */
+};
+
+struct g_sub_t g_sub;
+
+struct g_vol_t g_vol = {-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+struct g_fps_t g_fps = {0, -1, 0, 0, 0, 0};
+
+/* the overlay font's glyph of a character (nbt_panel_font) */
+int panel_glyph(unsigned char c)
+{
+    return c >= 32 && c <= 126 ? c - 32 : c == 0xb0 ? 95 : c >= 1 && c <= 12 ? 95 + c : '?' - 32;
+}
 
 /* a palette entry as OnSubPicturePalette reads it: Y, Cr, Cb (BT.601 video range), each colour channel truncated and
  * stored as a byte without clamping (outside 0-255 it wraps): the nearest entry that stays inside. OnSubPicturePalette
@@ -35,45 +57,14 @@ static void sub_ycrcb(double r, double g, double b, uint8_t out[3])
             }
 }
 
-/* the drawn box (coverage over PANEL_BG) as palette index and alpha: text and icons white on a dark
- * background, black on a light one (decoder.panelbg's luminance, BT.601); a 1 px outline derived from the background:
- * a quarter of the way towards the text colour, at least as opaque as the background, half way to opaque. Layers,
- * each "over" the one below (straight alpha): background, outline, text; then the rounded corners. Every colour lies
- * between background and text colour: s = 0..1 along that line, palette entries 1..9 = 9 steps of it (panel_open).
- * Byte per pixel: NVVAOutputSurfacePutBitsIndexed with format 1 (as OnSubPictureFrame calls it) builds its table as
- * alpha << 4 | index, alpha 0-15 (libnmsdk 2014). decoder.panelflip: bit 0 rows reversed, bit 1 columns (default 0). */
-static void sub_box(void)
-{
-    const double bga = g_bg_a / 255.0, ola = (1 + bga) / 2;
-    const int W = g_panel.w, H = g_panel.h;
-    for (int i = 0; i < W * H; ++i) {
-        const int row = i / W, col = i % W;
-        const int src = ((g_sub.flip & 1) ? H - 1 - row : row) * W + ((g_sub.flip & 2) ? W - 1 - col : col);
-        const int d = g_panel.draw[src] - PANEL_BG;
-        const double t = d <= 0 ? 0 : d >= PANEL_FG - PANEL_BG ? 1 : (double)d / (PANEL_FG - PANEL_BG);
-        const double outer = g_corner[src] / 255.0, inner = g_inner[src] / 255.0;
-        const double w = outer > 0 && outer > inner ? (outer - inner) / outer : 0;   /* the outline's share */
-        double s = 0, a = bga;
-        if (w > 0) {   /* outline over the background */
-            const double oa = ola * w, na = oa + a * (1 - oa);
-            s = na > 0 ? (0.25 * oa + s * a * (1 - oa)) / na : 0;
-            a = na;
-        }
-        if (t > 0) {   /* text over both */
-            const double na = t + a * (1 - t);
-            s = na > 0 ? (t + s * a * (1 - t)) / na : 0;
-            a = na;
-        }
-        const int alpha = (int)(a * outer * 15 + 0.5), index = SUB_BOX_FIRST + (int)(s * (SUB_BOX_STEPS - 1) + 0.5);
-        g_sub.box[i] = alpha ? (uint8_t)(alpha << 4 | index) : 0;
-    }
-}
-
 static int g_sub_mixer;   /* the stream has our mixer with a layer */
+
+/* overlays only in a full-width window: at least this wide */
+enum { SUB_MIN_W = 1259 };
 
 static int panel_possible(int w, int out_h)
 {
-    return g_opt.width >= PANEL_X + PANEL_W && w == g_opt.width && out_h == g_opt.height;
+    return g_opt.width >= SUB_MIN_W && w == g_opt.width && out_h == g_opt.height;
 }
 
 void sub_mixer(int w, int h, int buf_w, int out_h)
@@ -87,48 +78,18 @@ void sub_mixer(int w, int h, int buf_w, int out_h)
     void** const slot = (void**)((uint8_t*)g_car.stream + CVIDEO_MIXER_AT);
     void* const old = *slot;
     if (!create || !destroy || !device || !old) {
-        say("panel: no mixer with a layer (%s), no box", !create || !destroy ? "symbols" : "no device or mixer");
+        say("panel: no mixer with a layer (%s), no overlays", !create || !destroy ? "symbols" : "no device or mixer");
         return;
     }
     void* const mixer = create(device, 0, (uint32_t)w, (uint32_t)h, 0, 1);
     if (!mixer) {
-        say("panel: NVVAVideoMixerCreate with 1 layer failed, no box");
+        say("panel: NVVAVideoMixerCreate with 1 layer failed, no overlays");
         return;
     }
     *slot = mixer;
     destroy(old);
     g_sub_mixer = 1;
     say("panel: the stream's mixer %p replaced by %p (1 layer, %dx%d)", old, mixer, w, h);
-}
-
-/* the box's size and place from decoder.panelsize (read again every second by panel_policy, so "Use large info overlay" in
- * iDrive's menu applies at once): "full" = the full box, anything else = small (two pages); the old "trip" / "car"
- * (one page each) are still understood */
-char g_panel_size[16];
-
-void panel_geometry(void)
-{
-    panel_read(RT_DIR "/decoder.panelsize", g_panel_size, sizeof(g_panel_size));
-    const char* const size = g_panel_size;
-    const int trip = !strncmp(size, "trip", 4), car = !strncmp(size, "car", 3);
-    const int small = !trip && !car && strncmp(size, "full", 4) != 0;   /* the default */
-    g_panel.paged = small || trip || car;
-    g_panel.pages = small ? 2 : 1;
-    g_panel.page = car ? 2 : small && access(PANEL_PAGE2_FILE, F_OK) == 0 ? 2 : 1;
-    g_panel.w = g_panel.paged ? PANEL_PAGED_W : PANEL_W;
-    g_panel.h = g_panel.paged ? PANEL_PAGED_H : PANEL_H;
-    {   /* clear of the navigation bar (g_lay); decoder.panelx / decoder.panely win when they exist */
-        const int fw = g_opt.width, edge = fw - (PANEL_X + PANEL_W);   /* 21 px from the right edge, as always */
-        int x = g_lay.left ? edge : PANEL_X + PANEL_W - g_panel.w, y = PANEL_Y;
-        if (g_lay.left != g_lay.right) {   /* the bar runs down the chosen side: next to it, partly into its width */
-            const int in = g_lay.bar > ALT_TRIP_INTO_BAR ? g_lay.bar - ALT_TRIP_INTO_BAR : 0;
-            x = g_lay.left ? in : fw - in - g_panel.w;
-            y = PANEL_Y + ALT_TRIP_DROP;
-        }
-        g_sub.x = (int)read_number(RT_DIR "/decoder.panelx", x);
-        g_sub.y = (int)read_number(RT_DIR "/decoder.panely", y);
-    }
-    corner_mask();
 }
 
 void panel_reset_for_reconfigure(void)
@@ -140,63 +101,42 @@ void panel_reset_for_reconfigure(void)
     g_sub.stream = 0;
     g_sub.live = 0;
     g_sub_live = 0;
-    g_panel.ok = 0;
-    g_panel.shown = 0;
+    g_sub.ok = 0;
 }
 
-/* the whole palette (see SUB_BOX_FIRST; panel_open's): g_vol_rgb, the box's line, entry 0 black */
+/* the whole palette: g_vol_rgb, the rest black */
 static void sub_palette_make(uint8_t palette[48])
 {
-    const unsigned luma = (299 * g_bg_r + 587 * g_bg_g + 114 * g_bg_b) / 1000;
-    const double fg = luma > 128 ? 0 : 255, n = SUB_BOX_STEPS - 1;
-    sub_ycrcb(0, 0, 0, palette);
-    for (int k = 0; k < SUB_BOX_STEPS; ++k)
-        sub_ycrcb(g_bg_r + (fg - g_bg_r) * k / n, g_bg_g + (fg - g_bg_g) * k / n, g_bg_b + (fg - g_bg_b) * k / n,
-                  palette + 3 * (SUB_BOX_FIRST + k));
+    for (int k = 0; k < 16; ++k)
+        sub_ycrcb(0, 0, 0, palette + 3 * k);
     for (int k = 0; k < 6; ++k)
         sub_ycrcb(g_vol_rgb[k][0], g_vol_rgb[k][1], g_vol_rgb[k][2], palette + 3 * (VOL_DARK + k));
 }
 
-/* after a stream is set up: the subpicture as large as its buffers, the palette, the box's settings */
+/* after a stream is set up: the subpicture as large as its buffers, the palette */
 void panel_open(void)
 {
     if (g_sub.stream == g_car.stream)
         return;
     g_sub.stream = g_car.stream;
-    g_panel.ok = 0;
-    g_panel.shown = 0;
+    g_sub.ok = 0;
     g_sub_live = g_sub_failed = 0;
-    g_sub.box_in = g_sub.vol_in = g_sub.fps_in = g_sub.live = g_sub.upload = 0;
+    g_sub.vol_in = g_sub.fps_in = g_sub.live = g_sub.upload = 0;
     g_fps.on = 0;
     g_fps.at = 0;
     g_fps.value = -1;
     g_fps.w = g_fps.h = 0;
     g_vol.seq = -1;
-    if (g_opt.width < PANEL_X + PANEL_W) {
-        say("panel: window only %d wide (split screen), no box", g_opt.width);
+    if (g_opt.width < SUB_MIN_W) {
+        say("panel: window only %d wide (split screen), no overlays", g_opt.width);
         return;
     }
-    if (!panel_possible(g_car.buf_w, g_car.out_h)) {   /* the box would be scaled with the picture */
-        say("panel: stream buffers %dx%d, window %dx%d: no box", g_car.buf_w, g_car.out_h, g_opt.width, g_opt.height);
+    if (!panel_possible(g_car.buf_w, g_car.out_h)) {   /* they would be scaled with the picture */
+        say("panel: stream buffers %dx%d, window %dx%d: no overlays", g_car.buf_w, g_car.out_h, g_opt.width, g_opt.height);
         return;
     }
     if (!g_sub_mixer)
         return;
-    panel_geometry();
-    g_sub.flip = (int)read_number(RT_DIR "/decoder.panelflip", 0);
-    {
-        FILE* f = fopen(RT_DIR "/decoder.panelbg", "r");
-        unsigned v;
-        if (f) {
-            if (fscanf(f, "%x", &v) == 1) {
-                g_bg_r = v >> 24 & 255;
-                g_bg_g = v >> 16 & 255;
-                g_bg_b = v >> 8 & 255;
-                g_bg_a = v & 255;
-            }
-            fclose(f);
-        }
-    }
     free(g_sub.frame);
     g_sub.fw = g_car.buf_w;
     g_sub.fh = g_car.out_h;
@@ -212,20 +152,14 @@ void panel_open(void)
     const int r1 = ((nv_sub_configure_fn)nv_method(nv, NV_SUB_CONFIGURE))(nv, g_car.stream, conf);
     const int r2 = ((nv_sub_palette_fn)nv_method(nv, NV_SUB_PALETTE))(nv, g_car.stream, palette);
     void* const surface = *(void* const*)((const uint8_t*)g_car.stream + SUB_SURFACE_AT);
-    const char* const kind = !g_panel.paged      ? ""
-                             : g_panel.pages == 2 ? " (small)"
-                             : g_panel.page == 2  ? " (car only)"
-                                                  : " (trip only)";
-    say("panel: subpicture %dx%d (configure 0x%08x, palette 0x%08x, surface %p), box %dx%d%s at %d,%d, background "
-        "%02x%02x%02x%02x", g_sub.fw, g_sub.fh, r1, r2, surface, g_panel.w, g_panel.h, kind, g_sub.x, g_sub.y, g_bg_r,
-        g_bg_g, g_bg_b, g_bg_a);
+    say("panel: subpicture %dx%d (configure 0x%08x, palette 0x%08x, surface %p)", g_sub.fw, g_sub.fh, r1, r2, surface);
     if (r1 < 0 || r2 < 0 || !surface)
         return;
-    g_panel.ok = 1;
-    g_panel.text_at = 0;
+    g_sub.ok = 1;
+    g_sub.poll_at = 0;
     g_vol.off = access(RT_DIR "/decoder.novolume", F_OK) == 0;
     if (!g_vol.off)
-        vol_base(0, 1);   /* ready before the first step */
+        vol_prepare();
 }
 
 /* a w x h block of the frame at x, y: from src (rows of w), or cleared (src 0); clipped to the frame */
@@ -251,7 +185,7 @@ void sub_commit(void)
     if (!g_sub.upload)
         return;
     g_sub.upload = 0;
-    if (!g_sub.box_in && !g_sub.vol_in && !g_sub.fps_in) {
+    if (!g_sub.vol_in && !g_sub.fps_in) {
         if (g_sub.live) {
             g_sub.live = g_sub_live = 0;
             const int r = ((nv_sub_abort_fn)nv_method(g_car.nv, NV_SUB_ABORT))(g_car.nv, g_car.stream);
@@ -271,29 +205,4 @@ void sub_commit(void)
     if (!g_sub.live)
         say("panel: in the picture (subpicture flag %d)", *((const uint8_t*)g_car.stream + SUB_FLAG_AT));
     g_sub.live = g_sub_live = 1;
-}
-
-/* the box into the frame if its picture changed */
-void box_put(void)
-{
-    sub_box();
-    const size_t n = (size_t)g_panel.w * g_panel.h;
-    if (g_sub.box_in && !memcmp(g_sub.box, g_sub.last, n))
-        return;
-    memcpy(g_sub.last, g_sub.box, n);
-    sub_put(g_sub.x, g_sub.y, g_panel.w, g_panel.h, g_sub.box);
-    if (!g_sub.box_in)
-        say("panel: box shown");
-    g_sub.box_in = 1;
-    g_panel.shown = 1;
-}
-
-void box_take(void)
-{
-    if (!g_sub.box_in)
-        return;
-    sub_put(g_sub.x, g_sub.y, g_panel.w, g_panel.h, 0);
-    g_sub.box_in = 0;
-    g_panel.shown = 0;
-    say("panel: box hidden");
 }

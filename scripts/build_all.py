@@ -48,7 +48,8 @@ MBEDTLS_DISABLED = ["MBEDTLS_AESNI_C", "MBEDTLS_HAVE_ASM", "MBEDTLS_PADLOCK_C"]
 PROGRAMS = {"native_service": "slot", "accessory_window": "slot", "nbt_knob": "slot", "nbt_cluster": "slot",
             "libNbtAppleCarplay.so": "plugin", "libNbtAppleCarplayMain.so": "slot", "nbt_reset": "slot", 
             "nbt_decoder": "slot", 
-            "nbt_carplay": "slot", "libnbt_a2i_shim.so": "slot"}
+            "nbt_carplay": "slot", "nbt_wifi": "slot", "nbt_btlink": "slot", "nbt_iapgate": "slot",
+            "libnbt_a2i_shim.so": "slot"}
 
 def git(*args, cwd=None):
     return subprocess.run(["git", *args], cwd=cwd, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
@@ -103,7 +104,7 @@ def add_mbedtls(archive):
 def add_repo_sources(archive):
     for folder in ("src",):
         for path in sorted((ROOT / folder).rglob("*")):
-            if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
+            if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp", ".inc"):
                 archive.add(path.relative_to(ROOT).as_posix(), text(path))
 
 

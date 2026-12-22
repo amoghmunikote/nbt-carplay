@@ -6,12 +6,9 @@ namespace knob {
 namespace kl {
 static void position(nbt::most::Client& most);
 
-static const char* const kFavFirst = NBT_SET_FAVOURITES_FIRST;
-
-static const char* const kRt = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/";
 
 static const char* const kKindName[] = { "none", "recent calls", "favourites", "incoming call", "dialling", "call",
-                                  "call ended", "track", "overlay menu" };
+                                  "call ended", "track" };
 
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 
@@ -85,8 +82,6 @@ static std::vector<std::string> split(const std::string& s, char c) {
 static void touchFile(const char* path, const char* text) {
     if (FILE* f = fopen(path, "w")) { if (text) fputs(text, f); fclose(f); }
 }
-
-static std::string rt(const char* name) { return std::string(kRt) + name; }
 
 void send(nbt::most::Client& most, uint16_t fkt, const std::vector<uint8_t>& d, uint32_t tx) {
     nbt::most::Msg m;
@@ -264,62 +259,6 @@ static void mediaKey(unsigned key, const char* what) {
     wheelKeyLine(key, 0, what);
 }
 
-// --- overlay menu ---
-// the overlay's mode now: 0 Trip (small, page 1), 1 Vehicle (small, page 2), 2 Hidden, 3 Large (nbt_decoder's files)
-static int overlayMode() {
-    if (access(NBT_RAM_PANEL_OFF, F_OK) == 0) return 2;
-    std::string s;
-    if (readText(rt("decoder.panelsize").c_str(), s) && !s.compare(0, 4, "full")) return 3;
-    return access(NBT_RAM_PANEL_PAGE2, F_OK) == 0 ? 1 : 0;
-}
-
-// switches the overlay and keeps it for the next session: panel-at-start ("Show info overlay"), decoder.panelsize
-// ("Use large info overlay"), decoder.panelpage2 (the small box starts on its second page, nbt_decoder)
-static void overlaySet(int mode) {
-    static const char* const names[] = { "Trip", "Vehicle", "Hidden", "Large" };
-    if (mode == 2) {
-        touchFile(NBT_RAM_PANEL_OFF, 0);
-        unlink(rt("panel-at-start").c_str());
-    } else {
-        if (mode == 3) touchFile(rt("decoder.panelsize").c_str(), "full\n");
-        else {
-            unlink(rt("decoder.panelsize").c_str());
-            if (mode == 1) {
-                touchFile(NBT_RAM_PANEL_PAGE2, 0);
-                touchFile(rt("decoder.panelpage2").c_str(), 0);
-            } else {
-                unlink(NBT_RAM_PANEL_PAGE2);
-                unlink(rt("decoder.panelpage2").c_str());
-            }
-        }
-        touchFile(rt("panel-at-start").c_str(), 0);
-        unlink(NBT_RAM_PANEL_OFF);
-    }
-    printf("[Cluster] overlay: %s (kept for the next session)\n", names[mode]);
-}
-
-static void menuList(unsigned focus) {
-    begin(kMenu, kombi::stationListInfo(), kTimeoutMs);
-    std::string avg = "Start average";   // the texts: user request
-    if (access(NBT_RAM_AVGSPEED, F_OK) == 0) {
-        std::string v;   // nbt_decoder: the average so far, once a second ("--" before the first second)
-        readText(NBT_RAM_AVGSPEED_NOW, v);
-        v = split(v, '\n')[0];
-        char b[16] = "--";
-        if (!v.empty() && v[0] != '-') snprintf(b, sizeof(b), "%.0f", atof(v.c_str()));
-        avg = std::string("Average ") + b + " km/h";
-    }
-    add(kombi::stationRow(avg), "avg");
-    add(kombi::stationRow("Trip"), "mode 0");
-    add(kombi::stationRow("Vehicle"), "mode 1");
-    add(kombi::stationRow("Hidden"), "mode 2");
-    add(kombi::stationRow("Large"), "mode 3");
-    const bool alt = access(rt("decoder.altoverlay").c_str(), F_OK) == 0;
-    add(kombi::stationRow(alt ? "Alt. position: on" : "Alt. position: off"), "alt");
-    g_cur.active = 2 + overlayMode();
-    g_cur.focus = focus ? focus : 1;
-}
-
 // --- the steering wheel ---
 bool callNow() { return g_call.st >= 1 && g_call.st <= 5; }
 
@@ -339,30 +278,7 @@ void act(nbt::most::Client& most, const std::string& a) {
     else if (a == "prev") mediaKey(88, "CLUSTER_PREVIOUS");
     else if (a == "next") mediaKey(87, "CLUSTER_NEXT");
     else if (a == "playpause") mediaKey(g_wheelPush, "CLUSTER_PLAY_PAUSE");
-    else if (a == "avg") {
-        const char* const file = NBT_RAM_AVGSPEED;
-        if (unlink(file) == 0) printf("[Cluster] average speed off\n");
-        else {
-            char b[32];
-            snprintf(b, sizeof(b), "%lld\n", nowMs());
-            touchFile(file, b);
-            printf("[Cluster] average speed on\n");
-        }
-        menuList(g_cur.focus);
-        show(most, "average speed");
-    } else if (!a.compare(0, 5, "mode ")) {
-        overlaySet(atoi(a.c_str() + 5));
-        g_cur.active = 0;   // a new mark: 0 first, then the row, as the HMI marks a new station
-        position(most);
-        g_cur.active = 2 + overlayMode();
-        position(most);
-    } else if (a == "alt") {
-        const std::string f = rt("decoder.altoverlay");
-        if (unlink(f.c_str()) != 0) touchFile(f.c_str(), 0);
-        printf("[Cluster] alternative overlay position %s\n", access(f.c_str(), F_OK) == 0 ? "on" : "off");
-        menuList(g_cur.focus);
-        show(most, "alternative position");
-    }
+
 }
 
 // dir +1 a step down (0x7e: the focus one row down), -1 up. In a list (the track list too) it moves
@@ -404,11 +320,6 @@ static void onPush(nbt::most::Client& most) {
 
 static void onLong(nbt::most::Client& most) {
     if (g_cur.kind == kRecents || g_cur.kind == kFavs) { phoneList(g_cur.kind == kRecents); show(most, "long push"); return; }
-    if (g_cur.kind == kRing || g_cur.kind == kDial) return;
-    if (g_cur.kind == kMenu) { close(most, "long push"); return; }
-    if (!sessionRunning()) return;
-    menuList(1);
-    show(most, "long push");
 }
 
 static void onPhone(nbt::most::Client& most) {
@@ -416,7 +327,7 @@ static void onPhone(nbt::most::Client& most) {
         act(most, g_cur.act[g_cur.focus - 1]);
         return;
     }
-    phoneList(access(kFavFirst, F_OK) == 0);
+    phoneList(false);   // recent calls; a long push: favourites
     show(most, "PHONE");
     g_cur.againAt = nowMs() + kAgainMs;   // after the HMI's "Connect telephone" in any case
     if (!g_hmiHeard) g_cur.lateAt = nowMs() + kLateMs;   // and after its close, unless its notifications come

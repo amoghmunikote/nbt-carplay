@@ -222,14 +222,6 @@ void oeSyncRowLabel(int kind){
 void oeDeferredTick(){
     static const int kOeMaxRetries=20;
     static const long long kOeRetryMs=2000;
-    // Audio source F6 (Advanced, kAudioSourceChoice): no takeover of the Online Entertainment row, whose source is F3.
-    // Decided once per HMI start, as native_service decides the source once per start.
-    static int f6=-1;
-    if(f6<0){
-        f6=choiceGet(kChoices[kAudioSourceChoice])==1?1:0;
-        if(f6){g_oeGiveUp=true;plog("oe takeover: off, audio source F6 (Advanced > Audio source)",0);}
-    }
-    if(f6)return;
     if((g_oeHooked&&g_oeRegistered&&g_oeAppliedTitleKind>=0&&(!g_oeAppMgrVt||g_oeAppMgrHooked))||g_oeGiveUp)return;
     const long long now=now_ms();
     if(g_oeNextTryMs&&now<g_oeNextTryMs)return;

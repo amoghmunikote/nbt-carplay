@@ -59,32 +59,24 @@ unsigned holdText(unsigned text);
 //       nbt_knob (nbt-cp-listen) for that source and play; greyed out without a session
 //     [x] Resume playback when coming back (1110 / 1109, no resume-back-off: nbt_knob resumes source &
 //       playback when returning to CarPlay if it was playing when we left it),
-//     [x] Hold BACK button to open CarPlay (no hold-back-off; also without a session since 2026-12-06),
-//     [ ] Display Trip / Vehicle overlay (panel-at-start; also on / off at once),
 //     Advanced -> page 42 (the rows that open a page first, then the checkboxes and
 //       Reboot last; the
 //       pages they open repeat the row's question in grey): a grey note (* = after a reboot, the last entry), then
 //       Open when connected: Never / At startup / Always (selection page 46, open-on-connect "never" / "always"; at
 //       startup = no file, nbt_knob), [x] Resume playback when connected (no resume-off, nbt_knob: our source and play at
-//       each session start), [x] Hold voice button
-//       for Siri (no voice-off, nbt_knob), Audio gain: -24 .. +24 dB (a gauge since 2026-12-08,
+//       each session start), [x] Voice button
+//       starts Siri in CarPlay (no voice-off, nbt_knob), Audio gain: -24 .. +24 dB (a gauge since 2026-12-08,
 //       see kGain; audio-gain in dB; 0 = no file; live preview on scroll via changeAction 1111), [x] Show volume changes in CarPlay (no decoder.novolume),
 //       Driver side: Automatic / Left / Right (page 48, drive-side "left" / "right", native_service), Color scheme:
-//       Automatic / Day / Night (page 49, color-scheme "day" / "night"), Trip / Vehicle overlay position: Right / Left (page 51,
-//       decoder.altoverlay "left": nbt_decoder's trip box on that side, clear of the phone's navigation bar; a checkbox
-//       until 2026-12-06), Audio source *: F3 (Online Entertainment) / F6 (page 57, audio-source "f6", native_service;
-//       2026-12-13, see kAudioSourceChoice), [ ] Always mute audio when announcing navigation (prompts-mute: prompts always go over b8,
-//       muting CarPlay music instead of mixing and ducking it), [ ] Use large Trip / Vehicle overlay (decoder.panelsize "full"),
+//       Automatic / Day / Night (page 49, color-scheme "day" / "night"), [ ] Always mute audio when announcing navigation (prompts-mute: prompts always go over b8,
+//       muting CarPlay music instead of mixing and ducking it),
 //       [x] Use entire display width * (no split800), [ ] Decode picture from device in software * (decoder.sw),
 //       [ ] Limit display rate to 30 FPS * (decoder.30fps: the phone is asked for 30 fps), [ ] Show frame rate overlay
 //       (decoder.showfps), [ ] Prefer rounded corners in CarPlay (carplay.rounded, from the next
 //       connection; it only changes CarPlay), [ ] Always keep telephone connected via Bluetooth * (maintain-bt-on; unticked by default since
 //       2026-12-03, user: the CarPlay-only call mode and no natp shim, from the next boot; boot.sh), 
 //       Logging (page 56: see "Logging" below; the last row before the checkboxes),
-//       [ ] Steering wheel button shows Favourites first (favourites-first:
-//       in the CarPlay-only call mode the PHONE key shows the iPhone's favourites first in the cluster; greyed out while
-//       Bluetooth is kept), [ ] BMW app in ... opens button 8 (bmw-to-fav8: the car's
-//       icon in CarPlay presses favourite 8 instead of MENU), [x] Restore audio source when disconnected
+//       [x] Restore audio source when disconnected
 //       (no restore-source-off), [ ] Hide CarPlay picture (debug) (decoder.debuginteraction:
 //       nbt_decoder keeps the picture hidden, so iDrive's behaviour on our pages can be watched),
 //       Reset -> page 44: Yes / No (removes every flag and selection file, then both go
@@ -108,40 +100,40 @@ void slotChoose(char slot);
 void slotVersion(char slot,char* out,size_t size);
 const unsigned kSettingsState=40, kAdvancedState=42, kResetState=44;
 const unsigned kListenButton=828, kPropEnabled=1, kPropVisible=3;
-const unsigned kFavFirstButton=845;   // greyed out while "Always maintain telephone connection over Bluetooth" is ticked
 // OPTION in CarPlay: the hold state's optionComponents (XML), iDrive's own option
 // panel, titled by model 759, with only Settings (829 -> page 40). Car 2026-11-28: a focus event to page 40 on OPTION
 // was ignored, iDrive's OPTION took the focus.
-enum Flag { kFlagGate, kFlagSplit, kFlagBackOff, kFlagPanelAuto, kFlagLarge, kFlagSw, kFlag30, kFlagFps, kFlagNoVolume,
-            kFlagDebug, kFlagRestoreSource, kFlagAltOverlay, kFlagRounded, kFlagBtOn, kFlagTelCp, kFlagFavFirst,
-            kFlagNavPhone, kFlagBmwFav8, kFlagResumeOff, kFlagVoiceOff, kFlagMediaPhone, kFlagSessionLogs,
-            kFlagResumeBackOff, kFlagPromptsMute, kFlags };
-const char* const kFlagFile[kFlags]={"gate-on","split800","hold-back-off","panel-at-start","decoder.panelsize","decoder.sw",
+enum Flag { kFlagGate, kFlagSplit, kFlagSw, kFlag30, kFlagFps, kFlagNoVolume,
+            kFlagDebug, kFlagRestoreSource, kFlagRounded, kFlagBtOn, kFlagTelCp,
+            kFlagNavPhone, kFlagResumeOff, kFlagVoiceOff, kFlagMediaPhone, kFlagSessionLogs,
+            kFlagResumeBackOff, kFlagPromptsMute, kFlagCarGps, kFlags };
+const char* const kFlagFile[kFlags]={"gate-on","split800","decoder.sw",
                                      "decoder.30fps","decoder.showfps","decoder.novolume","decoder.debuginteraction",
-                                     "restore-source-off","decoder.altoverlay","carplay.rounded","maintain-bt-on",
-                                     "tel-to-carplay","favourites-first","nav-to-phone","bmw-to-fav8","resume-off",
+                                     "restore-source-off","carplay.rounded","maintain-bt-on",
+                                     "tel-to-carplay","nav-to-phone","resume-off",
                                      "voice-off","media-to-phone","session-logs","resume-back-off",
-                                     "prompts-mute"};
+                                     "prompts-mute","car-gps-on"};
 // the files "Reset values" removes besides kFlagFile (older settings; maintain-bt-off: Maintain Bluetooth until
 // 2026-12-03, when it was on by default; call-to-carplay: "CALL to CarPlay when BT off" until 2026-12-03;
-// decoder.panelpage2: the overlay's "Vehicle" page kept by the cluster's overlay menu, nbt_knob;
+// decoder.panelpage2, panel-at-start, decoder.panelsize, decoder.altoverlay: the removed trip computer overlay's;
 // carplay.480: legacy 480p option before in-place hardware decoder reconfiguration made 480p CarPlay the default)
 const char* const kOldFlags[]={"anamorph","center800","classic","decoder.hw","start-at-boot.off","nav-off","maintain-bt-off",
-                               "call-to-carplay","decoder.panelpage2","carplay.480","audio-resample"};
+                               "call-to-carplay","decoder.panelpage2","carplay.480","audio-resample",
+                               "panel-at-start","decoder.panelsize","decoder.altoverlay",
+                               "hold-back-off","audio-source","favourites-first","bmw-to-fav8"};
 void pkgPath(const char* name,char* out,size_t size);
 bool flagSet(Flag f);
 void flagWrite(Flag f,bool on);
 // a checkbox: its action, raBoolModel, flag, and whether ticked means the flag is there (else: absent)
 struct Box { unsigned action,model; Flag flag; bool tickedWhenSet; };
-const Box kBoxes[]={{702,790,kFlagGate,false},{711,792,kFlagSplit,false},{712,793,kFlagBackOff,false},
-                    {713,794,kFlagPanelAuto,true},{714,795,kFlagLarge,true},{721,796,kFlagSw,true},
+const Box kBoxes[]={{702,790,kFlagGate,false},{711,792,kFlagSplit,false},
+                    {721,796,kFlagSw,true},
                     {722,797,kFlag30,true},{723,798,kFlagFps,true},{724,799,kFlagNoVolume,false},
                     {725,789,kFlagDebug,true},{733,786,kFlagRestoreSource,false},
                     {736,788,kFlagRounded,true},{737,780,kFlagBtOn,true},
-                    {739,782,kFlagFavFirst,true},{741,784,kFlagBmwFav8,true},
                     {903,904,kFlagResumeOff,false},{906,907,kFlagVoiceOff,false},
                     {1092,1093,kFlagSessionLogs,true},{1108,1109,kFlagResumeBackOff,false},
-                    {1115,1116,kFlagPromptsMute,true}};
+                    {1115,1116,kFlagPromptsMute,true},{1130,1131,kFlagCarGps,true}};
 const int kBoxCount=sizeof(kBoxes)/sizeof(kBoxes[0]);
 // The selection pages: a row in Advanced, its text by the choice ("Driver side: Automatic"), opens a
 // page of radiobuttons (iDrive's one-of-many look: a checkmark, no box; the checkbox class underneath, so the plugin
@@ -154,20 +146,11 @@ const char* const kOpenValues[]={"never","startup","always"};                   
 const char* const kGainValues[]={"-24","-21","-18","-15","-12","-9","-6","-3","0","3","6","9","12","15","18","21","24"}; // dB
 const char* const kSideValues[]={"auto","left","right"};                            // native_service (drive_side)
 const char* const kSchemeValues[]={"auto","day","night"};                           // patch 57: night mode
-const char* const kOverlayValues[]={"right","left"};                                // nbt_decoder: the trip box
-const char* const kAudioSourceValues[]={"f3","f6"};                                 // native_service (audio_source_f6)
 const Choice kChoices[]={{"open-on-connect","Open when connected",3,1,917,920,912,81,kOpenValues},
                          {"drive-side","Driver side",3,0,968,971,963,93,kSideValues},
-                         {"color-scheme","Color scheme",3,0,981,984,976,96,kSchemeValues},
-                         {"decoder.altoverlay","Trip / Vehicle overlay",2,0,1018,1020,1013,140,kOverlayValues},
-                         {"audio-source","Audio source",2,0,1126,1128,1120,192,kAudioSourceValues}};
+                         {"color-scheme","Color scheme",3,0,981,984,976,96,kSchemeValues}};
 const int kChoiceCount=sizeof(kChoices)/sizeof(kChoices[0]);
-const int kChoiceSlots=3+3+3+2+2;
-// "Audio source" (Advanced; page 57): F3 (iDrive's Online Entertainment 1, input_multich_0, the default)
-// or F6 (input_stereo_1, as until 2026-12-06), so a car without sound on F3 can try F6. native_service reads the
-// package file audio-source once at its start (so: * after a reboot). With F6 this plugin leaves Multimedia's Online
-// Entertainment row alone (oeDeferredTick): that row's source is F3, which nothing would play.
-const int kAudioSourceChoice=4;   // its index in kChoices
+const int kChoiceSlots=3+3+3;
 // "Audio gain" (Advanced): a gauge (component 930) in place of the row and its selection page 47.
 // Its raGaugeModel 933 holds the level in dB (-24 .. +24, increment 3, as the XML says); its changeAction 1111 fires
 // on every rotary step so the plugin writes kGainLive in RAM (polled every 50 ms by cp_audio) and
@@ -285,7 +268,7 @@ public:
 // until 2026-12-06) to bring the picture to the front from wherever iDrive is (car: with a focus event: also
 // while another application is in front, at once). The poll starts 5 s after the plugin is
 // created (so it also serves "Start at boot", before the page was ever opened) and again from the focus handlers.
-// The file may name why: "call" (nbt_carplay's ring), "back" (nbt_knob: a long BACK, "Hold BACK button to open ...",
+// The file may name why: "call" (nbt_carplay's ring), ...
 // user request). "back" opens the page also without a session: it then shows its status (connect a phone); every
 // other request (start at boot, calls, NAV, the parking return) is still ignored without a session.
 const char* const kShowRequest=NBT_RAM_SHOW;
@@ -344,22 +327,15 @@ extern long long g_backKeyAtMs, g_ownBackMs;
 extern long long g_callStartMs, g_callEndMs, g_callShowMs, g_driverLeftMs, g_callShowAtMs, g_lostSinceMs;
 extern bool g_callUp, g_callOverCp;
 bool onCallInfo(void*,const bmw::BasicString<unsigned short>&);
-// Trip computer box (a box over CarPlay instead of iDrive's split screen; nbt_decoder draws it).
-// CDS properties as BMW's apps read them (names from BimmerGestalt's IDriveConnectKit, all in this HmiMain3D's CDS
-// table). Car 2026-11-23: driving.averageConsumption {"averageConsumption":{"averageConsumption1":6.7,
-// "averageConsumption2":7.4,"unit":1}} (2 = the trip computer's), driving.averageSpeed (the same with averageSpeed1/2),
-// sensors.fuel {"fuel":{"range":833,"reserve":0,"tanklevel":52}}, sensors.temperatureExterior {"temperatureExterior":
-// 11.5}, engine.temperature {"temperature":{"engine":80,"oil":73}}, engine.consumption {"consumption":0}.
-// All latest values go to /fs/ram3/nbt-cp-trip, one line "name json" each, rewritten on every change (RAM); only the
-// first value of each property goes to the plugin log. Trip start, duration and distance are not in CDS: nbt_knob
-// reads them from the cluster (/fs/ram3/nbt-cp-tripkombi).
-// Car 2026-11-23: engine.consumption is a counter (rises at idle, wraps at 65536), not a rate: nbt_decoder turns it
-// into L/h, and with driving.speedActual into L/100 km.
-const char* const kTripNames[]={"driving.averageConsumption","driving.averageSpeed","sensors.fuel",
-    "sensors.temperatureExterior","engine.temperature","engine.consumption","driving.speedActual",
-    "sensors.battery"};
-const int kTrips=sizeof(kTripNames)/sizeof(kTripNames[0]);
-extern bool (*const kTripFns[kTrips])(void*,const bmw::BasicString<unsigned short>&);
+// The car's GPS for CarPlay (plugin_car.cpp), only with car-gps-on at the subscription
+extern bool g_gpsOn;
+extern const char* const kGpsNames[3];
+extern bool (*const kGpsFns[3])(void*,const bmw::BasicString<unsigned short>&);
+class CdsGpsReport : public bmw::Runnable {
+public:
+    void run();
+};
+extern CdsGpsReport g_gpsReport;
 class CdsSubscribe : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
@@ -377,13 +353,15 @@ public:
         app->cdsAddPropertyChangedEventHandler(c,0,dc);
         app->cdsAddPropertyChangedEventHandler(kp,0,dk);
         app->cdsAddPropertyChangedEventHandler(hd,0,dh);
-        for(int i=0;i<kTrips;++i){
-            bmw::BasicString<char> t(kTripNames[i]);
-            bmw::CdsDelegate dt={app,kTripFns[i]};
+        g_gpsOn=flagSet(kFlagCarGps);   // before the handlers: the first values may come at once
+        for(int i=0;g_gpsOn&&i<3;++i){
+            bmw::BasicString<char> t(kGpsNames[i]);
+            bmw::CdsDelegate dt={app,kGpsFns[i]};
             app->cdsAddPropertyChangedEventHandler(t,0,dt);
         }
         registered=true;
-        plog("CDS handlers for driving.gear, sensors.PDCStatus, controls.headlights, communication.currentCallInfo, driving.keyPosition, hmi.display and the trip computer registered",0);
+        if(g_gpsOn){app->post(&g_gpsReport,30000);plog("CDS handlers for the car's GPS registered (car-gps-on)",0);}
+        plog("CDS handlers for driving.gear, sensors.PDCStatus, controls.headlights, communication.currentCallInfo, driving.keyPosition, hmi.display registered",0);
     }
     void unsubscribe() {
         if(!app||!registered)return;
@@ -396,10 +374,7 @@ public:
         app->cdsRemovePropertyChangedEventHandler(c);
         app->cdsRemovePropertyChangedEventHandler(kp);
         app->cdsRemovePropertyChangedEventHandler(hd);
-        for(int i=0;i<kTrips;++i){
-            bmw::BasicString<char> t(kTripNames[i]);
-            app->cdsRemovePropertyChangedEventHandler(t);
-        }
+        for(int i=0;g_gpsOn&&i<3;++i){bmw::BasicString<char> t(kGpsNames[i]);app->cdsRemovePropertyChangedEventHandler(t);}
     }
 };
 extern CdsSubscribe g_cds;
@@ -419,7 +394,6 @@ public:
     ChoiceSlot choiceSlots[kChoiceSlots];
     int shownChoice[kChoiceCount];
     int shownGain;   // the Audio gain gauge's step as last set (-1: not yet)
-    int shownFavEnabled;
     bmw::PluginApp* app;
     bool stopping, polling, running;
     unsigned focusMask, visibleMask, menuMask;   // menuMask: our menu pages with the focus (1 menu, 2 settings, 4 advanced, 8 reset, 16 about, 64 logging)
@@ -435,14 +409,14 @@ public:
     HoldSlot slots[kHoldCount];
     Entry():app(0),stopping(false),polling(false),running(false),focusMask(0),visibleMask(0),menuMask(0),
             shownText(0),shownListenText(0),shownTitle(0),shownListen(-1),shownListenEnabled(-1),shownStepping(-1),window(0),holds(0),lastSideHold(0),lastAutoHold(0),lastSideHoldMs(-100000),lastHoldMs(-100000),lastFocusMs(0),lastBoxMs(-100000),
-            backAdvanced(4,"back to the advanced page (BACK), there"),backAbout(16,"back to the about page (BACK), there"),showUntilMs(0),showRetryAtMs(0),showAnyway(false) {
+            backAdvanced(4,"back to the advanced page (BACK), there"),backAbout(16,"back to the about page (BACK), there"),showUntilMs(0),showRetryAtMs(0) {
         checker.e=this; verifier.e=this; redirectCheck.e=this; target.e=this; keyWatch.e=this; backAdvanced.e=this; backAbout.e=this;
         shownStep[0]=0;
         for(unsigned i=0;i<kHoldCount;++i){slots[i].e=this;slots[i].idx=i;}
         for(int i=0;i<kBoxCount;++i){shownBox[i]=-1;boxSlots[i].e=this;boxSlots[i].i=i;}
         int k=0;
         for(int c=0;c<kChoiceCount;++c){shownChoice[c]=-1;for(int i=0;i<kChoices[c].n;++i,++k){choiceSlots[k].e=this;choiceSlots[k].c=c;choiceSlots[k].i=i;}}
-        shownFavEnabled=-1;shownGain=-1;
+        shownGain=-1;
     }
     bool holdFocused() const { return focusMask!=0; }
     bool holdVisible() const { return visibleMask!=0; }
@@ -481,7 +455,7 @@ public:
     // the menu pages' models: each only when it changed
     void showModels(bool force) {
         if(force){
-            shownListenText=0;shownListen=shownListenEnabled=shownFavEnabled=-1;
+            shownListenText=0;shownListen=shownListenEnabled=-1;
             for(int i=0;i<kBoxCount;++i)shownBox[i]=-1;
             for(int c=0;c<kChoiceCount;++c)shownChoice[c]=-1;
             shownGain=-1;
@@ -503,13 +477,6 @@ public:
                 bmw::TextID tg(kGain.firstText+v);app->updateModel(kGain.rowModel,tg);
                 shownGain=v;
             }
-        }
-        const int favEn=flagSet(kFlagBtOn)?0:1;   // "Show Favourites before Recents": the CarPlay-only call mode only
-        if(favEn!=shownFavEnabled){
-            static bmw::Parcel* yes=new bmw::Parcel(true);
-            static bmw::Parcel* no=new bmw::Parcel(false);
-            app->setProperty(kFavFirstButton,kPropEnabled,favEn?*yes:*no);
-            shownFavEnabled=favEn;
         }
         for(int i=0;i<kBoxCount;++i){
             const int v=flagSet(kBoxes[i].flag)==kBoxes[i].tickedWhenSet?1:0;
@@ -682,10 +649,6 @@ public:
         if(tm-e->lastBoxMs<300){plog("checkbox ignored: pressed just before",(int)b.action);return true;}
         e->lastBoxMs=tm;
         flagWrite(b.flag,!flagSet(b.flag));
-        if(b.flag==kFlagPanelAuto){   // "Show info overlay": the start of every session and the one running now
-            if(flagSet(b.flag)){unlink(NBT_RAM_PANEL_PAGE2);unlink(NBT_RAM_PANEL_OFF);}
-            else touch(NBT_RAM_PANEL_OFF);
-        }
         plog("checkbox, action",(int)b.action);
         plog("  ticked now",flagSet(b.flag)==b.tickedWhenSet?1:0);
         e->showModels(false);
@@ -806,7 +769,6 @@ public:
     // Made for the focus events, of which iDrive ignored every second one (seen in the car); kept with the action event
     // as insurance: the log shows whether it is ever needed.
     long long showRetryAtMs;
-    bool showAnyway;                       // that request was a long BACK without a session (its retry too)
     void showHold(const char* why,bool retry=true) {
         const long long before=lastHoldMs;
         hold(why,false);

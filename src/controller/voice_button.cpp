@@ -9,7 +9,8 @@ namespace knob {
 // phone (PLAY_PAUSE), and it plays again when the dialog is over: when CarPlay's source, muted by the dialog's
 // interrupting connection (state 04 in the 100E table), plays again (state 00). If the source is not muted within 4 s
 // of the press, the dialog did not take the sound and the phone plays again then. Leaving CarPlay's source in the
-// meantime drops the resume. A long press is the Google Assistant (CcsInput, NBT_PTT_ASSISTANT): nothing here.
+// meantime drops the resume. A long press stays
+// with iDrive: nothing here.
 // Calls (pause on a call made / answered in iDrive, play again after it). Car 2026-11-20: a call
 // does not mute CarPlay's source with state 04; it adds connection 090 to the 100E table (00 f6 01 00 90 01, then
 // 00 f6 00 00 90 00). While 090 (or 093, the second phone's in the same category: a guess) is in the table, the
@@ -22,6 +23,28 @@ bool g_callActive = false, g_callPaused = false;   // under g_voiceMx
 bool isCallConnection(unsigned id) { return id == 0x090 || id == 0x093; }
 
 static bool g_voiceHeld = false;
+
+// The button as Siri's: CarPlay on screen, "Voice button for Siri" ticked, no call, and the HMI plugin's hook is in
+// (it keeps the press from iDrive's voice control while NBT_RAM_PTT_SIRI is fresh: plugin_ptt.cpp). Both sides go by
+// that file; we latch it at the press.
+static bool g_voiceSiri = false;
+
+static void siriFlag(long long now) {
+    static long long at = 0;
+    if (now - at < 250) return;
+    at = now;
+    // the controller's RADIO button, the same way (keys.cpp, plugin_ptt.cpp): CarPlay's while its page is on screen
+    if (access(NBT_RAM_RADIO_HOOK, F_OK) == 0 && sessionRunning() && carPlaySession() && access(NBT_RAM_HIDDEN, F_OK) != 0) {
+        if (FILE* f = fopen(NBT_RAM_RADIO_OURS, "w")) fclose(f);
+    } else {
+        unlink(NBT_RAM_RADIO_OURS);
+    }
+    const bool want = access(NBT_RAM_PTT_HOOK, F_OK) == 0 && access(NBT_SET_VOICE_OFF, F_OK) != 0 && sessionRunning() &&
+                      carPlaySession() && access(NBT_RAM_HIDDEN, F_OK) != 0 && access(kPhoneCall, F_OK) != 0 &&
+                      !g_callActive;
+    if (!want) { unlink(NBT_RAM_PTT_SIRI); return; }
+    if (FILE* f = fopen(NBT_RAM_PTT_SIRI, "w")) fclose(f);   // its time: the plugin takes it for 3 s
+}
 
 static long long g_voiceDownMs = 0;
 
@@ -46,12 +69,23 @@ void onVoiceButton(const nbt::most::View& m) {
     const uint8_t v = m.data[0];
     const long long t = nowMs();
     if (v == 1) {                                  // pressed (copies for the other receivers: already held)
-        if (!g_voiceHeld) { g_voiceHeld = true; g_voiceDownMs = t; }
+        if (!g_voiceHeld) {
+            g_voiceHeld = true;
+            g_voiceDownMs = t;
+            g_voiceSiri = access(NBT_RAM_PTT_SIRI, F_OK) == 0;
+        }
         return;
     }
     if ((v != 0 && v != 3) || !g_voiceHeld) return; // 2 ignored; a release copy after the first one
     g_voiceHeld = false;
-    if (v == 3 || t - g_voiceDownMs >= 750) return; // cancelled, or a long press (the Assistant)
+    if (v == 3) return;                            // cancelled
+    if (g_voiceSiri) {                             // however long it was held; CarPlay ducks its own music: no pause
+        printf("[Voice] press: Siri\n");
+        wheelKeyLine(nbt::CPK_SEARCH, 1, "VOICE_SIRI");
+        wheelKeyLine(nbt::CPK_SEARCH, 0, "VOICE_SIRI");
+        return;
+    }
+    if (t - g_voiceDownMs >= 750) return;          // held: iDrive's long press, no dialog to pause for
     const int st = mediaState();
     pthread_mutex_lock(&g_voiceMx);
     if (g_voicePaused || !sessionRunning() || g_lastSource != (int)g_auxSource || st != 2) {
@@ -70,6 +104,7 @@ void onVoiceButton(const nbt::most::View& m) {
 
 // main thread: the dialog did not mute CarPlay's source within 4 s
 void voiceIfNeeded() {
+    siriFlag(nowMs());
     pthread_mutex_lock(&g_voiceMx);
     if (g_voicePaused && !g_voiceMuted && nowMs() - g_voicePausedMs > 4000) voiceResume("source not muted within 4 s");
     pthread_mutex_unlock(&g_voiceMx);

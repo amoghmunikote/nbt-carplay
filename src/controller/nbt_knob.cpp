@@ -65,9 +65,6 @@ int main(int argc, char** argv) {
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
     g_auxOpensCp = wheelKey("NBT_AUX_OPENS_AA", 1) != 0 && !trace;
     g_pushLongMs = wheelKey("NBT_PUSH_LONG_MS", 700);
-    g_trip = wheelKey("NBT_TRIP", 1) != 0 && !trace;
-    if (g_trip && !most.addRoute(0xE0, 0x00, nbt::most::kAny, 0xC, &onTripStatus, NULL))
-        printf("[Knob] no room for the trip computer route\n");
     g_callPause = wheelKey("NBT_CALL_PAUSE", 1) != 0 && !trace;
     if (!most.addRoute(0xE5, 0x0F, 0xC06, 0xC, &onE5Periodic, NULL)) printf("[Knob] no room for the HMI address route\n");
     {
@@ -155,6 +152,7 @@ int main(int argc, char** argv) {
     if (!trace) if (FILE* f = fopen(kAuxSourceFile, "w")) { fprintf(f, "%04x\n", g_auxSource); fclose(f); }
     if (!trace) unlink(NBT_RAM_CAR_CALL);
     if (trace && !most.setTap(&onTap, NULL)) return 3;
+    if (!trace) motionStart(most);   // before most.start: the wheel counters and yaw rate for CarPlay's location
     // iDrive's current screen, for the redirected keys (see g_scr)
     if (!trace && (!most.addRoute(0xCF, nbt::most::kAny, nbt::most::kAny, nbt::most::kAny, &onScrStatus, NULL) ||
                    !most.setInfoTap(&onScrInfo, NULL)))
@@ -219,11 +217,11 @@ int main(int argc, char** argv) {
         if (!trace) restoreSourceIfNeeded(most);       // before the play switch: sees the session start first
         playSwitchIfNeeded(most);
         if (!trace) listenIfNeeded(most);
-        if (!trace) sourceBackIfNeeded();
+        if (!trace) sourceBackIfNeeded(most);
         if (!trace) resumeBackIfNeeded(most);
         if (!trace) oemIfNeeded(most);
         if (!trace) tuiKeysIfNeeded(most);
-        if (!trace) { wheelLongIfNeeded(); tripIfNeeded(most); kl::step(most); }
+        if (!trace) { wheelLongIfNeeded(); kl::step(most); }
         if (!trace) promptRouteIfNeeded(most);
         if (!trace) btAudioIfNeeded(most);
         if (!trace && g_btAudio) btEnsureIfNeeded(most);
@@ -234,6 +232,7 @@ int main(int argc, char** argv) {
         voiceIfNeeded();
         if (!trace) callSourceIfNeeded(most);
         callIfNeeded();
+        motionIfNeeded();
         clock_gettime(CLOCK_MONOTONIC, &t);
         long el = (long)(t.tv_sec - t0.tv_sec);
         if (seconds && el >= seconds) break;

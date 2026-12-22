@@ -556,6 +556,18 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
         if (g_btOn && !memcmp(g_btOnAddr, ua, 6) && (usel & 0x17)) g_btOnSel = usel & 0x17;
     }
     const long long now = nowMs();
+    // CarPlay waits for the iPhone on the car's Bluetooth: connected again when no phone is, after 15 s and every 15 s,
+    // after 2 min every minute (the driver came back to the car, or the first try found the iPhone out of reach)
+    static long long waitsSince = 0, nextRound = 0;
+    static bool round = false;
+    if (access(NBT_RAM_BT_WAIT, F_OK) != 0) waitsSince = 0;
+    else if (!waitsSince) { waitsSince = now; nextRound = now + 15000; }
+    else if (now >= nextRound && !g_btEnsureAt) {
+        nextRound = now + (now - waitsSince < 120000 ? 15000 : 60000);
+        g_btEnsureAt = now;
+        g_btEnsureAskMs = 0;
+        round = true;
+    }
     if (!g_btEnsureAt || now < g_btEnsureAt) return;
     uint8_t tmp[6];
     if (g_btOn || g_btOff) { g_btEnsureAt = now + 2000; return; }        // a give-back / a session holds the phone
@@ -570,7 +582,9 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
     if (!known && now - g_btEnsureAskMs < 2000) return;                    // the answers are on their way
     g_btEnsureAt = 0;
     g_btEnsureAskMs = 0;
-    if (connected) { printf("[BT] a phone is the car's telephone: no connect needed\n"); return; }
+    const bool quiet = round;
+    round = false;
+    if (connected) { if (!quiet) printf("[BT] a phone is the car's telephone: no connect needed\n"); return; }
     printf("[BT] no phone is the car's telephone%s: %02x:%02x:%02x:%02x:%02x:%02x connected (%02X)\n",
            known ? "" : " (not known)", a[0], a[1], a[2], a[3], a[4], a[5], sel & 0x03);
     btCdQueue(a, true, sel & 0x03);

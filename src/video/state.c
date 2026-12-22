@@ -25,7 +25,7 @@ struct g_box_t g_box = {.writing = 0, .newest = 1, .showing = 2, .lock = PTHREAD
 /* g_box.posted is made in main(): it waits on CLOCK_MONOTONIC (the display thread's timed wait) */
 clockid_t g_wait_clock = CLOCK_MONOTONIC;   /* the clock that wait really counts on (main()) */
 
-struct g_win_t g_win = {-1, 0, 0, 0, 0, 0, 0, 1, 0};
+struct g_win_t g_win = {.shown = -1, .running = 1};
 
 struct g_stat_t g_stat;
 

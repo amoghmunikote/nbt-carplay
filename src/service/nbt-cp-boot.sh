@@ -72,7 +72,7 @@ if test -e $R/service.lock; then
   esac
   if kill -0 $pid 2>/dev/null; then echo "service already running (lock, pid $pid)"; exit 0; fi
   echo "service.lock left by native_service pid $pid, which is gone: its programs stopped, the lock removed"
-  slay -f -Q nbt_carplay nbt_knob accessory_window 2>/dev/null
+  slay -f -Q nbt_carplay nbt_wifi nbt_btlink nbt_iapgate nbt_knob accessory_window 2>/dev/null
   sleep 1
   rm -f $R/service.lock
 fi
@@ -107,11 +107,14 @@ if test -f $S/nbt_decoder; then
   test -f $P/decoder.delay && cp $P/decoder.delay $R/decoder.delay   # seconds after "MARKER HMIReady" at boot (default 2)
   echo "video: nbt_decoder (`test -e $R/decoder.60fps && echo 60 || echo 30` fps)"
 fi
-# CarPlay: with nbt_carplay installed, an iPhone gets CarPlay through that decoder and window.
-# touch $P/carplay.off = Apple devices left alone.
-rm -f $R/nbt_carplay
+# CarPlay (wireless only): nbt_carplay, the access point on the USB Wi-Fi stick TL-WN725N (nbt_wifi) and the car's Bluetooth
+# (nbt_btlink, nbt_iapgate). touch $P/carplay.off = no CarPlay.
+rm -f $R/nbt_carplay $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
-  cp $S/nbt_carplay $R/nbt_carplay && chmod 700 $R/nbt_carplay && echo "CarPlay: nbt_carplay"
+  for f in nbt_carplay nbt_wifi nbt_btlink nbt_iapgate; do
+    test -f $S/$f && cp $S/$f $R/$f && chmod 700 $R/$f
+  done
+  echo "CarPlay: wireless with the TP-Link Wi-Fi stick"
 fi
 # picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
 rm -f $R/split800
@@ -140,6 +143,10 @@ else
   rm -f /fs/ram3/nbt-cp-logging
 fi
 export NBT_CP_VERSION="${V:-unknown}" NBT_CP_SLOT="${S##*/}"
+# Advanced > "Use the car's GPS in CarPlay" (car-gps-on, off by default): nbt_carplay offers the iPhone the car's
+# position, nbt_knob passes it the wheel counters and yaw rate
+unset NBT_CAR_GPS
+if test -e $P/car-gps-on; then export NBT_CAR_GPS=1; echo "car GPS for CarPlay: on"; fi
 cd $R
 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
 echo "native_service started pid=$!"
@@ -151,26 +158,19 @@ if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
   slay nbt_cluster 2>/dev/null
   sleep 1
   cp $S/nbt_cluster $R/nbt_cluster && chmod 700 $R/nbt_cluster
-  # 6WA or 6WB is asked at the start; touch $P/cluster-6wa or $P/cluster-6wb to skip the question. A 6WA with a HUD:
-  # touch $P/hud-6wa to draw the arrow into the HUD too (not yet tried in a car; a line "S,CX,CY" in it sets the geometry)
-  CA=
-  # Head-up display: the guidance goes into the HUD's own elements (6WA extended with HUD), and the cluster is left
-  # alone. For a 6WB / FPK cluster, or to draw into the cluster instead: touch $P/hud-off
+  # The classic head-up display (the layout confirmed in the car): the guidance goes into the HUD's own elements (6WA
+  # extended with HUD) and the cluster is left alone. touch $P/hud-off = the newer drawing instead, for the cluster and
+  # the head-up display (its HUD layout was wrong in an F15, car 2026-12-22)
   TF=--topframe-hud
   test -e $P/hud-off && TF=
+  # the newer drawing asks 6WA or 6WB at the start (touch $P/cluster-6wa or $P/cluster-6wb to skip the question) and the
+  # 6WA's colour HUD layout too (touch $P/cluster-f15-hud to force it)
+  CA=
   test -e $P/cluster-6wa && CA=--6wa
   test -e $P/cluster-6wb && CA=--6wb
-  HA=
-  HG=
-  if test -e $P/hud-6wa; then
-    HA=--6wa-hud
-    read HG < $P/hud-6wa
-  fi
-  if test -n "$HG"; then
-    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF --hud "$HG" </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
-  else
-    (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF $HA </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
-  fi
+  F15=
+  test -e $P/cluster-f15-hud && F15=--f15-hud
+  (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF $F15 </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
   echo 'cluster guidance started'
 fi
 
@@ -202,6 +202,7 @@ fi
       cp /fs/ram3/nbt-cp-plugin.log /fs/ram3/nbt-cp-boot.log $L/ 2>/dev/null
       if test -z "$NBT_CP_LOG_DIR"; then
         cp $R/native.log $L/ 2>/dev/null
+        cp $R/wifi.log $R/wifi.log.1 $R/btlink.log $R/iapgate.log $L/ 2>/dev/null
         for k in carplay nbt_decoder; do
           f=`ls -t $R/$k-*.log 2>/dev/null | sed 1q`
           if test -n "$f"; then cp $f $L/$k-last.log; fi

@@ -133,7 +133,7 @@ static void car_release(int streamed)
     say("video: stream closed (stream 0x%08x, buffers 0x%08x, close 0x%08x)", r1, r2, r3);
 }
 
-/* the trip computer box is in the stream's mixer (panel code), and a VideoRenderFrame failed while it was */
+/* the subpicture is in the stream's mixer (panel code), and a VideoRenderFrame failed while it was */
 volatile int g_sub_live, g_sub_failed;
 
 pthread_t g_display;

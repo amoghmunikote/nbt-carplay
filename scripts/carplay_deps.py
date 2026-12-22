@@ -1,10 +1,10 @@
-"""lwIP and Monocypher for nbt_carplay (src/carplay), taken by build_all.py into the work folder.
+"""lwIP and Monocypher for nbt_carplay (src/carplay), libopus and FAAD2 for its sound, taken by build_all.py into the work folder.
 
 SPDX-License-Identifier: GPL-3.0-only
 Copyright (C) 2026 Valentin Radu
 
   lwIP 2.2.1 (BSD-3-Clause, https://savannah.nongnu.org/projects/lwip, GitHub mirror lwip-tcpip/lwip, tag
-  STABLE-2_2_1_RELEASE): the IPv6 / TCP / UDP stack on the iPhone's NCM link, inside nbt_carplay (the car's own
+  STABLE-2_2_1_RELEASE): the IP / TCP / UDP stack on the iPhone's Wi-Fi link, inside nbt_carplay (the car's own
   network stack is not touched)
   Monocypher 4.0.2 (BSD-2-Clause or CC0-1.0, https://monocypher.org, tag 4.0.2): Ed25519 and X25519 for AirPlay's
   pairing (Mbed TLS has no Ed25519)
@@ -22,6 +22,11 @@ DEPS = [
      ("src",)),
     ("monocypher", "4.0.2", "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
      "https://github.com/LoupVaillant/Monocypher.git", ("src",)),
+    # wireless CarPlay's audio: Opus (Siri, navigation, calls, the microphone; BSD-3-Clause), AAC-LC (media; GPL-2.0+)
+    ("opus", "v1.5.2", "ddbe48383984d56acd9e1ab6a090c54ca6b735a6", "https://github.com/xiph/opus.git",
+     ("celt", "silk", "src", "include")),
+    ("faad2", "2.11.2", "673a22a3c7c33e96e2ff7aae7c4d2bc190dfbf92", "https://github.com/knik0/faad2.git",
+     ("libfaad", "include")),
 ]
 
 

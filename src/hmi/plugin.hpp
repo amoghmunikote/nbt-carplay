@@ -244,6 +244,8 @@ void oeHookSelProvChanged(void*);
 void oeHookSelProvChangedThunk(void* selfProv);
 void oeHookAppMgrLocked(const OeMap* maps,int nmaps);
 void oeRestoreVtables();
+void pttTick();      // plugin_ptt.cpp: the voice and RADIO buttons in CarPlay
+void pttRestore();
 void oeSyncRowLabel(int kind);
 void oeDeferredTick();
 bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c);

@@ -95,7 +95,7 @@
 // own AUX stays factory. Without NBT_AUX_SOURCE the phone's source is AUX.
 // NAV: iDrive's alone, like MENU (it acts on the press, so a long press cannot be ours). The play /
 // pause on NAV in CarPlay, NAV bringing CarPlay to the front and long NAV cycling
-// the info overlay are gone: a long BACK brings the picture up ("Hold BACK to show"), "Show info
+// the info overlay are gone: "Show info
 // overlay" (Settings, also from OPTION's panel) shows / hides the overlay.
 //
 // usage: nbt_knob --probe                 only dlopen the DSI library and resolve its symbols (no connection)
@@ -125,6 +125,7 @@
 #include "log_stamp.hpp"
 #include "call_after_ring.hpp"
 #include "panel_keys.hpp"
+#include "motion_feed.hpp"
 
 namespace knob {
 #define printf stamped
@@ -248,7 +249,7 @@ struct RedirectState { bool active; const char* key; long long t0, backAt; unsig
 void onScrInfo(uint32_t id, const uint8_t* p, uint32_t len, void*);
 void onScrStatus(const nbt::most::View& m, void*);
 void screenIfNeeded(nbt::most::Client& most);
-extern long long g_sourceCheckAt;
+extern long long g_sourceBackUntil;
 bool redirectKey(const char* key, unsigned aaKey);
 void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what);
 void redirectIfNeeded(nbt::most::Client& most);
@@ -309,6 +310,10 @@ void telStatusIfNeeded(nbt::most::Client& most);
 void telAsk(nbt::most::Client& most);
 void callSourceIfNeeded(nbt::most::Client& most);
 void callIfNeeded();
+
+// motion.cpp: wheel counters and yaw rate for CarPlay's location
+void motionStart(nbt::most::Client& most);
+void motionIfNeeded();
 void onSource(const nbt::most::View& m, void*);
 extern uint16_t g_hmiDev, g_hmiSrc;
 void onE5Periodic(const nbt::most::View& m, void*);
@@ -319,7 +324,7 @@ const char* const kFavDone = NBT_RAM_FAV_DONE;                          // the f
 // only starts after the driver opened our page, which then is on screen already
 const char* const kFavOff = NBT_SET_GATE_ON;
 // A phone session starts (until then "start at boot", once per boot): each session native_service
-// starts (session=N in /fs/ram3/nbt-cp-state, once it says state=running) is taken once; the number taken is kept in
+// starts (session=N in /fs/ram3/nbt-cp-state, state=running, and its picture about to come) is taken once; the number taken is kept in
 // kSessionDone, so a restarted nbt_knob does not take the same session again.
 //   - "Open when connected" (Advanced, open-on-connect in the package: "never", "always"; none = "At startup", the
 //     first session of this boot, as start at boot did): the show request. Not with "Connect automatically" unticked
@@ -338,34 +343,16 @@ extern long long g_mediaNextCheck;
 void playSwitchIfNeeded(nbt::most::Client& most);
 void restoreSourceIfNeeded(nbt::most::Client& most);
 
-// --- trip computer from the cluster (a box over CarPlay, drawn by nbt_decoder) ---
-// iDrive's own trip computer page gets it from the cluster over MOST: HmiMain3D's CPxyKombiInterface = FBlock E0/00 at
-// 0101 (nbt_key trip, car test, against iDrive's page: start 12:04, 44 min, 30 km, 7.4 l/100 km, 42.1 km/h).
-// Status payloads (big endian; the first u16 was 0 in every E0 status, not traced):
-//   509 BordcomputerAverage      00 00 01bd 01a5 0043 004a 01 01: u16, speed 1 / speed 2 / consumption 1 /
-//                                consumption 2 (x0.1; 2 = the trip computer's), speed unit, consumption unit
-//   510 BordcomputerTravelStart  00 00 07ea 17 0c 04 0b: u16, year, day, hour, minute, month (start 12:04)
-//   511 BordcomputerTravelData   00 00 0000 2c 001e 0000: u16, hours (assumed: 0 here), minutes, km, s16 (not traced)
-// The cluster also sends them to iDrive's notification registrations; the route sees those copies too. A Get from our
-// own device every 30 s keeps them fresh (the cluster answers us and iDrive's registrations alike, as on the car).
-// Latest values go to /fs/ram3/nbt-cp-tripkombi (key=value lines) whenever one changes. NBT_TRIP=0 off.
-const char* const kTripKombi = NBT_RAM_TRIPKOMBI;
-extern pthread_mutex_t g_tripMx;
-extern int g_tripStartH, g_tripStartM, g_tripHours, g_tripMin, g_tripKm, g_tripCons, g_tripSpeed;
-extern bool g_tripDirty;
-extern bool g_trip;
-extern long long g_tripNextGet;
 unsigned be16(const uint8_t* p);
-void onTripStatus(const nbt::most::View& m, void*);
 void onWheelVolume(const nbt::most::View& m);
 namespace kl {
 bool callNow();}  // namespace
 void onVolKnob(const nbt::most::View& m, void*);
 void onVolume(const nbt::most::View& m, void*);
-void tripIfNeeded(nbt::most::Client& most);
+bool takeMutePause();   // true once if the phone is paused because of the mute key
 const char* const kAuxSourceFile = NBT_RAM_AUXSOURCE;
 void listenIfNeeded(nbt::most::Client& most);
-void sourceBackIfNeeded();
+void sourceBackIfNeeded(nbt::most::Client& most);
 void resumeBackIfNeeded(nbt::most::Client& most);
 void favouritesIfNeeded(nbt::most::Client& most);
 void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what);
@@ -382,7 +369,7 @@ extern unsigned g_mydev;
 void onTap(const nbt::most::View& m, nbt::most::MsgClass, void*);
 int probe();
 namespace kl {
-enum Kind { kNone, kRecents, kFavs, kRing, kDial, kCall, kEnded, kMedia, kMenu };
+enum Kind { kNone, kRecents, kFavs, kRing, kDial, kCall, kEnded, kMedia };
 enum { kTimeoutMs = 5000, kMediaMs = 10000, kEndedMs = 3000, kMaxRows = 30, kHmiAfterMs = 40, kAgainMs = 250,
        kLateMs = 3400, kSubscribeMs = 10000 };
 extern pthread_mutex_t g_mx;

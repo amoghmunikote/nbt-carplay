@@ -109,7 +109,7 @@ static void window_policy_locked(void)
     int show = g_win.last_picture && page && session_running(now) && !debug_interaction(now) && camera != 2;
     if (!page)
         g_win.away_at = now;
-    if (show && picture_stale(now, g_win.last_picture, g_win.away_at, g_opt.stale_ms)) {
+    if (show && picture_stale(now, g_win.last_picture > g_win.alive_at ? g_win.last_picture : g_win.alive_at, g_win.away_at, g_opt.stale_ms)) {
         if (!g_win.stale_said)
             say("window: no picture for %ld ms, hidden", g_opt.stale_ms);
         g_win.stale_said = 1;

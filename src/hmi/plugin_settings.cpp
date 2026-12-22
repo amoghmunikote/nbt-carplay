@@ -7,11 +7,7 @@ void pkgPath(const char* name,char* out,size_t size) { snprintf(out,size,"%s%s",
 
 bool flagSet(Flag f) {
     char path[128];pkgPath(kFlagFile[f],path,sizeof(path));
-    if(f!=kFlagLarge)return access(path,F_OK)==0;
-    char b[16]={0};const int fd=open(path,O_RDONLY);   // decoder.panelsize: "full" = large
-    if(fd<0)return false;
-    const int n=read(fd,b,sizeof(b)-1);close(fd);
-    return n>=4&&!strncmp(b,"full",4);
+    return access(path,F_OK)==0;
 }
 
 void flagWrite(Flag f,bool on) {
@@ -19,7 +15,6 @@ void flagWrite(Flag f,bool on) {
     if(!on){unlink(path);return;}
     const int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0644);
     if(fd<0)return;
-    if(f==kFlagLarge)write(fd,"full\n",5);
     close(fd);
     if(f==kFlagSplit){char a[128];pkgPath("anamorph",a,sizeof(a));unlink(a);}
 }

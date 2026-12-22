@@ -309,14 +309,17 @@ void onSource(const nbt::most::View& m, void*) {
     if (!g_auxPause || prev == -1) return;                // -1: the first status after start, nothing changed
     if (nowMs() - g_callBackMs < 3000) return;            // our own switch back after a CarPlay call: no pause
     if (prev == (int)g_auxSource && s != (int)g_auxSource) {
+        if (nowMs() < g_sourceBackUntil) return;          // iDrive's RADIO / MEDIA: taken straight back, no pause
         const int st = mediaState();
-        const bool paused = sessionRunning() && st != 3;   // already paused: nothing to do, nothing to resume
+        // a mute's pause becomes this one: resumed on the way back, and no second key (85 would toggle it on)
+        const bool byMute = takeMutePause();
+        const bool paused = sessionRunning() && (byMute || st != 3);   // paused by the driver: nothing to resume
         pthread_mutex_lock(&g_auxMx);
         g_wePaused = paused;
         if (paused) g_auxLeftMs = nowMs();
         pthread_mutex_unlock(&g_auxMx);
         printf("[Source] CarPlay source %02X left, phone media state %d\n", g_auxSource, st);
-        if (paused) { wheelKeyLine(85, 1, "AUX_LEFT_PAUSE"); wheelKeyLine(85, 0, "AUX_LEFT_PAUSE"); }
+        if (paused && !byMute) { wheelKeyLine(85, 1, "AUX_LEFT_PAUSE"); wheelKeyLine(85, 0, "AUX_LEFT_PAUSE"); }
     } else if (s == (int)g_auxSource) {
         pthread_mutex_lock(&g_auxMx);
         const bool wasPaused = g_wePaused;
