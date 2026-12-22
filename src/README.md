@@ -30,7 +30,7 @@ settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/
 | `service/` | `native_service`, `accessory_window`, and the shell scripts (boot, restart, GPU watch, call audio). |
 | `carplay/` | `nbt_carplay`, by layer (below). |
 | `controller/` | `nbt_knob`: the iDrive controller, steering wheel, car audio source and cluster lists. |
-| `cluster/` | `nbt_cluster`: guidance in the instrument cluster and head-up display. `hud_classic.cpp` is the default head-up display; the rest is the newer drawing (`hud-off`). |
+| `cluster/` | `nbt_cluster`: guidance in the instrument cluster and head-up display. |
 | `video/` | `nbt_decoder`: H.264 to iDrive's screen, and the overlays. |
 | `hmi/` | The iDrive plugin, its loader and `reboot/` (`nbt_reset`). |
 | `platform/` | MOST/DSI client and controller decoding from NBT-AAD (PolyForm Noncommercial, notices kept). |
