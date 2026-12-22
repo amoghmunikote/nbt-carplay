@@ -23,26 +23,62 @@ Runtime directory: `/fs/ram3/nbt-cp-native` (RAM). Installed package: `/var/opt/
 settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay`
 (the loader and the manifest).
 
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `common/` | `nbt_paths.h`: every RAM file and setting path, named once. |
+| `service/` | `native_service`, `accessory_window`, and the shell scripts (boot, restart, GPU watch, call audio). |
+| `carplay/` | `nbt_carplay`, by layer (below). |
+| `controller/` | `nbt_knob`: the iDrive controller, steering wheel, car audio source and cluster lists. |
+| `cluster/` | `nbt_cluster`: guidance in the instrument cluster and head-up display. |
+| `video/` | `nbt_decoder`: H.264 to iDrive's screen, and the overlays. |
+| `hmi/` | The iDrive plugin, its loader and `reboot/` (`nbt_reset`). |
+| `platform/` | MOST/DSI client and controller decoding from NBT-AAD (PolyForm Noncommercial, notices kept). |
+
+Host tests are in [tests/](../tests), grouped the same way. Build and development scripts are in
+[scripts/](../scripts), the installer in [installer/](../installer).
+
 ## Programs and their sources
 
-| Program | Sources | Notes |
+| Program | Sources | Start reading at |
 |---|---|---|
-| `native_service` | `headunit/nbt_native_service.c` | Start here: the file header explains the whole session flow and the mode files. |
-| `nbt_carplay` | `carplay/` | CarPlay. |
-| `accessory_window` | `headunit/accessory_window.c` | Adapted from NBT-AAD. |
-| `nbt_knob` | `headunit/knob/nbt_knob.cpp` + `knob/ref/` | |
-| `nbt_decoder` | `headunit/decoder/nbt_decoder.c` + FFmpeg 2.8.22 (`decoder/ffmpeg/`, `scripts/ffmpeg_qnx.py`, `scripts/build_qnx.py`) | |
-| `nbt_cluster` | `headunit/knob/nbt_cluster.cpp` + `knob/ref/` | |
-| `libNbtAppleCarplayMain.so` | `idrive/cp_entry_plugin.cpp`, `idrive/nbt_image_abi.hpp`, `idrive/NbtAppleCarplay.xml`, `idrive/make_cp_entry_resources.py` | The plugin, in a slot. Links against two libraries from the head unit (see DEVELOPMENT.md). |
-| `libNbtAppleCarplay.so` | `idrive/cp_loader.c`, `idrive/NbtAppleCarplay.manifest` | The loader iDrive loads: picks the slot, the USB stick, the broken mark; no library named. |
+| `native_service` | `service/nbt_native_service.c` | Its file header: the session flow and the mode files. |
+| `accessory_window` | `service/accessory_window.c` | |
+| `nbt_carplay` | `carplay/` | `carplay/core/nbt_carplay.c` |
+| `nbt_knob` | `controller/*.cpp` + `platform/` | `controller/nbt_knob.cpp` (main), `controller/knob.hpp` |
+| `nbt_cluster` | `cluster/` + `platform/` | `cluster/nbt_cluster.cpp` |
+| `nbt_decoder` | `video/*.c` + FFmpeg 2.8.22 (`video/ffmpeg/`, `scripts/ffmpeg_qnx.py`) | `video/nbt_decoder.c`, `video/decoder.h` |
+| `libNbtAppleCarplayMain.so` | `hmi/cp_entry_plugin.cpp`, `hmi/plugin_*.cpp`, `hmi/oe_*.cpp` | `hmi/plugin.hpp` |
+| `libNbtAppleCarplay.so` | `hmi/cp_loader.c` | Picks the slot, honours the USB stick and the broken mark. |
+| `libnbt_a2i_shim.so` | `carplay/audio/nbt_a2i_shim.c` | |
 
-`headunit/knob/ref/` is the MOST/DSI client and iDrive controller decoder from NBT-AAD (PolyForm Noncommercial,
-notices kept in every file), adapted to this NBT.
+The plugin links against two libraries from your own head unit (see [README.md](../README.md#building)); its XML,
+manifest and texts come from `hmi/NbtAppleCarplay.xml`, `.manifest` and `make_cp_entry_resources.py`.
 
-## Tests and diagnostics (VM)
+## Inside `carplay/`
 
-- `carplay/test_*_host.c`, `headunit/knob/test_*_host.cpp`, `headunit/decoder/test_*_host.c`: host tests.
-- `headunit/usb_inventory.c`, `connection_inventory.c`: read-only diagnostics used while
-  exploring the head unit.
-- `idrive/check_plugin.c`: loads a plugin library in the VM to check its symbols, without starting it.
-- `hello_nbt.c`: toolchain smoke test (`build.cmd`).
+| Folder | Layer |
+|---|---|
+| `core/` | Start-up, the session, controller input, shared helpers (`cp.h` is the interface between the parts). |
+| `usb/` | USB host, the network link over it (NCM), lwIP. |
+| `iap2/` | Pairing with the iPhone (lockdown, Apple's authentication chip) and iAP2 messages. |
+| `airplay/` | The AirPlay receiver: identity, pairing, `/info`, SETUP, events, timing; screen stream; crypto. |
+| `audio/` | Music, prompts, microphone, call audio in the car's own call path. |
+| `phone/` | Calls in the car's telephone. |
+
+## Inside `controller/`
+
+| File | Feature |
+|---|---|
+| `link.cpp`, `keys.cpp`, `wheel.cpp`, `volume.cpp` | Controller keys, steering wheel, volume and radio panel. |
+| `app_keys.cpp` | MEDIA / RADIO / TEL / NAV open CarPlay's apps. |
+| `audio_source.cpp`, `resume.cpp`, `session_start.cpp`, `bluetooth.cpp` | The car's audio source, pause and resume, session start and end, Bluetooth audio off. |
+| `car_call.cpp`, `telephone.cpp`, `voice_button.cpp`, `siri.cpp` | Calls, the car's telephone, voice control, Siri's microphone. |
+| `trip.cpp`, `cluster_menu.cpp`, `probe.cpp` | Trip computer values, cluster lists, `--probe` / `--trace`. |
+
+## Inside `hmi/`
+
+`cp_entry_plugin.cpp` is the CarPlay menu entry and what iDrive loads. `plugin_*.cpp` are its features (settings,
+slots, calls, parking camera, car values, System page). `oe_*.cpp` take over iDrive's menu entry: find the HMI's own
+classes in memory, hook them, restore them.
