@@ -84,6 +84,9 @@
       <!-- "Use the car's GPS in CarPlay" (Advanced): off by default, flag car-gps-on, read at boot (nbt-cp-boot.sh,
            nbt_carplay, nbt_knob) and by the plugin at its car data subscription -->
       <raAction id="1130"/>
+      <!-- "New navigation arrows" (Advanced): off by default (the classic head-up display), flag hud-off, read at boot
+           (nbt-cp-boot.sh) -->
+      <raAction id="1133"/>
       <hmiAction id="962" target="48"/>
       <raAction id="968"/>
       <raAction id="969"/>
@@ -205,6 +208,7 @@
       <raBoolModel id="789"/>
       <raBoolModel id="1116"/>
       <raBoolModel id="1131"/>
+      <raBoolModel id="1134"/>
       <raBoolModel id="786"/>
       <raBoolModel id="1020"/>
       <raBoolModel id="1021"/>
@@ -311,6 +315,7 @@
           <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay"/>
           <checkbox id="1117" action="1115" model="1116" text="Always mute audio when announcing navigation"/>
           <checkbox id="1132" action="1130" model="1131" text="Use the car's GPS in CarPlay *"/>
+          <checkbox id="1135" action="1133" model="1134" text="New navigation arrows (replaces classic HUD) *"/>
           <checkbox id="824" action="714" model="795" text="Use large Trip / Vehicle overlay"/>
           <checkbox id="821" action="711" model="792" text="Use entire display width for CarPlay *"/>
           <checkbox id="831" action="721" model="796" text="Decode picture from device in software *"/>

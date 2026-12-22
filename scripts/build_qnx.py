@@ -403,7 +403,7 @@ def compile_all(b, work, out, hmi_libs):
     inc = "-I" + platform.as_posix()
     b.must_all([(b.cxx(inc, *sorted(p.name for p in controller.glob("*.cpp")), *ref, (platform / "car/ccs_input.cpp").as_posix(), "-o", o("nbt_knob")),
                  controller),
-                (b.cxx(inc, "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), cluster)])
+                (b.cxx(inc, "nbt_cluster.cpp", "hud_classic.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), cluster)])
 
     b.section("libnbt_a2i_shim.so (CarPlay calls in the car's call audio, loaded into natp by a2i-shim.sh)")
     if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "-I../phone", "-I../core", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),

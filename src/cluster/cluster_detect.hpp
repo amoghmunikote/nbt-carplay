@@ -44,4 +44,16 @@ inline bool is6wa(bool fktDone, bool hasC01, int c04) { return (fktDone && !hasC
 // keep waiting: an answer still missing and time left
 inline bool waiting(bool fktDone, int c04, long long waitedMs) { return (!fktDone || c04 < 0) && waitedMs < kWaitMs; }
 
+// A 6WA whose navigation draws into the other areas (nbt_cluster's kF15Hud: F11 / F15 with the colour windscreen HUD, an
+// F10 2012) answers ImageGetSize (C04 [00 15][01]) of area 0x15 with 286 x 150: Rainer's F11 (discussion 56) and
+// dontpannic88's (nbt_cluster --sizes, 2026-12-21) sent 00 15 01 1E 00 96, and 0 x 0 for 0x01..0x14; a plain 6WA refuses
+// every area (Error 05). The answer to that question: 1 that layout, 0 a refusal or another size, -1 no answer to it (another area's, a
+// ProcessingAck). A 7-byte answer has one byte more before the size.
+inline int colourLayout(int op, const uint8_t* d, size_t len) {
+    if (op == 0x9 || op == 0xF) return 0;
+    if (op != 0xD || len < 6 || d[0] != 0x00 || d[1] != 0x15) return -1;
+    const size_t at = len >= 7 ? 3 : 2;
+    return ((d[at] << 8) | d[at + 1]) == 286 && ((d[at + 2] << 8) | d[at + 3]) == 150 ? 1 : 0;
+}
+
 }  // namespace cdetect

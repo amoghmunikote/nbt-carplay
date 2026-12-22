@@ -18,6 +18,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Buttons while CarPlay is open** | <kbd>MEDIA</kbd> and <kbd>RADIO</kbd>: Now Playing. <kbd>TEL</kbd>: Phone. <kbd>NAV</kbd>: Maps. <kbd>OPTION</kbd>: the option panel with **Settings** |
 | **Steering wheel** | Skip and pause tracks |
 | **Instrument cluster** | Turn arrows and the distance from the phone's navigation, in the 6WB and 6WA clusters. A 6WA with a head-up display shows them in the display instead |
+| **New navigation arrows** | Off by default. **Settings** → **Advanced** → **New navigation arrows**, then reboot, replaces the head-up display guidance above with valinet's newer drawing: the car navigation's own arrow shapes, roundabout exit numbers, lanes and distances written as the car writes them. It needs the shape files of the head unit's navigation, or no arrow is shown. Not tried in this fork in a car |
 | **Voice assistant** | Hold the voice button for Siri |
 | **Volume** | A compact bar at the top of the picture with the level in percent. **Show volume changes in CarPlay** in **Settings** turns it off. Not tried in a car |
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
