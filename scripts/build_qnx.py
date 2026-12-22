@@ -396,14 +396,7 @@ def compile_all(b, work, out, hmi_libs):
     knob = a / "knob"
     ref = ["ref/dsi_client.cpp", "ref/most/client.cpp"]
     b.must_all([(b.cxx("-Iref", "nbt_knob.cpp", *ref, "ref/car/ccs_input.cpp", "-o", o("nbt_knob")), knob),
-                (b.cxx("-Iref", "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), knob),
-                (b.cxx("-Iref", "nbt_key.cpp", *ref, "-o", o("nbt_key")), knob)])
-
-    b.section("nbt_hmi_peek (test: reads values of the running HMI)")
-    b.must(b.cc("-O2", "-Wall", "-Wextra", (w / "src/idrive/nbt_hmi_peek.c").as_posix(), "-o", o("nbt_hmi_peek")), w)
-
-    b.section("nbt_a2i_beep (test: beeps into an io-amp input)")
-    b.must(b.cc("-Wall", (a / "audio/nbt_a2i_beep.c").as_posix(), "-o", o("nbt_a2i_beep"), "-lm"), w)
+                (b.cxx("-Iref", "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), knob)])
 
     b.section("libnbt_a2i_shim.so (CarPlay calls in the car's call audio, loaded into natp by a2i-shim.sh)")
     if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),
@@ -435,11 +428,6 @@ def compile_all(b, work, out, hmi_libs):
 
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/idrive/reboot")
-
-    b.section("nbt_carplay_probe (test: CarPlay first steps)")
-    if not b.run(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", *tlsinc, "nbt_carplay_probe.c", *tlslibs,
-                      "-lusbdi", "-o", o("nbt_carplay_probe")), w / "src/carplay"):
-        b.say("SKIPPED: nbt_carplay_probe did not compile (see above)")
 
     b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS)")
     if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src")):

@@ -51,8 +51,8 @@ MBEDTLS_URL = ("https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-%s
 MBEDTLS_DISABLED = ["MBEDTLS_AESNI_C", "MBEDTLS_HAVE_ASM", "MBEDTLS_PADLOCK_C"]
 # payload binaries built here (installer/payload/<name>)
 PROGRAMS = {"native_service": "slot", "accessory_window": "slot", "nbt_knob": "slot", "nbt_cluster": "slot",
-            "libNbtAndroidAuto.so": "plugin", "libNbtAndroidAutoMain.so": "slot", "nbt_reset": "slot", "nbt_key": "test",
-            "nbt_a2i_beep": "test", "nbt_decoder": "slot", "nbt_carplay_probe": "test",
+            "libNbtAndroidAuto.so": "plugin", "libNbtAndroidAutoMain.so": "slot", "nbt_reset": "slot", 
+            "nbt_decoder": "slot", 
             "nbt_carplay": "slot", "libnbt_a2i_shim.so": "slot"}
 
 def git(*args, cwd=None):

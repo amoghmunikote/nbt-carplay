@@ -28,10 +28,6 @@
  *   display: takes the newest picture and, while the window is shown, uploads it (VideoFrame) and presents it
  *     (VideoRenderFrame); with nothing new for decoder.repeat ms, the last picture again (the car fades the window out
  *     when no picture comes for a short while: still screens such as YouTube Music flickered)
- *   notice: the stability notice (user 2026-12-11, see "the stability notice"), every 20 ms while there is one; the
- *     window and the subpicture are changed by it and by the main thread, one at a time (g_ui). Only started when a
- *     new version is being checked as this program starts, and ends with the check; otherwise it and its lock do not
- *     exist and nothing of the notice runs
  * Window policy: shown while the CarPlay page is in front (no /fs/ram3/nbt-aa-hidden), the session runs
  *   (/fs/ram3/nbt-aa-state says state=running and is at most 5 s old; a stop counts after 1.5 s) and pictures keep
  *   coming (decoder.stale). Hiding waits 400 ms (short page changes do not blink); the window is set again every 2 s.
@@ -78,7 +74,6 @@
 #include "libavutil/pixdesc.h"
 #include "nbt_hwdec.h"
 #include "nbt_panel_font.h"
-#include "nbt_boot_picture.h"
 #include "nbt_picture_stale.h"
 
 #define RT_DIR "/var/opt/hmi/data/rw/NbtAndroidAutoRT"
@@ -120,12 +115,6 @@ typedef void* (*wal_create_fn)(void);
 typedef void (*wal_place_fn)(void*, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long);
 typedef void (*wal_order_fn)(void*, const void*, unsigned long);
 typedef void (*wal_visible_fn)(void*, unsigned long, int);
-/* WalHmiInterface::setViewport(window, x, y, w, h) and resetViewport(window) (libwal_nvidia; WalServer logs "viewport
- * changed %d: [x/y w/h] => [x/y w/h]"): the part of the window's picture it shows. The NBT project's main-menu badge
- * (2026-12-07, car-tested) showed a part of our stream over iDrive so; here the stability notice */
-typedef void (*wal_viewport_fn)(void*, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long);
-typedef void (*wal_unview_fn)(void*, unsigned long);
-
 enum { NV_INIT = 0, NV_OPEN = 2, NV_CLOSE = 3, NV_CONFIGURE = 4, NV_FRAME = 5, NV_DECODE = 6, NV_SOURCE = 12,
        NV_DEST = 13, NV_BUFFER = 14, NV_BUFFER_DESTROY = 15, NV_RENDER = 16, NV_STREAM = 17, NV_STREAM_DESTROY = 20 };
 enum { FORMAT_NV12 = 1, PICTURE_FRAME = 3, BUFFERS = 3, SURFACES = 4 };
@@ -167,8 +156,6 @@ static struct {
     wal_place_fn place;
     wal_order_fn order;
     wal_visible_fn visible;
-    wal_viewport_fn viewport;   /* 0: the notice only over the phone's picture */
-    wal_unview_fn unview;
     unsigned long window;
 } g_car;
 
@@ -185,7 +172,6 @@ static struct {
     struct picture pic[3];
     int writing, newest, showing, fresh;
     int pause_req, paused, clear_have;
-    volatile int have;   /* the display thread has a picture it could present again (the notice alone over iDrive) */
     pthread_mutex_t lock;
     pthread_cond_t posted;
     pthread_cond_t state;
@@ -200,33 +186,6 @@ static struct {
     long long away_at;   /* the last moment our page was not on the screen (nbt_picture_stale.h) */
     int running, stale_said;
 } g_win = {-1, 0, 0, 0, 0, 0, 0, 1, 0};
-
-/* the window and the subpicture are changed by the main thread (window_policy, a new or reconfigured stream, the end
- * of a session) and by the notice thread (notice_apply): one at a time. Taken before g_box.lock, never after it.
- * Only when the notice thread was started (a new version was being checked when this program started, run()):
- * otherwise ui_lock / ui_unlock do nothing and everything runs as without the notice. */
-static pthread_mutex_t g_ui = PTHREAD_MUTEX_INITIALIZER;
-static pthread_t g_notice_thread;
-/* the notice thread runs: set before the first ui_lock (run()), cleared by the thread itself as it ends (under g_ui),
- * so from then on, and with a proven version always, every notice check in the decoder is this one flag */
-static volatile int g_notice_started;
-static int g_notice_ran;       /* the notice thread was started: car_close joins it */
-/* a new version was being checked as this program started (run(), before car_open): the only thing of the notice
- * looked at otherwise, so a proven version runs none of it, not even the window library lookups */
-static int g_notice_check;
-/* 1: locked (the notice thread runs); give it to ui_unlock */
-static int ui_lock(void)
-{
-    if (!g_notice_started)
-        return 0;
-    pthread_mutex_lock(&g_ui);
-    return 1;
-}
-static void ui_unlock(int locked)
-{
-    if (locked)
-        pthread_mutex_unlock(&g_ui);
-}
 
 /* statistics per interval (the display thread's part under g_box.lock), logged every 5 s: received = access units
  * from the FIFO (pictures the phone sent), decoded = pictures the decoder returned (counted when the call, VideoDecode
@@ -328,15 +287,6 @@ static int car_open(void)
         g_car.place = (wal_place_fn)dlsym(wal, "_ZN3wal15WalHmiInterface24setWindowPositionAndSizeEmmmmm");
         g_car.order = (wal_order_fn)dlsym(wal, "_ZN3wal15WalHmiInterface9setZOrderEPKNS0_12OrderTypeDefEm");
         g_car.visible = (wal_visible_fn)dlsym(wal, "_ZN3wal15WalHmiInterface10setVisibleEmb");
-        if (g_notice_check) {
-            g_car.viewport = (wal_viewport_fn)dlsym(wal, "_ZN3wal15WalHmiInterface11setViewportEmmmmm");
-            g_car.unview = (wal_unview_fn)dlsym(wal, "_ZN3wal15WalHmiInterface13resetViewportEm");
-            if (!g_car.viewport || !g_car.unview) {
-                g_car.viewport = 0;
-                say("window: no setViewport / resetViewport in libwal_nvidia.so: the notice only over the phone's "
-                    "picture");
-            }
-        }
         if (g_car.place && g_car.order && g_car.visible)
             g_car.wal = create();
     }
@@ -396,7 +346,6 @@ static int car_stream_with(int w, int h, uint32_t decoder, uint32_t surfaces, co
     const struct rect all = {0, 0, (uint32_t)w, (uint32_t)h};
     ((nv_rect_fn)nv_method(nv, NV_SOURCE))(nv, g_car.stream, source ? source : &all);
     ((nv_rect_fn)nv_method(nv, NV_DEST))(nv, g_car.stream, destination ? destination : &all);
-    const int ui = ui_lock();
     g_car.w = w;
     g_car.h = h;
     g_car.buf_w = w;
@@ -411,7 +360,6 @@ static int car_stream_with(int w, int h, uint32_t decoder, uint32_t surfaces, co
         g_opt.fps, STREAM_ID, decoder ? "decoded by the car" : "pictures from the CPU", g_car.window, g_opt.width,
         g_opt.height);
     panel_open();
-    ui_unlock(ui);
     return 0;
 }
 
@@ -461,15 +409,10 @@ static volatile int g_sub_live, g_sub_failed;
 static pthread_t g_display;
 static int g_display_started;
 
-/* before the program ends: the notice and display threads stopped, the window hidden, the stream closed */
+/* before the program ends: the display thread stopped, the window hidden, the stream closed */
 static void car_close(void)
 {
     g_quit = 1;
-    const int notice = g_notice_ran;
-    if (notice) {   /* it looks at g_quit at least every 250 ms */
-        pthread_join(g_notice_thread, 0);
-        g_notice_started = g_notice_ran = 0;
-    }
     if (g_display_started) {
         pthread_mutex_lock(&g_box.lock);
         pthread_cond_broadcast(&g_box.posted);
@@ -479,8 +422,6 @@ static void car_close(void)
     }
     if (!g_car.ready)
         return;
-    if (notice && g_car.wal && g_car.unview)   /* the notice's part of the picture, if it was shown alone */
-        g_car.unview(g_car.wal, g_car.window);
     window_set(0);
     car_release(1);
 }
@@ -1044,19 +985,10 @@ enum { SUB_SURFACE_AT = 0x114, SUB_FLAG_AT = 0x1a8 };
  * (the order of the library's colour table in the surface is not traced). */
 static unsigned g_bg_r = 0, g_bg_g = 0, g_bg_b = 0, g_bg_a = 0xB4;
 
-/* The subpicture's palette (16 entries, one for everything in it): 0 = the stability notice's text colour (red while a
- * version is checked, green once it passed: SubPicturePalette again when it changes; transparent pixels are byte 0,
- * alpha 0, so their colour does not matter), 1..9 = the trip box, from its background to its text colour (sub_box),
- * 10..15 = the volume popup's own colours (vol_draw; VOL_DARK also the notice's background). */
+/* The subpicture's palette (16 entries, one for everything in it): 0 = black (transparent pixels are byte 0, alpha 0),
+ * 1..9 = the trip box, from its background to its text colour (sub_box), 10..15 = the volume popup's own colours. */
 enum { SUB_BOX_FIRST = 1, SUB_BOX_STEPS = 9 };
 enum { VOL_DARK = 10, VOL_LIGHT, VOL_EDGE, VOL_TRACK, VOL_CREAM, VOL_PALE };
-/* the stability notice's state and picture (shared with the emulator's scripts/emulator/notice_emu.c): its text in
- * entry 0 (NOTICE_TEXT), its panel and outline in the volume popup's entries */
-#define NOTICE_BG VOL_DARK
-#define NOTICE_EDGE VOL_LIGHT
-#define NOTICE_CORNER VOL_TRACK
-#include "nbt_notice.h"
-static int g_notice_colour;   /* the colour entry 0 holds now (g_notice_rgb) */
 static const unsigned char g_vol_rgb[6][3] = {
     {26, 29, 31},     /* VOL_DARK: the panel */
     {83, 86, 87},     /* VOL_LIGHT: the panel's 1 px outline, as the box's: a quarter of the way to white */
@@ -1076,7 +1008,6 @@ static struct {
     int box_in;   /* the box is in the frame */
     int vol_in;   /* the volume popup is in the frame */
     int fps_in;   /* the frame rate overlay is in the frame */
-    int notice_in;/* the stability notice is in the frame */
     int live;     /* the frame is in the mixer (uploaded, not aborted) */
     int upload;   /* the frame changed */
 } g_sub;
@@ -1130,8 +1061,7 @@ static struct {
  * stored as a byte without clamping (outside 0-255 it wraps): the nearest entry that stays inside. OnSubPicturePalette
  * writes [R, G, B, 0xff] into memory, while NVVAOutputSurfacePutBitsIndexed reads each 32-bit entry as 0xAARRGGBB
  * ([B, G, R, A] in little-endian), so these colours appear with red and blue swapped: the near-greys alike, the volume
- * bar's cream (VOL_CREAM) as a pale blue. Left so (what the driver knows); the notice's text colour swaps R and B
- * before sub_ycrcb (sub_palette_make), so the converted channels stay in 0-255 instead of wrapping. */
+ * bar's cream (VOL_CREAM) as a pale blue. Left so (what the driver knows). */
 static void sub_ycrcb(double r, double g, double b, uint8_t out[3])
 {
     const double k = 1 + 0.391 / 2.018 + 0.813 / 1.596;
@@ -1278,8 +1208,7 @@ static void panel_reset_for_reconfigure(void)
     g_panel.shown = 0;
 }
 
-/* the whole palette (see SUB_BOX_FIRST; panel_open's, as before the notice): g_vol_rgb, the box's line, entry 0
- * black; while the notice has given entry 0 its text colour (g_notice_colour, notice_palette), that colour */
+/* the whole palette (see SUB_BOX_FIRST; panel_open's): g_vol_rgb, the box's line, entry 0 black */
 static void sub_palette_make(uint8_t palette[48])
 {
     const unsigned luma = (299 * g_bg_r + 587 * g_bg_g + 114 * g_bg_b) / 1000;
@@ -1290,13 +1219,6 @@ static void sub_palette_make(uint8_t palette[48])
                   palette + 3 * (SUB_BOX_FIRST + k));
     for (int k = 0; k < 6; ++k)
         sub_ycrcb(g_vol_rgb[k][0], g_vol_rgb[k][1], g_vol_rgb[k][2], palette + 3 * (VOL_DARK + k));
-    if (g_notice_colour) {   /* OnSubPicturePalette writes [R, G, B, 0xff] from (Y, Cr, Cb) without clamping, while
-                              * NVVAOutputSurfacePutBitsIndexed reads little-endian 0xAARRGGBB ([B, G, R, A]). Swap
-                              * R and B on input so the output stays in 0-255 (swapping Cr/Cb after sub_ycrcb wrapped
-                              * B past 255 and turned red into dark green, car 2026-12-11). */
-        const unsigned char* const text = g_notice_rgb[g_notice_colour];
-        sub_ycrcb(text[2], text[1], text[0], palette + 3 * NOTICE_TEXT);
-    }
 }
 
 /* after a stream is set up: the subpicture as large as its buffers, the palette, the box's settings */
@@ -1308,7 +1230,7 @@ static void panel_open(void)
     g_panel.ok = 0;
     g_panel.shown = 0;
     g_sub_live = g_sub_failed = 0;
-    g_sub.box_in = g_sub.vol_in = g_sub.fps_in = g_sub.notice_in = g_sub.live = g_sub.upload = 0;
+    g_sub.box_in = g_sub.vol_in = g_sub.fps_in = g_sub.live = g_sub.upload = 0;
     g_fps.on = 0;
     g_fps.at = 0;
     g_fps.value = -1;
@@ -1393,7 +1315,7 @@ static void sub_commit(void)
     if (!g_sub.upload)
         return;
     g_sub.upload = 0;
-    if (!g_sub.box_in && !g_sub.vol_in && !g_sub.fps_in && !g_sub.notice_in) {
+    if (!g_sub.box_in && !g_sub.vol_in && !g_sub.fps_in) {
         if (g_sub.live) {
             g_sub.live = g_sub_live = 0;
             const int r = ((nv_sub_abort_fn)nv_method(g_car.nv, NV_SUB_ABORT))(g_car.nv, g_car.stream);
@@ -1623,26 +1545,6 @@ static void vol_draw(int level, int max, int muted, int type)
 }
 
 /* every window policy round: a new line in VOL_FILE shows the popup, VOL_SHOW_MS after the last one it goes */
-/* the stability notice over whatever was just drawn where they overlap (the volume popup stays under it); its
- * transparent pixels (look 0's rounded corners) leave what is under them */
-static void notice_on_top(void)
-{
-    if (!g_sub.notice_in)
-        return;
-    for (int row = 0; row < g_notice.h; ++row) {
-        const int fy = g_notice.y + row;
-        if (fy < 0 || fy >= g_sub.fh)
-            continue;
-        for (int col = 0; col < g_notice.w; ++col) {
-            const int fx = g_notice.x + col;
-            const uint8_t p = g_notice.px[row * g_notice.w + col];
-            if (p && fx >= 0 && fx < g_sub.fw)
-                g_sub.frame[(size_t)fy * g_sub.fw + fx] = p;
-        }
-    }
-    g_sub.upload = 1;
-}
-
 static void vol_policy(long long now)
 {
     if (g_vol.off)
@@ -1671,8 +1573,6 @@ static void vol_policy(long long now)
                     muted != g_vol.muted || type != g_vol.type) {
                     vol_draw(level, max, muted, type);
                     sub_put(vol_x(), vol_y(), VOL_W, VOL_H, g_vol_px);
-                    if (g_notice_started)
-                        notice_on_top();
                 }
                 g_vol.level = level;
                 g_vol.max = max;
@@ -1688,8 +1588,6 @@ static void vol_policy(long long now)
         sub_put(vol_x(), vol_y(), VOL_W, VOL_H, 0);
         g_sub.vol_in = 0;
         g_vol.fade = 0;
-        if (g_notice_started)
-            notice_on_top();
     } else if (g_sub.vol_in && now >= g_vol.until) {   /* fading: each step its alpha scaled down */
         const int step = 1 + (int)((now - g_vol.until) * VOL_FADE_STEPS / VOL_FADE_MS);   /* 1 .. VOL_FADE_STEPS */
         if (step != g_vol.fade && step < VOL_FADE_STEPS) {
@@ -1700,8 +1598,6 @@ static void vol_policy(long long now)
                 g_vol_faded[i] = a ? (uint8_t)(a << 4 | (g_vol_px[i] & 15)) : 0;
             }
             sub_put(vol_x(), vol_y(), VOL_W, VOL_H, g_vol_faded);
-            if (g_notice_started)
-                notice_on_top();
         }
     }
 }
@@ -1757,9 +1653,7 @@ static void fps_draw(int value, int w, int h)
             }
         x += panel_glyphs[g].advance;
     }
-    /* its corners opaque black (palette 0); while the stability notice has given entry 0 its text colour, near-black
-     * VOL_TRACK instead */
-    const int corner = g_notice_colour ? VOL_TRACK : 0;
+    const int corner = 0;   /* its corners opaque black (palette 0) */
     for (int row = 0; row < FPS_H; ++row)
         for (int col = 0; col < FPS_W; ++col) {
             const int cover = round_cover(col, row, FPS_W, FPS_H, FPS_RADIUS, 0);
@@ -1929,8 +1823,8 @@ static void panel_policy(void)
     if (!g_panel.ok)
         return;
     if (g_sub_failed) {   /* the picture first: nothing more in it for the rest of this program */
-        say("panel: VideoRenderFrame failed with the subpicture in the picture, box, volume and notice off");
-        g_sub.box_in = g_sub.vol_in = g_sub.fps_in = g_sub.notice_in = 0;
+        say("panel: VideoRenderFrame failed with the subpicture in the picture, box and volume off");
+        g_sub.box_in = g_sub.vol_in = g_sub.fps_in = 0;
         g_sub.upload = 1;
         sub_commit();
         g_panel.ok = 0;
@@ -1953,260 +1847,17 @@ static void panel_policy(void)
         g_sub.dirty = 1;
     }
     if (!want) {
-        if (g_sub.box_in) {
+        if (g_sub.box_in)
             box_take();
-            if (g_notice_started)   /* the stability notice stays over the box where they overlap */
-                notice_on_top();
-        }
     } else if (g_win.shown == 1 && g_panel.have && g_sub.dirty) {
         g_sub.dirty = 0;
         box_put();
-        if (g_notice_started)
-            notice_on_top();
     }
     vol_policy(now);
     sub_commit();
 }
 
-/* ---- the stability notice (user 2026-12-11) ----
- * While a newly installed version proves itself (the plugin's first 2 minutes with it, aa_entry_plugin.cpp
- * provenThread), the driver is asked not to cut the check short:
- *   Checking new version for stability (1:59)...
- *   Please do not turn off or reboot the system, lock the
- *   vehicle, or turn off the engine, if running!
- * in red, counting down; once it passed, for 10 s in green:
- *   Successfully validated. This message will not
- *   display again for this version.
- *   The message will auto dismiss in 0:10.
- * NOTICE_FILE (the plugin), the text and the picture: nbt_notice.h. Drawn into the subpicture as the volume popup is
- * (its dark panel VOL_DARK and outline VOL_LIGHT; the text in palette entry 0, red or green), in two looks:
- *   over the phone's picture (our window shows it): translucent (NOTICE_ALPHA, a little more opaque than the volume
- *     popup's VOL_ALPHA), rounded corners;
- *   alone over iDrive (any screen, ours too, while the phone's picture is not shown): as the NBT project's main-menu
- *     badge (2026-12-07, car-tested after a phone connection) our window is placed at the box and its viewport set
- *     to the same rectangle of the stream's picture (setViewport), so it shows the box only, 1:1. Our window covers
- *     iDrive (it shows our picture, not iDrive's), so this look is opaque and square: dark whatever picture is
- *     under it (black at boot). The display thread presents the last picture again every NOTICE_REPEAT_MS, 30 a
- *     second (user 2026-12-11: at 4 a second iDrive drew over the box; the car
- *     fades a window out after about 5 s without a picture; the badge made iDrive lag at 20 a second) and at once
- *     when the box changed.
- * That needs the car stream, which used to come with the first phone picture: during the check native_service starts
- * nbt_decoder once iDrive is ready, and its boot picture (boot_picture) sets the stream up. Not while the camera comes
- * (reverse or the parking assistant, camera_coming): its stream needs ours silent, so the box goes at once. Only with
- * stream buffers the window's size (g_panel.ok, as the trip box). A box left over after iDrive went down without
- * ending it (15 s past the end of the check) is not shown. */
-enum { NOTICE_REPEAT_MS = 33 };   /* 30 a second: at 250 ms iDrive drew over the box (user 2026-12-11) */
-static int g_notice_window;   /* the display thread presents for the box alone; under g_box.lock */
-static int g_notice_kick;     /* the box changed: present now; under g_box.lock */
-static int g_boot_prime;      /* frames left to prime the KD stream before WAL touches window 1024; under g_box.lock */
-static int g_boot_priming;    /* priming already requested for this stream */
-static volatile int g_stream_primed;   /* WalServer has received at least one frame and created the type=2 window */
-static long long g_notice_refresh_at;   /* next WAL place/viewport/order/visible refresh while alone over iDrive */
-
 static int camera_coming(long long now);
-
-/* the display thread: presenting for the box alone or not, and a present now */
-static void notice_window(int on, int kick)
-{
-    pthread_mutex_lock(&g_box.lock);
-    g_notice_window = on;
-    if (kick)
-        g_notice_kick = 1;
-    pthread_cond_signal(&g_box.posted);
-    pthread_mutex_unlock(&g_box.lock);
-}
-
-/* palette entry 0 for the state's text colour (1 red, 2 green); applies with the next upload. 1: it changed */
-static int notice_palette(int colour)
-{
-    if (g_notice_colour == colour)
-        return 0;
-    g_notice_colour = colour;
-    uint8_t palette[48];
-    sub_palette_make(palette);
-    const int r = ((nv_sub_palette_fn)nv_method(g_car.nv, NV_SUB_PALETTE))(g_car.nv, g_car.stream, palette);
-    say("notice: text %s (SubPicturePalette 0x%08x)", colour == 1 ? "red" : "green", r);
-    return 1;
-}
-
-/* after the notice cleared its rectangle: the trip box and the volume popup (as it is now, fading or not) whole
- * again; the popup's transparent pixels (its rounded corners) leave the box's as they are */
-static void notice_under_again(void)
-{
-    if (g_sub.box_in)
-        sub_put(g_sub.x, g_sub.y, g_panel.w, g_panel.h, g_sub.last);
-    if (!g_sub.vol_in)
-        return;
-    const uint8_t* const src = g_vol.fade ? g_vol_faded : g_vol_px;
-    const int x = vol_x(), y = vol_y();
-    for (int row = 0; row < VOL_H; ++row) {
-        const int fy = y + row;
-        if (fy < 0 || fy >= g_sub.fh)
-            continue;
-        for (int col = 0; col < VOL_W; ++col) {
-            const int fx = x + col;
-            const uint8_t p = src[row * VOL_W + col];
-            if (p && fx >= 0 && fx < g_sub.fw)
-                g_sub.frame[(size_t)fy * g_sub.fw + fx] = p;
-        }
-    }
-    g_sub.upload = 1;
-}
-
-/* under g_ui: the box out of the window and the picture */
-static void notice_out(int phone)
-{
-    if (g_boot_priming && !g_stream_primed) {
-        g_boot_priming = 0;
-        pthread_mutex_lock(&g_box.lock);
-        g_boot_prime = 0;
-        pthread_mutex_unlock(&g_box.lock);
-    }
-    if (g_notice.on) {
-        notice_window(0, 0);   /* no more presents for it first */
-        g_car.unview(g_car.wal, g_car.window);
-        if (!phone)
-            g_car.visible(g_car.wal, g_car.window, 0);
-        g_notice.on = 0;
-        g_notice_refresh_at = 0;
-        say("notice: window hidden");
-    }
-    if (g_sub.notice_in) {
-        sub_put(g_notice.x, g_notice.y, g_notice.w, g_notice.h, 0);
-        g_sub.notice_in = 0;
-        notice_under_again();   /* the trip box and the volume popup whole again where it cleared them */
-        sub_commit();
-        say("notice: out of the picture");
-    }
-}
-
-/* under g_ui: the box into the picture and the window, or out of them, as things are now (the notice thread every
- * 20 ms, window_policy when the phone's picture comes or goes). Drawn again only when what it shows changed (each
- * second, the state, the look) or the volume popup, which overlaps it, came or went; the drawing is quick
- * (nbt_notice.h), as the main thread may be waiting for g_ui meanwhile. */
-static void notice_apply(long long now)
-{
-    notice_read(now);
-    const int phone = g_win.shown == 1;
-    const int camera = g_notice.state != NOTICE_NONE && !phone ? camera_coming(now) : 0;
-    const char* why = g_notice.state == NOTICE_NONE ? 0
-                      : !g_car.ready || !g_panel.ok || !g_sub.frame
-                          ? "no car stream yet (the boot picture or the first phone picture) or no subpicture"
-                      : phone   ? 0
-                      : camera  ? "the camera is coming (reverse or the parking assistant)"
-                      : !g_car.wal || !g_car.viewport
-                          ? "no setViewport in the window library: over the phone's picture only"
-                      : !g_box.have ? "no picture in the stream yet"
-                                    : 0;
-    if (why && why != g_notice.why)
-        say("notice: not shown: %s", why);
-    g_notice.why = why;
-    if (g_notice.state == NOTICE_NONE || why) {
-        notice_out(phone);
-        return;
-    }
-    const int look = phone ? 0 : 1, secs = notice_secs(now);
-    if (phone && g_notice.on) {   /* the phone's picture: window_policy places the whole window next */
-        notice_window(0, 0);
-        g_car.unview(g_car.wal, g_car.window);
-        g_notice.on = 0;
-        g_notice_refresh_at = 0;
-        say("notice: over the phone's picture");
-    }
-    const int recolour = notice_palette(g_notice.state == NOTICE_CHECKING ? 1 : 2);
-    int moved = 0;
-    if (!g_sub.notice_in || g_notice.drawn_state != g_notice.state || g_notice.drawn_secs != secs ||
-        g_notice.drawn_look != look || recolour) {
-        const int ox = g_notice.x, oy = g_notice.y, ow = g_notice.w, oh = g_notice.h, was = g_sub.notice_in;
-        g_notice.secs = secs;
-        if (notice_draw(look, g_sub.fw, g_sub.fh) != 0)
-            return;   /* no font: notice_font_load at the start */
-        moved = ox != g_notice.x || oy != g_notice.y || ow != g_notice.w || oh != g_notice.h;
-        if (was && (moved || g_notice.drawn_look != look)) {   /* the old box away first (look 1's corners are opaque) */
-            sub_put(ox, oy, ow, oh, 0);
-            notice_under_again();
-        }
-        /* laid over what is there: the trip box and the volume popup stay under it, visible through its transparent
-         * corners */
-        g_sub.notice_in = 1;
-        notice_on_top();
-        if (!was)
-            say("notice: in the picture (%s), %dx%d at %d,%d", look ? "alone over iDrive" : "over the phone's picture",
-                g_notice.w, g_notice.h, g_notice.x, g_notice.y);
-        g_sub.notice_in = 1;
-        g_notice.drawn_state = g_notice.state;
-        g_notice.drawn_secs = secs;
-        g_notice.drawn_look = look;
-        g_notice.vol_in = g_sub.vol_in;
-        sub_commit();
-        if (g_notice.on)
-            notice_window(1, 1);
-    }
-    if (!phone && !g_stream_primed) {
-        /* Prime the KD stream with BUFFERS frames BEFORE calling WalHmiInterface on window 1024:
-         * calling place/viewport/visible before the first VideoRenderFrame created a type=0 placeholder
-         * that WalServer upgraded to type=2 with stale geometry (car 2026-12-11: invisible over iDrive). */
-        if (!g_boot_priming) {
-            g_boot_priming = 1;
-            pthread_mutex_lock(&g_box.lock);
-            g_boot_prime = BUFFERS;
-            pthread_cond_signal(&g_box.posted);
-            pthread_mutex_unlock(&g_box.lock);
-        }
-        return;
-    }
-    if (!phone && (!g_notice.on || moved || now >= g_notice_refresh_at)) {
-        const int was_on = g_notice.on;
-        const struct { uint32_t id; uint16_t z, pad; } order = {(uint32_t)g_car.window, 64, 0};
-        if (!was_on)
-            notice_window(1, 1);   /* start presenting right away so WalServer keeps receiving frames */
-        g_car.place(g_car.wal, g_car.window, (unsigned long)g_notice.x, (unsigned long)g_notice.y,
-                    (unsigned long)g_notice.w, (unsigned long)g_notice.h);
-        g_car.viewport(g_car.wal, g_car.window, (unsigned long)g_notice.x, (unsigned long)g_notice.y,
-                       (unsigned long)g_notice.w, (unsigned long)g_notice.h);
-        g_car.order(g_car.wal, &order, 1);
-        g_car.visible(g_car.wal, g_car.window, 1);
-        if (!was_on || moved)
-            say("notice: window %s at %d,%d, %dx%d (alone over iDrive)", was_on ? "moved" : "shown", g_notice.x,
-                g_notice.y, g_notice.w, g_notice.h);
-        g_notice.on = 1;
-        /* refresh once 250 ms after first show, then every 2 s as window_policy_locked does */
-        g_notice_refresh_at = now + (!was_on ? 250 : 2000);
-        if (was_on && moved)
-            notice_window(1, 1);
-    }
-}
-
-static void* notice_thread(void* arg)
-{
-    (void)arg;
-    while (!g_quit) {
-        pthread_mutex_lock(&g_ui);
-        notice_apply(now_ms());
-        const int busy = g_notice.state != NOTICE_NONE || g_notice.on || g_sub.notice_in;
-        pthread_mutex_unlock(&g_ui);
-        if (!busy && access(NOTICE_FILE, F_OK) != 0) {   /* the check is over and the box gone: for good */
-            pthread_mutex_lock(&g_ui);
-            notice_free();
-            if (g_notice_colour) {   /* palette entry 0 black again, as without the notice */
-                g_notice_colour = 0;
-                if (g_car.ready && g_panel.ok) {
-                    uint8_t palette[48];
-                    sub_palette_make(palette);
-                    const int r = ((nv_sub_palette_fn)nv_method(g_car.nv, NV_SUB_PALETTE))(g_car.nv, g_car.stream,
-                                                                                           palette);
-                    say("notice: palette entry 0 black again (SubPicturePalette 0x%08x)", r);
-                }
-            }
-            g_notice_started = 0;   /* from now on nothing of the notice is looked at, the lock not taken */
-            pthread_mutex_unlock(&g_ui);
-            say("notice: the check is over, its thread ends");
-            break;
-        }
-        usleep(busy ? 20000 : 250000);
-    }
-    return 0;
-}
 
 /* ---- display thread ---- */
 
@@ -2241,10 +1892,6 @@ static void* display_thread(void* arg)
 {
     (void)arg;
     int have = 0;
-    long long notice_last = 0;   /* the last present for the notice alone (now_ms) */
-    /* the notice alone over iDrive: presents and their time per 5 s, logged (no session: no stats line then) */
-    long long notice_since = 0, notice_us = 0, notice_max_us = 0;
-    unsigned notice_presents = 0, notice_failed = 0;
     for (;;) {
         pthread_mutex_lock(&g_box.lock);
         int repeat = 0;
@@ -2256,8 +1903,6 @@ static void* display_thread(void* arg)
             }
             if (g_box.clear_have) {
                 have = 0;
-                if (g_notice_started)
-                    g_box.have = 0;
                 g_box.clear_have = 0;
             }
             if (g_box.pause_req) {
@@ -2269,23 +1914,14 @@ static void* display_thread(void* arg)
             g_box.paused = 0;
             if (g_box.fresh || repeat)
                 break;
-            const int phone = g_win.shown == 1;
-            if (g_notice_started && have && !phone && g_boot_prime > 0) {
-                repeat = 1;
-                break;
-            }
-            if (!have || (phone ? g_opt.repeat_ms <= 0 : !g_notice_started || !g_notice_window)) {
+            if (!have || g_win.shown != 1 || g_opt.repeat_ms <= 0) {
                 pthread_cond_wait(&g_box.posted, &g_box.lock);
                 continue;
-            }
-            if (!phone && g_notice_kick) {   /* the notice changed: present now */
-                repeat = 1;
-                break;
             }
             /* on the clock g_box.posted waits on (main()): the car sets its calendar clock while it runs, and a
              * wait against that one ends far too early or, after a step back, that much too late: no repeats then,
              * and the car fades a window that gets no picture */
-            const long wait_ms = phone ? g_opt.repeat_ms : NOTICE_REPEAT_MS;
+            const long wait_ms = g_opt.repeat_ms;
             struct timespec until;
             clock_gettime(g_wait_clock, &until);
             until.tv_nsec += wait_ms % 1000 * 1000000;
@@ -2301,59 +1937,13 @@ static void* display_thread(void* arg)
             g_box.showing = take;
             g_box.fresh = 0;
             have = 1;
-            if (g_notice_started)
-                g_box.have = 1;
             if (g_win.shown != 1)
                 ++g_stat.hidden;
         }
-        /* the stability notice only (g_notice_started): a present now, presents for it alone, priming its stream */
-        int kick = 0, notice = 0, prime = 0;
-        if (g_notice_started) {
-            kick = g_notice_kick;
-            notice = g_notice_window;
-            prime = g_win.shown != 1 ? (g_boot_prime > 0 ? g_boot_prime-- : 0) : (g_boot_prime = 0, 0);
-            g_notice_kick = 0;
-        }
         const int show = g_box.showing;
         pthread_mutex_unlock(&g_box.lock);
-        if (g_win.shown == 1) {
+        if (g_win.shown == 1)   /* a picture while the window is hidden: nothing to present */
             car_present(&g_box.pic[show], repeat);
-            if (g_notice_started)
-                g_stream_primed = 1;
-        } else if (!g_notice_started) {
-            /* a picture while the window is hidden: nothing to present (without the notice, as always) */
-        } else if (prime > 0 && have) {
-            car_present(&g_box.pic[show], 1);
-            if (prime == 1) {   /* last prime frame submitted: let WalServer create the type=2 window before WAL calls */
-                usleep(150000);
-                g_stream_primed = 1;
-                say("notice: stream primed (%d frames)", BUFFERS);
-            } else
-                usleep(16000);
-        } else if (notice && have) {   /* the notice's part of the last picture: every NOTICE_REPEAT_MS, or now */
-            const long long now = now_ms();
-            if (kick || now - notice_last >= NOTICE_REPEAT_MS - 5) {
-                notice_last = now;
-                if (!notice_since)
-                    notice_since = now;
-                const unsigned long errors = g_stat.present_errors;
-                const long long t0 = now_us();
-                car_present(&g_box.pic[show], 1);
-                notice_failed += g_stat.present_errors > errors;
-                const long long dt = now_us() - t0;
-                notice_us += dt;
-                notice_max_us = dt > notice_max_us ? dt : notice_max_us;
-                ++notice_presents;
-                if (now - notice_since >= 5000) {
-                    say("notice: %u presents alone over iDrive in %.1f s (%.1f/s), %u failed, %.1f ms each (max %.1f)",
-                        notice_presents, (now - notice_since) / 1000.0, notice_presents * 1000.0 / (now - notice_since),
-                        notice_failed, notice_us / 1000.0 / notice_presents,
-                        notice_max_us / 1000.0);
-                    notice_since = notice_us = notice_max_us = 0;
-                    notice_presents = notice_failed = 0;
-                }
-            }
-        }
     }
 }
 
@@ -2476,9 +2066,7 @@ static int camera_coming(long long now)
 static void window_policy_locked(void);
 static void window_policy(void)
 {
-    const int ui = ui_lock();
     window_policy_locked();
-    ui_unlock(ui);
 }
 
 static void window_policy_locked(void)
@@ -2511,19 +2099,7 @@ static void window_policy_locked(void)
     if (show != g_win.shown)
         say("window: %s%s", show ? "shown" : "hidden",
             show || !camera ? "" : camera == 2 ? " at once (reverse)" : " at once (parking assistant)");
-    if (!g_notice_started)
-        window_set(show);
-    else {
-        if (show && g_notice.on) {   /* the notice's window out first: its viewport reset before the whole window */
-            g_win.shown = 1;
-            notice_apply(now);
-        } else if (!show) {   /* leaving the phone's picture: switch straight to the notice over iDrive */
-            g_win.shown = 0;
-            notice_apply(now);
-        }
-        if (show || !g_notice.on)   /* hidden: not while the window shows the notice alone (it hides itself) */
-            window_set(show);
-    }
+    window_set(show);
     g_win.shown = show;
     g_win.refresh_at = now + 2000;
     panel_policy();
@@ -2690,7 +2266,6 @@ static int car_reconfigure_hw(int w, int h, int pic_w, int pic_h)
     void* nv = g_car.nv;
     uint32_t* const seq_slot = (uint32_t*)((uint8_t*)g_car.stream + CVIDEO_SEQ_AT);
 
-    const int ui = ui_lock();   /* the notice thread keeps off the subpicture and the window meanwhile */
     display_pause();
     for (int i = 0; i < 3; ++i) {
         if (g_box.pic[i].hw)
@@ -2721,7 +2296,6 @@ static int car_reconfigure_hw(int w, int h, int pic_w, int pic_h)
         g_car.ready = 0;
         g_hw.active = 0;
         display_resume();
-        ui_unlock(ui);
         return -1;
     }
     sub_mixer(w, h, g_car.buf_w, g_car.out_h);
@@ -2732,7 +2306,6 @@ static int car_reconfigure_hw(int w, int h, int pic_w, int pic_h)
     panel_open();
     g_hw.reconf_first = 1;
     display_resume();
-    ui_unlock(ui);
     say("hw: stream reconfigured to %dx%d (buffers %dx%d, src 0x%08x, dst 0x%08x, seq %u restored)", w, h, g_car.buf_w,
         g_car.out_h, rs, rd, (unsigned)*seq_slot);
     return 0;
@@ -3051,85 +2624,10 @@ static int read_session(int fd)
     return -1;
 }
 
-/* ---- the boot picture (user 2026-12-11, the stability notice) ----
- * The notice over iDrive needs the car stream, which can be set up once per boot (a second nbt_decoder gets no
- * picture, native_service) and used to come with the phone's first picture. So while a new version is being checked
- * (NOTICE_FILE) one black 1280x480 picture (nbt_boot_picture.h) is decoded at the start, the way the phones' pictures
- * are (with --hw by the car): it sets the stream up as CarPlay's 1280x480 pictures do; the phone picture's 1280x720 ones
- * reconfigure it in place later (car_reconfigure_hw), as when the phone changes. Only once iDrive is ready
- * (native_service's "MARKER HMIReady" wait, car 2026-11-18: a stream set up before it waited 3 s per upload for good;
- * it then writes hmi.ready into the current folder and starts us), for the full 1280x480 window, and when no stream
- * existed in this boot yet (decoder.streamed). From the NBT project's main-menu badge (2026-12-07). */
-static void boot_picture(void)
-{
-    if (access(NOTICE_FILE, F_OK) != 0)
-        return;
-    if (g_opt.width != 1280 || g_opt.height != 480) {
-        say("boot picture: none (window %dx%d, the notice needs the whole 1280x480)", g_opt.width, g_opt.height);
-        return;
-    }
-    if (access("decoder.streamed", F_OK) == 0) {
-        say("boot picture: none (a stream already existed in this boot)");
-        return;
-    }
-    if (access("hmi.ready", F_OK) != 0) {
-        say("boot picture: none (iDrive not ready yet: no hmi.ready from native_service)");
-        return;
-    }
-    const unsigned long before = g_stat.total;
-    memcpy(g_au, g_boot_picture, sizeof(g_boot_picture));
-    decode(g_au, sizeof(g_boot_picture));
-    if (g_stat.total == before && g_dec) {   /* held back by the decoder: drained */
-        AVPacket pkt;
-        av_init_packet(&pkt);
-        pkt.data = 0;
-        pkt.size = 0;
-        int got = 0;
-        if (avcodec_decode_video2(g_dec, g_frame, &got, &pkt) >= 0 && got) {
-            ++g_stat.decoded;
-            ++g_stat.total;
-            picture_out(g_frame);
-            if (g_dec->refcounted_frames)
-                av_frame_unref(g_frame);
-        }
-    }
-    say("boot picture: %s, stream %s", g_stat.total > before ? "decoded" : "NOT decoded",
-        g_car.ready ? "set up" : "none");
-    g_win.last_picture = 0;   /* not a session's picture: the window stays hidden until a phone's */
-    g_win.stale_said = 0;
-    decoder_reset();          /* as between two sessions: the phone's stream starts with a clean parser */
-}
-
 static int run(void)
 {
-    /* the stability notice: only while a new version is being checked as this program starts (the plugin's first 2
-     * minutes with it). A proven version: no lookups, no thread, no lock, no boot picture, nothing of the notice runs. */
-    g_notice_check = !g_opt.bench && access(NOTICE_FILE, F_OK) == 0;
-    if (g_notice_check) {   /* a file left over (the plugin went down in the 10 s of green): nothing to show */
-        notice_read(now_ms());
-        if (g_notice.state == NOTICE_NONE) {
-            say("notice: %s is left over, no notice", NOTICE_FILE);
-            g_notice_check = 0;
-        }
-    }
-    if (g_notice_check) {   /* its font: in the slot's folder (boot.sh's NBT_AA_SLOT), read only now */
-        const char* const slot = getenv("NBT_AA_SLOT");
-        char font[200];
-        snprintf(font, sizeof(font), "%s/%s/%s", RT_DIR, slot && *slot && !strchr(slot, '/') ? slot : ".",
-                 NOTICE_FONT_FILE);
-        if (notice_font_load(font) != 0)
-            g_notice_check = 0;
-    }
     if (!g_opt.bench && car_open() != 0)
         return 2;
-    if (g_notice_check) {
-        if (pthread_create(&g_notice_thread, 0, notice_thread, 0) == 0)
-            g_notice_started = g_notice_ran = 1;
-        else
-            say("notice: thread did not start, no stability notice");
-        boot_picture();
-    }
-
     for (;;) {
         if (g_opt.ready) {
             const int r = open(g_opt.ready, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -3177,17 +2675,11 @@ static int run(void)
         if (end < 0)
             break;
         say("input: writer closed, %lu pictures so far; window hidden until the next session", g_stat.total);
-        const int ui = ui_lock();
         g_win.shown = 0;
         g_win.last_picture = 0;
         g_win.stale_said = 0;
-        if (g_notice_started) {   /* the notice over iDrive at once, if it is up */
-            notice_apply(now_ms());
-            if (g_car.ready && !g_notice.on)
-                window_set(0);
-        } else if (g_car.ready)
+        if (g_car.ready)
             window_set(0);
-        ui_unlock(ui);
         decoder_reset();
     }
     say("stopping: window hidden, stream closed");
