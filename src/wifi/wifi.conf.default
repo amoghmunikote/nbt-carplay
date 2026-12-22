@@ -1,0 +1,13 @@
+# nbt_wifi: the access point on the USB Wi-Fi stick for wireless CarPlay (README.md).
+# This file is the example the package installs; nbt_wifi uses the same values when there is no wifi.conf.
+# To change them: copy it to wifi.conf in this folder (NbtAndroidAutoRT) and edit that copy; restart the head unit.
+#
+# ssid        the network's name, 1 to 32 bytes; empty: "BMW " and the last 5 characters of the VIN, as the car's Bluetooth name
+# passphrase  WPA2, 8 to 63 printable characters; empty: nbt_wifi makes a random one once and keeps it in wifi.psk
+#             (the iPhone gets it over Bluetooth, nobody has to type it)
+# country     two capital letters (DE, GB, FR, US, ...): the beacon's country element
+# channel     auto (= 6) or 1..13 (the RTL8188EU is 2.4 GHz only; 12 and 13 not in US / CA)
+ssid=
+passphrase=
+country=DE
+channel=6

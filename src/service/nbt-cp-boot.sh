@@ -72,7 +72,7 @@ if test -e $R/service.lock; then
   esac
   if kill -0 $pid 2>/dev/null; then echo "service already running (lock, pid $pid)"; exit 0; fi
   echo "service.lock left by native_service pid $pid, which is gone: its programs stopped, the lock removed"
-  slay -f -Q nbt_carplay nbt_knob accessory_window 2>/dev/null
+  slay -f -Q nbt_carplay nbt_carplay_wl nbt_wifi nbt_btlink nbt_iapgate nbt_knob accessory_window 2>/dev/null
   sleep 1
   rm -f $R/service.lock
 fi
@@ -112,6 +112,15 @@ fi
 rm -f $R/nbt_carplay
 if test -f $S/nbt_carplay -a ! -e $P/carplay.off -a -e $R/decoder.mode; then
   cp $S/nbt_carplay $R/nbt_carplay && chmod 700 $R/nbt_carplay && echo "CarPlay: nbt_carplay"
+fi
+# Wireless CarPlay over the USB Wi-Fi stick (TL-WN725N), used while the stick is plugged in.
+# touch $P/wireless.off = the stick is ignored.
+rm -f $R/nbt_carplay_wl $R/nbt_wifi $R/nbt_btlink $R/nbt_iapgate
+if test -x $R/nbt_carplay -a ! -e $P/wireless.off -a -f $S/nbt_carplay_wl; then
+  for f in nbt_carplay_wl nbt_wifi nbt_btlink nbt_iapgate; do
+    test -f $S/$f && cp $S/$f $R/$f && chmod 700 $R/$f
+  done
+  echo "CarPlay: wireless with the Wi-Fi stick"
 fi
 # picture: full screen; with split800 ("16:9" on the HMI page) at the left edge, iDrive's split screen on the right
 rm -f $R/split800
@@ -194,6 +203,7 @@ fi
       cp /fs/ram3/nbt-cp-plugin.log /fs/ram3/nbt-cp-boot.log $L/ 2>/dev/null
       if test -z "$NBT_CP_LOG_DIR"; then
         cp $R/native.log $L/ 2>/dev/null
+        cp $R/wifi.log $R/wifi.log.1 $R/btlink.log $R/iapgate.log $L/ 2>/dev/null
         for k in carplay nbt_decoder; do
           f=`ls -t $R/$k-*.log 2>/dev/null | sed 1q`
           if test -n "$f"; then cp $f $L/$k-last.log; fi

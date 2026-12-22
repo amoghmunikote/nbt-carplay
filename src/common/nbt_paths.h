@@ -10,6 +10,8 @@
 #define NBT_RAM_A2I_SHIM_LOG        "/fs/ram3/nbt-a2i-shim.log"
 #define NBT_RAM_AUXSOURCE           "/fs/ram3/nbt-cp-auxsource"
 #define NBT_RAM_BT_MODE             "/fs/ram3/nbt-cp-bt-mode"
+#define NBT_RAM_BT_WAIT             "/fs/ram3/nbt-cp-bt-wait"
+#define NBT_RAM_WIFI_SOCKET         "/fs/ram3/nbt-cp-native/wifi.sock"
 #define NBT_RAM_BT_OFF              "/fs/ram3/nbt-cp-bt-off"
 #define NBT_RAM_BT_OWN_ADDR         "/fs/ram3/nbt-bt-own-addr"
 #define NBT_RAM_CALL                "/fs/ram3/nbt-cp-call"

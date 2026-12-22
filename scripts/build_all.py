@@ -103,7 +103,7 @@ def add_mbedtls(archive):
 def add_repo_sources(archive):
     for folder in ("src",):
         for path in sorted((ROOT / folder).rglob("*")):
-            if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
+            if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp", ".inc"):
                 archive.add(path.relative_to(ROOT).as_posix(), text(path))
 
 

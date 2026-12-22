@@ -11,7 +11,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 
 | | |
 |---|---|
-| **Phones** | iPhone, over a USB cable (no wireless) |
+| **Phones** | iPhone, over a USB cable, or wirelessly with a TP-Link TL-WN725N stick (this branch, not yet tried in a car) |
 | **Picture** | Full screen, 1280×480, up to 60 fps |
 | **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
@@ -27,6 +27,18 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Car GPS** | Off by default (**Settings** → **Advanced** → **Use the car's GPS in CarPlay**, then reboot). The iPhone gets the car's position and speed, and estimates from the wheels and turn rate where there is no GPS signal. Not tried in this fork in a car |
 | **Parking sensors** | Steps aside for the parking view and comes back after |
 | **Reconnecting** | Comes back by itself after unplugging the phone or restarting the car |
+
+## Wireless CarPlay (not yet tried in a car)
+
+Needs a TP-Link TL-WN725N (USB ID `0bda:8179`, 2.4 GHz). Plug it into the car's USB port and pair the iPhone with the car's
+Bluetooth as for calls. With the stick in and no iPhone on a cable, the head unit makes a Wi-Fi network, hands the iPhone
+its name and password over Bluetooth and starts CarPlay. There is no menu for it yet: any paired iPhone is used.
+`touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/wireless.off` ignores the stick. Logs: `wifi.log`, `btlink.log`,
+`iapgate.log`, `carplay-N.log`.
+
+The wireless program (`src/carplay-wireless/`), `src/wireless-bt/` and the access point (`src/wifi/`) come from
+[nbt-aacp](https://github.com/valinet/nbt-aacp) (branch `next`, a2c385d) and
+[nbt-wifi-8188eu](https://github.com/amoghmunikote/nbt-wifi-8188eu). Wired CarPlay does not use them.
 
 ## Install
 

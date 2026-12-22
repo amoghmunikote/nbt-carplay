@@ -102,6 +102,17 @@ def main():
     if carplay and carplay.is_file():
         files = list(files) + [(carplay, 'slot/nbt_carplay', SLOT + '/nbt_carplay', '700')]
         print('including', carplay, '(CarPlay mode, used unless carplay.off is on the car)')
+    # wireless CarPlay over the USB Wi-Fi stick: its programs (per slot) and the stick's firmware (both slots)
+    wireless = [args.built.resolve() / 'programs' / n for n in ('nbt_carplay_wl', 'nbt_wifi', 'nbt_btlink', 'nbt_iapgate')]
+    if all(p.is_file() for p in wireless):
+        firmware = REPO / 'src' / 'wifi' / 'firmware'
+        files = list(files) + [(p, 'slot/' + p.name, SLOT + '/' + p.name, '700') for p in wireless] + [
+            (firmware / 'rtwn-rtl8188eufw.fw', 'rt/wifi-firmware/rtwn-rtl8188eufw.fw',
+             RT + '/wifi-firmware/rtwn-rtl8188eufw.fw', '644'),
+            (firmware / 'LICENSE', 'rt/wifi-firmware/LICENSE', RT + '/wifi-firmware/LICENSE', '644')]
+        print('including wireless CarPlay')
+    else:
+        print('NOT including wireless CarPlay: one of its programs did not build')
     # CarPlay's car icon: assets/carplay-icon.png, or the driver's own local/carplay.oem-icon.png (a PNG of at most
     # 192 x 192; nbt_carplay takes it before the car's own logo, cp_airplay.c, oem_icon). Shared by both slots.
     icon = REPO / 'local' / 'carplay.oem-icon.png'
