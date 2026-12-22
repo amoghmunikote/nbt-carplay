@@ -956,8 +956,11 @@ int main(int argc, char** argv)
                     continue;
                 next_look = ms() + 2000;
                 type = find_phone(&bus, &device);
-                if (type || !g_stick_present)
+                if (type || g_phone_present || !g_stick_present)
                     break;
+                /* find_phone sees no iPhone on USB and cleared these: the wireless one is still there. Without them the
+                 * state says kind=none, and the voice and RADIO buttons are iDrive's (car 2026-12-22) */
+                g_phone_present = g_phone_one = up;
                 wireless_up();   /* one that ended: again */
                 {
                     const int waits = access(NBT_RAM_BT_WAIT, F_OK) == 0;

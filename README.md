@@ -11,7 +11,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 
 | | |
 |---|---|
-| **Phones** | iPhone, over a USB cable, or wirelessly with a TP-Link TL-WN725N stick (this branch, not yet tried in a car) |
+| **Phones** | iPhone, over a USB cable, or wirelessly with a TP-Link TL-WN725N stick (this branch) |
 | **Picture** | Full screen, 1280×480, up to 60 fps |
 | **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay** |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
@@ -28,7 +28,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Parking sensors** | Steps aside for the parking view and comes back after |
 | **Reconnecting** | Comes back by itself after unplugging the phone or restarting the car |
 
-## Wireless CarPlay (not yet tried in a car)
+## Wireless CarPlay
 
 Needs a TP-Link TL-WN725N (USB ID `0bda:8179`, 2.4 GHz). Plug it into the car's USB port and pair the iPhone with the car's
 Bluetooth as for calls. With the stick in and no iPhone on a cable, the head unit makes a Wi-Fi network, hands the iPhone
