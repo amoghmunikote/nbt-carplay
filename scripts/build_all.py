@@ -5,7 +5,7 @@ What it does:
   1. downloads Mbed TLS 3.6.7 once (SHA-256 checked, cached in local/), applies the empty-name patch and the QNX
      configuration; clones FFmpeg n2.8.22 once into local/ for nbt_decoder (files SHA-256 checked, see
      scripts/ffmpeg_qnx.py) and assembles its assembly with yasm 1.3.0 (downloaded once on Windows); clones lwIP
-     2.2.1, Monocypher 4.0.2, libopus 1.5.2 and FAAD2 2.11.2 once into local/ for nbt_carplay (commits checked,
+     2.2.1, Monocypher 4.0.2 once into local/ for nbt_carplay (commits checked,
      see scripts/carplay_deps.py)
   2. puts all of it with src/ into build/qnx-build-<time>/work/ and compiles it there (scripts/build_qnx.py)
   3. writes the programs to build/qnx-build-<time>/programs/ and creates the plugin's text/image files
@@ -223,7 +223,7 @@ def build(compare, jobs=None):
     except (OSError, subprocess.CalledProcessError, SystemExit) as error:
         print("FFmpeg not available, nbt_decoder is skipped:", error)
     try:
-        add_carplay_deps(stage)   # lwIP, Monocypher, libopus, FAAD2 for nbt_carplay; without them it is skipped
+        add_carplay_deps(stage)   # lwIP, Monocypher for nbt_carplay; without them it is skipped
     except (OSError, subprocess.CalledProcessError, SystemExit) as error:
         print("lwIP / Monocypher not available, nbt_carplay is skipped:", error)
     if compare:

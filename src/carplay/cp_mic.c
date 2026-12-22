@@ -7,7 +7,6 @@
  * Key", AAD = header bytes 4..11, nonce = 4 zero bytes + a 64-bit little-endian counter, which follows the tag).
  * Captured from the A2I endpoint /output_multich_0, 22050 Hz, 4 channels (the plain NBT's
  * microphone bus); channels 0 and 1 averaged, resampled to the iPhone's rate, amplified (NBT_MIC_GAIN, default 4).
- * Wireless: the iPhone asks for Opus (mono, 16 / 24 / 48 kHz): each packet is one 20 ms Opus frame (cp_codec.c).
  * /fs/ram3/nbt-aa-mic exists while it runs (nbt_knob: the car's own source is muted meanwhile).
  * Nothing for 1.5 s: closed and opened again (car 2026-12-01: during a call over CarPlay the car's own telephone
  * sometimes held the microphone and the capture got nothing, sometimes not; a new open gets it once it is free).
@@ -63,8 +62,6 @@ struct mic {
     int prev;
     short* pkt;
     unsigned char* wire;
-    unsigned char opus[1500];
-    struct encoder* enc;
     unsigned long long counter, sent;
 };
 
@@ -86,21 +83,11 @@ static void mic_samples(struct mic* m, const short* sm, size_t count, unsigned c
                 unsigned i;
                 unsigned bytes = m->per_packet * 2 * (unsigned)g_channels;
                 unsigned char* body = (unsigned char*)m->pkt;
-                if (m->enc) {
-                    const int k = encoder_run(m->enc, m->pkt, m->per_packet, m->opus, sizeof(m->opus));
-                    if (k <= 0) {
-                        m->n = 0;
-                        m->pos += rate;
-                        continue;
-                    }
-                    body = m->opus;
-                    bytes = (unsigned)k;
-                } else
-                    for (i = 0; i + 1 < bytes; i += 2) {   /* to big-endian */
-                        const unsigned char t = body[i];
-                        body[i] = body[i + 1];
-                        body[i + 1] = t;
-                    }
+                for (i = 0; i + 1 < bytes; i += 2) {   /* to big-endian */
+                    const unsigned char t = body[i];
+                    body[i] = body[i + 1];
+                    body[i + 1] = t;
+                }
                 m->wire[0] = 0x80;
                 m->wire[1] = (unsigned char)(g_payload_type & 0x7f);
                 put16(m->wire + 2, m->seq & 0xffff);
@@ -171,11 +158,10 @@ static void* mic_thread(void* arg)
     m.s = -1;
     m.gain = getenv("NBT_MIC_GAIN") ? atoi(getenv("NBT_MIC_GAIN")) : 4;
     base_gain = m.gain;
-    m.per_packet = g_frames > 0 && g_codec != CODEC_OPUS ? (unsigned)g_frames : (unsigned)g_rate / 50;
+    m.per_packet = g_frames > 0 ? (unsigned)g_frames : (unsigned)g_rate / 50;
     m.pkt = (short*)malloc(m.per_packet * 2 * (unsigned)g_channels);
-    m.wire = (unsigned char*)malloc(12 + m.per_packet * 2 * (unsigned)g_channels + 16 + 8 + 1500);
-    m.enc = g_codec == CODEC_OPUS ? encoder_open(g_rate, g_channels) : 0;
-    if (!m.pkt || !m.wire || in_ch < 1 || in_rate < 8000 || (g_codec == CODEC_OPUS && !m.enc) || a2i_load(&a)) {
+    m.wire = (unsigned char*)malloc(12 + m.per_packet * 2 * (unsigned)g_channels + 16 + 8);
+    if (!m.pkt || !m.wire || in_ch < 1 || in_rate < 8000 || a2i_load(&a)) {
         say("mic: no microphone (A2I library or memory)");
         goto out;
     }
@@ -463,7 +449,6 @@ opened:
     if (tel_frames || tel_pads)
         say("mic: the call path: %llu samples of natp's uplink, %llu times 20 ms of silence", tel_frames, tel_pads);
 out:
-    encoder_close(m.enc);
     flag_clear(MIC_FLAG);
     flag_clear(SIRI_MIC_WANT);
     net_close(m.s);
@@ -476,7 +461,7 @@ void mic_start(const struct net_addr* to, const unsigned char key[32], int codec
                int payload_type, int frames_per_packet, int call)
 {
     mic_stop();
-    if ((codec != CODEC_LPCM && codec != CODEC_OPUS) || rate < 8000 || channels < 1 || channels > 2) {
+    if (codec != CODEC_LPCM || rate < 8000 || channels < 1 || channels > 2) {
         say("mic: the iPhone's format (%s %d Hz %d ch) is not taken", codec_name(codec), rate, channels);
         return;
     }

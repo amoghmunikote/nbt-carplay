@@ -1,4 +1,4 @@
-/* nbt_carplay: the CarPlay-only call mode ("Maintain Bluetooth" unticked, docs/CARPLAY.md).
+/* nbt_carplay: the CarPlay-only call mode ("Maintain Bluetooth" unticked).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  */

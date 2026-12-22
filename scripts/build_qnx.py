@@ -4,7 +4,7 @@ Started by scripts/build_all.py, which prepares the work folder:
   src/                 this repository's src/ folder
   mbedtls-3.6.7/       Mbed TLS release with the legacy-UTCTime patch and the QNX config
   ffmpeg/, ffmpeg-config/, ffmpeg-asm/   FFmpeg for nbt_decoder (scripts/ffmpeg_qnx.py)
-  lwip/, monocypher/, opus/, faad2/      sources for nbt_carplay (scripts/carplay_deps.py)
+  lwip/, monocypher/      sources for nbt_carplay (scripts/carplay_deps.py)
   expected/            optional: binaries of an installer payload to compare against
 The commands, options, source order and working folders are those of the former build in a QNX VM (build-qnx.sh,
 build-ffmpeg-qnx.sh until 2026-11-29): Mbed TLS's object lists come from its own library/Makefile, compiled from
@@ -344,8 +344,7 @@ def carplay(b, tlsinc, tlslibs):
     objects.mkdir(exist_ok=True)
     lw = w / "lwip" / "src"
     inc = ["-I" + p.as_posix() for p in (w / "src/carplay", w / "src/carplay/lwip_port", lw / "include",
-                                         w / "monocypher/src", w / "monocypher/src/optional", w / "opus/include",
-                                         w / "faad2/include")] + tlsinc
+                                         w / "monocypher/src", w / "monocypher/src/optional")] + tlsinc
     jobs = []
     # third-party code without warnings; ours with
     third = [lw / name for name in LWIP] + [w / "monocypher/src/monocypher.c",
@@ -353,23 +352,6 @@ def carplay(b, tlsinc, tlslibs):
     for c in third:
         jobs.append((b.cc("-O2", "-w", "-Wc,-std=gnu99", *inc, "-c", c.as_posix(),
                           "-o", (objects / (c.stem + ".o")).as_posix()), w))
-    # libopus (floating point, no SIMD) and FAAD2 (as its CMake build), objects prefixed against name clashes
-    o = w / "opus"
-    skip = {"opus_custom_demo.c", "opus_compare.c", "opus_demo.c", "repacketizer_demo.c"}
-    opus_inc = ["-I" + (o / d).as_posix() for d in ("include", "celt", "silk", "silk/float")]
-    for folder in ("celt", "silk", "silk/float", "src"):
-        for c in sorted((o / folder).glob("*.c")):
-            if c.name in skip:
-                continue
-            jobs.append((b.cc("-O2", "-w", "-Wc,-std=gnu99", "-DOPUS_BUILD", "-DUSE_ALLOCA", "-DHAVE_LRINTF",
-                              "-DHAVE_LRINT", *opus_inc, "-c", c.as_posix(),
-                              "-o", (objects / ("opus-" + c.stem + ".o")).as_posix()), w))
-    for c in sorted((w / "faad2" / "libfaad").glob("*.c")):
-        jobs.append((b.cc("-O2", "-w", "-Wc,-std=gnu99", "-DHAVE_INTTYPES_H=1", "-DHAVE_MEMCPY=1",
-                          "-DHAVE_STRING_H=1", "-DHAVE_STRINGS_H=1", "-DHAVE_SYS_STAT_H=1", "-DHAVE_SYS_TYPES_H=1",
-                          "-DHAVE_LRINTF=1", '-DPACKAGE_VERSION="2.11.2"', "-I" + (w / "faad2/include").as_posix(),
-                          "-I" + (w / "faad2/libfaad").as_posix(), "-c", c.as_posix(),
-                          "-o", (objects / ("faad-" + c.stem + ".o")).as_posix()), w))
     for c in CARPLAY:
         jobs.append((b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", *inc, "-c", c + ".c",
                           "-o", (objects / ("cp-" + c.split("/")[-1] + ".o")).as_posix()), w / "src/carplay"))
@@ -417,7 +399,7 @@ def compile_all(b, work, out, hmi_libs):
                 (b.cxx("-Iref", "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), knob),
                 (b.cxx("-Iref", "nbt_key.cpp", *ref, "-o", o("nbt_key")), knob)])
 
-    b.section("nbt_hmi_peek (test: reads values of the running HMI, docs/PARKING-RETURN.md)")
+    b.section("nbt_hmi_peek (test: reads values of the running HMI)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", (w / "src/idrive/nbt_hmi_peek.c").as_posix(), "-o", o("nbt_hmi_peek")), w)
 
     b.section("nbt_a2i_beep (test: beeps into an io-amp input)")
@@ -454,14 +436,14 @@ def compile_all(b, work, out, hmi_libs):
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/idrive/reboot")
 
-    b.section("nbt_carplay_probe (test: CarPlay first steps, docs/CARPLAY.md)")
+    b.section("nbt_carplay_probe (test: CarPlay first steps)")
     if not b.run(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99", *tlsinc, "nbt_carplay_probe.c", *tlslibs,
                       "-lusbdi", "-o", o("nbt_carplay_probe")), w / "src/carplay"):
         b.say("SKIPPED: nbt_carplay_probe did not compile (see above)")
 
-    b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS, libopus, FAAD2; docs/CARPLAY.md)")
-    if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src", "opus/celt", "faad2/libfaad")):
-        b.say("SKIPPED: no lwIP / Monocypher / libopus / FAAD2 sources (build_all.py could not get them)")
+    b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS)")
+    if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src")):
+        b.say("SKIPPED: no lwIP / Monocypher sources (build_all.py could not get them)")
     else:
         carplay(b, tlsinc, tlslibs)
 

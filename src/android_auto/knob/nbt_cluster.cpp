@@ -1,7 +1,7 @@
 // nbt_cluster - CarPlay turn-by-turn in the 6WB instrument cluster (version 2, 2026-11-08).
 //
 // The cluster draws the navigation graphics itself: the NBT remote-controls a graphics terminal in it over MOST
-// (device 0x0101, FBlock 0x82 "HUDTerminal", inst 00; see docs/CLUSTER-HUDTERMINAL.md). Car-verified commands
+// (device 0x0101, FBlock 0x82 "HUDTerminal", inst 00). Car-verified commands
 // (OpType 6 StartResultAck, tx 4, payload = instance u16 + parameters):
 //   204 [inst][0|1]                  visibility (0x17 = whole guidance area)
 //   210 [inst][01 Latin-1 text 00]    text: 0x1A street (top line, right-aligned, ~15 chars), 0x1B distance (big,
@@ -310,7 +310,7 @@ std::string unitText(int u) {
 }
 
 // ---- HUD mode ----------------------------------------------------------------------------------------------------------
-// the distance number from the metres in the phone's display unit (newer Android Auto sends the text "0" at times; biofotis,
+// the distance number from the metres in the phone's display unit (a phone may send the text "0" at times; biofotis,
 // car 2026-11-30): 2 / 3 km (3 with a decimal), 4 / 5 mi (5 with a decimal), 6 ft, 7 yd, else metres
 std::string distFromMeters(long long m, int unit) {
     char t[16];

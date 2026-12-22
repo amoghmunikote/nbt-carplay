@@ -1,8 +1,7 @@
 # Source map
 
 What runs on the head unit, which source files it is built from, and how the parts talk to each other. Build commands
-and the QNX setup are in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md). Old experiments are in
-[experiments/](../experiments/), not here.
+and the QNX setup are in [README.md](../README.md#building).
 
 ## The processes on the NBT
 
@@ -29,11 +28,11 @@ settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/
 | Program | Sources | Notes |
 |---|---|---|
 | `native_service` | `android_auto/nbt_native_service.c` | Start here: the file header explains the whole session flow and the mode files. |
-| `nbt_carplay` | `carplay/` | CarPlay. Background: [docs/CARPLAY.md](../docs/CARPLAY.md). |
+| `nbt_carplay` | `carplay/` | CarPlay. |
 | `accessory_window` | `android_auto/accessory_window.c` | Adapted from NBT-AAD. |
 | `nbt_knob` | `android_auto/knob/nbt_knob.cpp` + `knob/ref/` | |
-| `nbt_decoder` | `android_auto/decoder/nbt_decoder.c` + FFmpeg 2.8.22 (`decoder/ffmpeg/`, `scripts/ffmpeg_qnx.py`, `scripts/build_qnx.py`) | Background: [docs/DECODER.md](../docs/DECODER.md). |
-| `nbt_cluster` | `android_auto/knob/nbt_cluster.cpp` + `knob/ref/` | Background: [docs/CLUSTER-HUDTERMINAL.md](../docs/CLUSTER-HUDTERMINAL.md). |
+| `nbt_decoder` | `android_auto/decoder/nbt_decoder.c` + FFmpeg 2.8.22 (`decoder/ffmpeg/`, `scripts/ffmpeg_qnx.py`, `scripts/build_qnx.py`) | |
+| `nbt_cluster` | `android_auto/knob/nbt_cluster.cpp` + `knob/ref/` | |
 | `libNbtAndroidAutoMain.so` | `idrive/aa_entry_plugin.cpp`, `idrive/nbt_image_abi.hpp`, `idrive/NbtAndroidAuto.xml`, `idrive/make_aa_entry_resources.py` | The plugin, in a slot. Links against two libraries from the head unit (see DEVELOPMENT.md). |
 | `libNbtAndroidAuto.so` | `idrive/aa_loader.c`, `idrive/NbtAndroidAuto.manifest` | The loader iDrive loads: picks the slot, the USB stick, the broken mark; no library named. |
 

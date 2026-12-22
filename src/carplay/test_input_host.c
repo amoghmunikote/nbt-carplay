@@ -39,9 +39,6 @@ void airplay_hid(unsigned uid, const unsigned char* report, unsigned n)
 }
 
 void say(const char* f, ...) { (void)f; }
-void audio_media_pause(void) {}
-void audio_media_resume(void) {}
-void audio_media_skip(void) {}
 void airplay_siri(void) {}
 void airplay_request_ui(const char* url) { (void)url; }
 int airplay_connected(void) { return 1; }

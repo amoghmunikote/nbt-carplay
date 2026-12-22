@@ -10,7 +10,7 @@ The stock NBT does not accept SSH logins, so SSH has to be unlocked once:
 
 - with **FeatureInstaller**. It can take several attempts, and the last step sometimes reports errors although SSH
   works: test the connection afterwards, e.g. `ssh root@169.254.199.99`;
-- or yourself through the debug serial port: [../docs/SSH-ACCESS-SERIAL.md](../docs/SSH-ACCESS-SERIAL.md).
+- or yourself through the debug serial port: [upstream's guide](https://github.com/valinet/nbt-aacp/blob/main/docs/SSH-ACCESS-SERIAL.md).
 
 The root password is given in this forum thread (about the NBT Evo in the Toyota Supra):
 [SSH access guide (supramkv.com)](https://www.supramkv.com/threads/ssh-access-guide-supra-nbtevo-headunit.24190/).
@@ -63,7 +63,7 @@ Every file is written as `.tmp` first, read back, compared byte by byte and only
 is marked first and only named in the slot file once it is complete, so a lost connection never leaves a half
 version in use; the loader and the manifest are swapped in together. No other system file is changed. In memory only,
 gone at the next reboot: the loader's link `/fs/ram3/nbt-aa-slot` to the running slot; at every boot `boot.sh` links the CarPlay call library as the car's
-hands-free engine's `/opt/speech/lib/liba2i_client.so` (process manager link, docs/CARPLAY.md; only with "Maintain
+hands-free engine's `/opt/speech/lib/liba2i_client.so` (process manager link; only with "Maintain
 Bluetooth" ticked in iDrive's Advanced settings, unticked by default since 2026-12-03), and the service keeps
 its state in `/fs/ram3` and `/dev/shmem`. After **Uninstall**, reboot the head unit: the hands-free engine keeps the
 library loaded until then (it only passes the car's audio through while no CarPlay call runs).

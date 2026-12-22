@@ -3,10 +3,7 @@
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%20%2B%20GPL--3.0-blue)](#credits-and-license)
 
 CarPlay on the original BMW NBT, iDrive 4 (F-series, 2013–2016). Plug the phone into the car's USB port and it
-shows up on the iDrive screen, with sound through the car's speakers and the iDrive controller to drive it. Wireless
-works too, with a small adapter or bridge board.
-
-<img src="docs/images/carplay-on-nbt.jpg" width="700" alt="CarPlay on the BMW NBT screen">
+shows up on the iDrive screen, with sound through the car's speakers and the iDrive controller to drive it.
 
 [![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white)](#install)
 [![Usage](https://img.shields.io/badge/Usage-0969da?style=for-the-badge&logo=readme&logoColor=white)](#usage)
@@ -16,7 +13,7 @@ works too, with a small adapter or bridge board.
 
 A CarPlay-only fork of [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp), itself a fork of
 [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto). Android Auto was removed here. This fork
-publishes no releases yet: build it from source ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). The reports under
+publishes no releases yet: build it from source ([Building](#building)). The reports under
 [Compatibility](#compatibility) are about valinet's and JayJay3071's releases, not this code.
 
 ## Features
@@ -27,14 +24,13 @@ publishes no releases yet: build it from source ([docs/DEVELOPMENT.md](docs/DEVE
 | **Picture** | Full screen, up to 60 fps |
 | **iDrive controller** | Controls the phone. Hold <kbd>BACK</kbd> to switch to it, <kbd>MENU</kbd> to go back to iDrive |
 | **Steering wheel** | Skip and pause tracks |
-| **Instrument cluster** | Turn arrows and the distance from the phone's navigation, in the 6WB and the 6WA cluster; in the head-up display on some cars ([docs/CLUSTER-GUIDANCE.md](docs/CLUSTER-GUIDANCE.md)) |
+| **Instrument cluster** | Turn arrows and the distance from the phone's navigation, in the 6WB and the 6WA cluster; in the head-up display on some cars |
 | **Voice assistant** | Hold the voice button for Siri |
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
 | **Calls** | A call pauses the music and resumes it afterwards |
 | **Night mode** | Dark maps with the headlights on |
 | **Parking sensors** | Steps aside for the parking view and comes back after |
 | **Reconnecting** | Comes back by itself after unplugging the phone or restarting the car |
-| **Wireless** | With a small Radxa ZERO 3W ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md)) or Raspberry Pi 3 A+ ([setup](https://github.com/valinet/nbt-aacp/blob/kammelleon/nbt-carplay/tools/wireless-bridge/raspberry-pi-3a-plus/README.md)) board |
 
 ## Compatibility
 
@@ -113,14 +109,12 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
     instead: enter `31` in the installer's **Port** field.
 - [ ] **SSH root access to the NBT.** The stock unit doesn't allow it, so you need to unlock it once, for example with
   FeatureInstaller and a feature code (FC), or through the debug serial port
-  ([docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md)).
+  ([upstream's guide](https://github.com/valinet/nbt-aacp/blob/main/docs/SSH-ACCESS-SERIAL.md)).
 - [ ] **A good quality USB cable that carries data**, plugged into the NBT's own USB port.
-- [ ] **For wireless (optional):** a bridge board: the Radxa ZERO 3W ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md))
-  or a Raspberry Pi 3 A+ ([setup](https://github.com/valinet/nbt-aacp/blob/kammelleon/nbt-carplay/tools/wireless-bridge/raspberry-pi-3a-plus/README.md)).
 
 ### Steps
 
-1. **Build the installer** from this repository ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+1. **Build the installer** from this repository ([Building](#building)).
 2. **Connect the laptop** with the ENET cable and turn the ignition on.
    - Make sure the car's battery is well charged first; if it's low, don't start. The install usually takes a few
      minutes. A battery charger or power supply isn't required, but use one if you have it.
@@ -248,7 +242,7 @@ open CarPlay** is ticked in the [Settings](#settings).
 dirty port on the phone or not enough power. Use a good data cable straight into the NBT's USB port, without adapters.
 
 **No turn arrows in the instrument cluster.** With CarPlay, Apple Maps and Google Maps send them (both tried in a car);
-Waze doesn't. What each cluster and head-up display shows: [docs/CLUSTER-GUIDANCE.md](docs/CLUSTER-GUIDANCE.md). On a 6WB the head-up display doesn't get them yet. The plug-in asks the cluster at every start whether it's a 6WA or a 6WB; `/fs/ram3/nbt-cluster.log`
+Waze doesn't. A 6WA with a head-up display gets the arrow, distance and street in the HUD and nothing in the cluster; a file `hud-off` in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` turns that off. On a 6WB the head-up display doesn't get them yet. The plug-in asks the cluster at every start whether it's a 6WA or a 6WB; `/fs/ram3/nbt-cluster.log`
 says what it found (`[cluster] detected …`). If that's wrong for your car, decide it yourself over SSH and restart the
 head unit: `touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/cluster-6wa` (or `cluster-6wb`).
 
@@ -300,11 +294,9 @@ If the same error keeps coming back, click **Save diagnostic logs** and attach t
 
 ## Known limitations
 
-- Off-the-shelf wired-to-wireless CarPlay adapters do not work: they need a USB role switch the NBT cannot do
-  ([docs/WIRELESS.md](docs/WIRELESS.md)). Wireless CarPlay needs the bridge board instead.
+- Wired only: there is no wireless CarPlay.
 - CarPlay calls go through the car's own call audio without Bluetooth by default, and the <kbd>PHONE</kbd> key shows the
-  iPhone's recent calls in the instrument cluster ([docs/CARPLAY.md](docs/CARPLAY.md),
-  [docs/CLUSTER-LISTS.md](docs/CLUSTER-LISTS.md)). If calls don't work for you, tick **Always keep telephone connected
+  iPhone's recent calls in the instrument cluster. If calls don't work for you, tick **Always keep telephone connected
   via Bluetooth \*** in Advanced to keep them on Bluetooth (after a reboot).
 
 ## Reporting problems
@@ -314,31 +306,16 @@ Click **Save diagnostic logs** in the installer and attach the zip to a
 the phone. How a release works on your car as a whole goes to
 [Compatibility Reports](../../discussions/new?category=compatibility-reports).
 
-## Documentation
+## Building
 
-**Using it**
+[src/README.md](src/README.md) shows which program on the head unit comes from which source files;
+[CHANGELOG.md](CHANGELOG.md) what changed in each release upstream; [CONTRIBUTING.md](CONTRIBUTING.md) how to
+contribute.
 
-| | |
-|---|---|
-| [docs/CARPLAY.md](docs/CARPLAY.md) | Wired CarPlay on the NBT: USB, the Apple chip, iAP2, AirPlay |
-| [docs/WIRELESS.md](docs/WIRELESS.md) | Wireless adapters: what works, what doesn't and why |
-| [docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md) | Wireless CarPlay through the Radxa ZERO 3W bridge board |
-| [docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md) | Unlocking SSH through the debug serial port |
-| [docs/DECODER.md](docs/DECODER.md) | Picture, settings files, hardware decoding, trip computer box |
-| [docs/CLUSTER-GUIDANCE.md](docs/CLUSTER-GUIDANCE.md) | Turn-by-turn in the instrument cluster and the head-up display: what each one shows, options |
-| [docs/CLUSTER-LISTS.md](docs/CLUSTER-LISTS.md) | The instrument cluster's lists: calls, track, overlay menu |
-| [docs/FORK-CHANGES.md](docs/FORK-CHANGES.md) | Controller, steering wheel, audio sources, microphone, iDrive page |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
-
-**Working on it**
-
-| | |
-|---|---|
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | QNX 6.5 toolchain, building, working on the car |
-| [docs/WORKFLOW.md](docs/WORKFLOW.md) | Everyday build, install and debug commands |
-| [src/README.md](src/README.md) | Which program on the head unit comes from which source files |
-| [docs/CAR_INPUTS.md](docs/CAR_INPUTS.md) | Values the code still needs from the car, and how to collect them |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
+The build needs the QNX SDP 6.5.0 toolchain (in `C:\QNX650` or `local\QNX650\`), its license (installed, or
+`local\qnxconfig\`), the two HMI libraries `libAppFramework.A.so` and `libCoreFramework.A.so` copied from
+`/opt/hmi/lib` on your own head unit into `local\hmi-libs\`, and for `--install` the head unit's SSH password in
+`local\password.txt`.
 
 Everything builds with one command and the QNX SDP 6.5.0 toolchain: `python scripts/build_all.py` (add `--install` to
 put it on the car and reboot the head unit).

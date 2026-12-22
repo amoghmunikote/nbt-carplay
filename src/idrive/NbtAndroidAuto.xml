@@ -6,7 +6,7 @@
      2026-12-04 to 12-06): no entry either, but iDrive's ConnectedDrive row reopened our page (it reopens application 7's
      last screen). Emulator 2026-12-06 with CarSharing: start at boot and a long BACK open the page, ConnectedDrive opens
      its own screen, the main menu is unchanged. Car 2026-12-04 (application 7): after the parking screen iDrive came back
-     into our app by itself (docs/PARKING-RETURN.md); for application 16 that is still to be tried in the car. Under Multimedia (application 1) until 2026-12-04: there, after the parking screen, iDrive
+     into our app by itself; for application 16 that is still to be tried in the car. Under Multimedia (application 1) until 2026-12-04: there, after the parking screen, iDrive
      returned to the screen of the current audio source, which ours does not have, and stayed on the parking screen. Every id in this file
      is unique across actions, models, components, states and events (car 2026-11-12: a model with an action's id broke
      that action). Checkboxes are raActions with an raBoolModel, as in the NBT-AAD reference's NbtAad.xml; the plugin

@@ -4,7 +4,7 @@
  * media service and the HMI are never signalled.
  *
  * What it does, in a loop for as long as it runs:
- *   1. find exactly one iPhone (or the wireless CarPlay bridge board) on USB (find_phone)
+ *   1. find exactly one iPhone on USB (find_phone)
  *   2. make sure nbt_decoder runs: it decodes and shows the picture, and is kept across sessions
  *   3. run one nbt_carplay session, until the iPhone is unplugged or the session fails
  * nbt_knob (iDrive controller) and accessory_window (keeps the stock USB stack away from the phone) run for the whole
@@ -312,16 +312,12 @@ static void keep_reported(unsigned session)
 
 /* ---- phone detection --------------------------------------------------------------------------------------------- */
 
-/* Phone detection: an Apple device, or the wireless CarPlay bridge board (docs/WIRELESS-BRIDGE.md). Everything else on
- * USB is left alone. Exactly one is required. */
+/* Phone detection: an Apple device. Everything else on USB is left alone. Exactly one is required. */
 #define USB_VENDOR_APPLE 0x05ac
 #define PHONE_NONE 0
 #define PHONE_CARPLAY 1   /* an iPhone, CarPlay mode on: nbt_carplay takes it */
-#define PHONE_BRIDGE 2    /* the bridge board: nbt_carplay --wireless */
-#define USB_VENDOR_LINUX 0x1d6b /* the board's USB gadget 1d6b:0104 */
-#define BRIDGE_PRODUCT 0x0104
 
-/* CarPlay mode (2026-11-23, docs/CARPLAY.md): with nbt_carplay in the runtime directory, decoder mode and no
+/* CarPlay mode (2026-11-23): with nbt_carplay in the runtime directory, decoder mode and no
  * carplay.off; otherwise every device is left alone */
 static int g_carplay;
 
@@ -420,8 +416,7 @@ static int find_phone(int* bus, int* device)
                 continue;
             if (!ignored(u))
                 type = PHONE_CARPLAY;
-        } else if (u->v == USB_VENDOR_LINUX && u->p == BRIDGE_PRODUCT)
-            type = PHONE_BRIDGE;
+        }
         if (!type)
             continue;
         g_phone_present = 1;
@@ -596,7 +591,7 @@ static int decoder_ready(Child* ndec, char** ndargv, unsigned session)
  *   "right", a lasting override), DRIVE_SIDE_CAR ("left" / "right", written by whatever reads it from the car), else
  *   left with a log line.
  * CAR-INPUT(drive-side-source): where the car keeps its driving side is not known yet (vehicle order, coding, a MOST
- * or DSI property: docs/CAR_INPUTS.md), so nothing writes DRIVE_SIDE_CAR yet. The result goes to nbt_carplay as
+ * or DSI property), so nothing writes DRIVE_SIDE_CAR yet. The result goes to nbt_carplay as
  * NBT_DRIVE_SIDE (/info rightHandDrive); and to DRIVE_SIDE_FILE ("left" or "right", then "from=..."), where
  * nbt_decoder places its overlays clear of the dock. */
 #define DRIVE_SIDE_FILE "/fs/ram3/nbt-aa-drive-side"
@@ -923,8 +918,7 @@ int main(int argc, char** argv)
         long long began;
         ++session;
         report("starting_decoder", session);
-        step(type == PHONE_BRIDGE ? "Wireless: starting the picture decoder"
-                                  : "iPhone found: starting the picture decoder");
+        step("iPhone found: starting the picture decoder");
         if (!decoder_ready(&ndec, ndargv, session)) {
             report("connecting", session);
             sleep(2);
@@ -932,8 +926,6 @@ int main(int argc, char** argv)
         }
         snprintf(cpname, sizeof(cpname), "carplay-%u.log", session);
         args[na++] = "./nbt_carplay";
-        if (type == PHONE_BRIDGE)   /* waits for iPhones over the board, one session per run */
-            args[na++] = "--wireless";
         if (!dmode_sharp) {   /* split800 / decoder.800 */
             args[na++] = "--size";
             args[na++] = "800x480";
@@ -945,7 +937,7 @@ int main(int argc, char** argv)
         args[na] = 0;
         unlink("/fs/ram3/nbt-aa-media");
         drive_side();
-        step(type == PHONE_BRIDGE ? "Wireless: starting CarPlay" : "CarPlay: starting");   /* nbt_carplay goes on */
+        step("CarPlay: starting");   /* nbt_carplay goes on */
         carplay = spawn(args, 0, cpname);
         report("running", session);
         began = ms();
@@ -957,11 +949,6 @@ int main(int argc, char** argv)
         end(&carplay);
         unlink("/fs/ram3/nbt-aa-bt-off");   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
         unlink("/fs/ram3/nbt-aa-phonecall");
-        if (type == PHONE_BRIDGE) {
-            if (!stopping)
-                sleep(2);
-            continue;
-        }
         if (ms() - began >= 60000)
             carplay_failures = 0;
         else if (++carplay_failures >= 3) {

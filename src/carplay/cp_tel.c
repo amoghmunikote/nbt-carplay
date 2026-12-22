@@ -67,8 +67,8 @@ void tel_init(void)
     if ((e && !strcmp(e, "1")) || access(NAD16_FILE, F_OK) == 0)
         g_nad_rate = 16000;
     if (g_mode)
-        say("tel: Maintain Bluetooth off: CarPlay-only calls, the NAD links at %u Hz; telephony offered %s", g_nad_rate,
-            g_opt.wireless ? "as Opus (wireless), resampled" : "at that rate (wired)");
+        say("tel: Maintain Bluetooth off: CarPlay-only calls, the NAD links at %u Hz; telephony offered at that rate",
+            g_nad_rate);
 }
 
 int tel_mode(void)
@@ -476,11 +476,6 @@ static void ring_down(void)
 #define CALL_JB_MS 500u
 #define CALL_JB_START_MS 60u
 #define CALL_JB_TRIM_MS 200u
-/* wireless (Wi-Fi to the bridge board, then the iPhone): its packets come less evenly than over the cable. A guess, not
- * from the car: start at the iPhone's own audioLatencyMs (80 in its SETUP) plus margin, trim above 300 ms
- * (CAR-INPUT(jitter-values)) */
-#define CALL_JB_START_W_MS 100u
-#define CALL_JB_TRIM_W_MS 300u
 #define UPLINK_N 16384u       /* natp's uplink for the iPhone's microphone: 2 s at 8 kHz */
 
 static struct {
@@ -526,10 +521,9 @@ static void jb_put(int v)   /* g_call.m held */
     ++g_call.n;
 }
 
-/* the voice (S16 interleaved, `channels`, `rate`) into the jitter buffer at the NAD rate. Wired it comes at the NAD
- * rate already. Wireless it is Opus decoded at 48000 Hz (car log 2026-12-03): taking every sixth sample would fold
- * its 4..8 kHz into the band (a harsh voice), so from twice the NAD rate up each sample out is the mean of the ones it
- * stands for (a simple low-pass); below that, linear interpolation as before. */
+/* the voice (S16 interleaved, `channels`, `rate`) into the jitter buffer at the NAD rate. It comes at the NAD
+ * rate as offered; from twice the NAD rate up each sample out is the mean of the ones it stands for (a simple
+ * low-pass, or the upper band would fold into the voice), below that, linear interpolation. */
 void tel_call_pcm(const short* pcm, unsigned frames, unsigned channels, unsigned rate)
 {
     unsigned f;
@@ -1048,8 +1042,6 @@ static void* worker(void* arg)
 
 void tel_start(void)
 {
-    /* wired and wireless alike (car 2026-12-03: the user's CarPlay is wireless, through the bridge board, and was left
-     * out here, so its calls stayed in the media mix at the entertainment volume) */
     if (!g_mode || g_on)
         return;
     if (a2i_load(&g_a2i)) {
@@ -1064,8 +1056,8 @@ void tel_start(void)
         return;
     {
         const char* j = getenv("NBT_CALL_JITTER");   /* "start,trim" in ms: CAR-INPUT(jitter-values) */
-        const unsigned st0 = g_opt.wireless ? CALL_JB_START_W_MS : CALL_JB_START_MS;
-        const unsigned tr0 = g_opt.wireless ? CALL_JB_TRIM_W_MS : CALL_JB_TRIM_MS;
+        const unsigned st0 = CALL_JB_START_MS;
+        const unsigned tr0 = CALL_JB_TRIM_MS;
         unsigned st = st0, tr = tr0;
         if (j && sscanf(j, "%u,%u", &st, &tr) == 2 && st >= 8 && tr > st && tr < CALL_JB_MS)
             say("tel: jitter buffer start %u ms, trim above %u ms (NBT_CALL_JITTER)", st, tr);

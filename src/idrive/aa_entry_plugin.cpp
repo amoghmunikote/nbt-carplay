@@ -21,7 +21,7 @@
 //     (UDS 11 01 to the head unit's own diagnostic server).
 //   - "Logging" (Advanced, page 56, user 2026-12-07): persistent logging on / off and, in grey, what it has kept (below).
 // Hold states 13..20 are nested (see "hold states" below). Loop guard: at most 10 hold events per minute.
-// ABI as in experiments/png-pipeline/dynamic_image_plugin.cpp (vehicle-tested PluginApp ctor, addHandler(state,1,...) focus events, post()).
+// ABI as in the earlier image test plugin (vehicle-tested PluginApp ctor, addHandler(state,1,...) focus events, post()).
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
 // TextID(unsigned) = ID(id, 0x28) (libCoreFramework.A.so); focusEvent/parentId are known to this HmiMain3D.
 #include "nbt_image_abi.hpp"
@@ -136,7 +136,7 @@ const unsigned kHoldStatusModel=761, kHoldPadFirst=70;
 // running) and /fs/ram3/nbt-aa-step names a stage (not "ready"), label 1084 shows it in place of label 41, on two lines
 // (1084, 1085; words wrapped at kStepWidth characters, English only), with the same leading spaces. Otherwise label 41
 // shows the status as before and 1085 stays empty. native_service and nbt_carplay write the file
-// (docs/FORK-CHANGES.md); "ready" when the first picture arrived. kStepWidth: emulator 2026-12-07, a line of 34
+//; "ready" when the first picture arrived. kStepWidth: emulator 2026-12-07, a line of 34
 // characters lost its start (iDrive shows the end of a label too long for it), 31 did not; 30 leaves room for wide
 // letters.
 const unsigned kStatusLabel=41, kStepLabel=1084, kStepModel1=1086, kStepModel2=1087, kStepWidth=30, kHoldPad=30;
@@ -660,7 +660,7 @@ bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("contr
 // - "was CarPlay on screen": iDrive took the focus from our page ~0.9 s BEFORE PDCStatus became 1, so the hidden flag
 //   alone said no. Our page losing the focus with the picture shown less than 3 s before counts too.
 // - off with its button: iDrive returns to the application it saved when the parking screen opened (HmiMain3D,
-//   docs/PARKING-RETURN.md). As applicationType "Multimedia" that was application 1, whose return is the screen of the
+//   the parking analysis). As applicationType "Multimedia" that was application 1, whose return is the screen of the
 //   current audio source; ours (f6) has none, so iDrive stayed on its inactive parking screen, took no focus event of
 //   ours, and only a controller key got it off (until 2026-12-04: MENU from nbt_knob, then the hold; until 2026-11-28
 //   NAV). Since 2026-12-04 the plugin is applicationType "OnlineServices" (application 7, the ConnectedDrive menu, car
@@ -1356,7 +1356,7 @@ public:
     }
 };
 // Decoder mode at boot (car 2026-11-20): shown before about 34-40 s of uptime, nbt_decoder's window stalls for good
-// (docs/DECODER.md, Boot). Only nbt_knob's "start at boot" waited; NAV at 33.5 s brought the picture up at 34.6 s and
+// (boot timing). Only nbt_knob's "start at boot" waited; NAV at 33.5 s brought the picture up at 34.6 s and
 // iDrive's own screen stayed. Every show request now waits until decoder.showdelay (default 40) s of uptime: the request
 // file stays and is taken by the first poll after that.
 bool showTooEarly() {
@@ -2506,7 +2506,7 @@ static void oeHookActivateMacroApplication(void* self,int macroApp,bool open){
             plog(msg,0);
         }
         // the park display can open before CDS says R (car 2026-12-13: 0.37 s): the picture goes now, not with the gear,
-        // so the camera's picture never starts under ours (pdc_state.hpp, docs/DECODER.md "Reverse and the head unit
+        // so the camera's picture never starts under ours (pdc_state.hpp, see "Reverse and the head unit
         // reset"); PDCStatus 1 from the car follows and changes nothing more
         if(parkDisplayOpening(macroApp,open)){
             if(!g_pdcActive)pdcFile(1);

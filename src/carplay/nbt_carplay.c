@@ -1,5 +1,5 @@
 /* nbt_carplay: wired CarPlay on the NBT, one iPhone session (started by native_service when an iPhone is plugged in;
- * docs/CARPLAY.md).
+ * 
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
@@ -13,16 +13,7 @@
  *   audio, microphone     the car's audio manager (cp_audio.c, cp_mic.c)
  *   keys                  nbt_knob's key lines -> knob / media HID, Siri (cp_input.c)
  *
- * Wireless (--wireless, docs/WIRELESS-BRIDGE.md): the bridge board (USB gadget 1d6b:0104) instead of the iPhone.
- * Its NCM function carries our lwIP link, bridged on the board to its Wi-Fi access point; the board's relay connects
- * to our port 7100, tells us its Bluetooth and Wi-Fi (text lines), gets what it publishes over mDNS for us, then
- * relays the iPhone's iAP2 RFCOMM bytes ("iap2 <address>" line, then raw). iAP2 runs over that (cp_iap2.c, Bluetooth
- * link), the iPhone joins the Wi-Fi and comes to the AirPlay receiver, and moves iAP2 into the AirPlay tunnel. One
- * phone session per run: it ends when the AirPlay session ends, when the relay ends before the iPhone came, or when
- * the screen stream is silent for 10 s (the iPhone went out of range: its connections just go quiet); native_service
- * starts the next run and the board reconnects when the iPhone is back.
- *
- * usage: nbt_carplay [--wireless] [--stop-after usb|iap2|net|airplay|video [--seconds N]] [--pcap FILE] [--dump FILE]
+ * usage: nbt_carplay [--stop-after usb|iap2|net|airplay|video [--seconds N]] [--pcap FILE] [--dump FILE]
  *                    [--audio-dump DIR] [--no-audio] [--no-mic] [--fps N] [--knob-invert] [--state DIR]
  *                    [--fifo PATH|none] [--input PATH]
  *   --stop-after   end N seconds (default 15) after that step worked: usb = configuration and pipes, iap2 =
@@ -53,7 +44,6 @@ struct cp_options g_opt;
 volatile int g_stop;
 
 static volatile long long g_reached_at;
-static volatile int g_relay_up;   /* wireless: the board's relay is connected (an end of the AirPlay session ends us) */
 
 void cp_reached(int step)
 {
@@ -65,8 +55,6 @@ void cp_reached(int step)
 
 static void* watch(void* arg)
 {
-    long long idle_since = 0;
-    int seen = 0;
     (void)arg;
     while (!g_stop) {
         if (g_reached_at && ms_now() - g_reached_at >= g_opt.seconds * 1000LL) {
@@ -77,22 +65,6 @@ static void* watch(void* arg)
             g_stop = 1;
         airplay_night_poll();
         audio_gain_poll();
-        if (g_opt.wireless && g_relay_up && airplay_active() && screen_last_message() &&
-            ms_now() - screen_last_message() > 10000) {   /* over Wi-Fi a vanished iPhone closes nothing */
-            say("nbt_carplay: nothing from the iPhone for 10 s (out of range?): session over");
-            g_stop = 1;
-        }
-        if (g_opt.wireless && g_relay_up) {   /* the session is over 5 s after all AirPlay connections ended */
-            if (airplay_open() || airplay_active()) {
-                seen = 1;
-                idle_since = 0;
-            } else if (seen && !idle_since)
-                idle_since = ms_now();
-            else if (seen && ms_now() - idle_since > 5000) {
-                say("nbt_carplay: the AirPlay session is over");
-                g_stop = 1;
-            }
-        }
         sleep_ms(50);
     }
     return 0;
@@ -173,190 +145,6 @@ static void* ncm_notify(void* arg)
     return 0;
 }
 
-/* ---- wireless: the bridge board's relay ---- */
-
-#define RELAY_PORT 7100
-
-static struct {
-    int s;
-    unsigned char pre[4096];   /* read past the text lines */
-    unsigned pren;
-} g_relay = {-1, {0}, 0};
-
-static int relay_write(void* ctx, const unsigned char* b, unsigned n)
-{
-    (void)ctx;
-    return net_send(g_relay.s, b, (int)n) ? -1 : 0;
-}
-
-static int relay_read(void* ctx, unsigned char* b, unsigned n, unsigned ms)
-{
-    int r;
-    (void)ctx;
-    if (g_relay.pren) {
-        r = (int)(g_relay.pren < n ? g_relay.pren : n);
-        memcpy(b, g_relay.pre, (unsigned)r);
-        memmove(g_relay.pre, g_relay.pre + r, g_relay.pren - (unsigned)r);
-        g_relay.pren -= (unsigned)r;
-        return r;
-    }
-    r = net_recv(g_relay.s, b, (int)n, (int)ms);
-    return r == -2 ? 0 : r <= 0 ? -1 : r;
-}
-
-static const struct iap2_io RELAY_IO = {relay_write, relay_read, 0};
-
-/* one text line from the relay, without its end; timeout_ms < 0: no limit. -1 = ended, too long, timed out */
-static int relay_line(char* out, unsigned size, int timeout_ms)
-{
-    const long long until = ms_now() + timeout_ms;
-    for (;;) {
-        const unsigned char* nl = (const unsigned char*)memchr(g_relay.pre, '\n', g_relay.pren);
-        int r;
-        if (nl) {
-            unsigned k = (unsigned)(nl - g_relay.pre);
-            if (k >= size)
-                return -1;
-            memcpy(out, g_relay.pre, k);
-            out[k] = 0;
-            if (k && out[k - 1] == '\r')
-                out[k - 1] = 0;
-            memmove(g_relay.pre, nl + 1, g_relay.pren - k - 1);
-            g_relay.pren -= k + 1;
-            return 0;
-        }
-        if (g_relay.pren == sizeof(g_relay.pre) || g_stop || usb_gone() || (timeout_ms >= 0 && ms_now() > until))
-            return -1;
-        r = net_recv(g_relay.s, g_relay.pre + g_relay.pren, (int)(sizeof(g_relay.pre) - g_relay.pren), 1000);
-        if (r == -2)
-            continue;
-        if (r <= 0)
-            return -1;
-        g_relay.pren += (unsigned)r;
-    }
-}
-
-static int relay_printf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
-static int relay_printf(const char* fmt, ...)
-{
-    char b[512];
-    va_list a;
-    int n;
-    va_start(a, fmt);
-    n = vsnprintf(b, sizeof(b), fmt, a);
-    va_end(a);
-    return n < 0 || n >= (int)sizeof(b) ? -1 : net_send(g_relay.s, b, n);
-}
-
-static int parse_mac(const char* s, unsigned char m[6])
-{
-    unsigned v[6], i;
-    if (sscanf(s, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != 6)
-        return -1;
-    for (i = 0; i < 6; ++i)
-        m[i] = (unsigned char)v[i];
-    return 0;
-}
-
-/* the relay's connection, its lines (bt, bssid, ssid, psk, channel, security, end), ours (what the board publishes
- * over mDNS: deviceid, features, pk, pi, srcvers, model, name, address, port, end), its "iap2" line, then iAP2 over
- * Bluetooth; afterwards (the iPhone moved to Wi-Fi) until the AirPlay session is over. 0 = an AirPlay session was. */
-static int wireless(struct iap2_carplay* cp)
-{
-    static char ssid[64], psk[80], line[256];
-    unsigned char bt[6], check[6];
-    struct net_addr peer;
-    char text[80];
-    int ls, c = -1, have_bt = 0;
-    long long until;
-    unsigned short bound = 0;
-    const unsigned long long f = airplay_features();
-    ls = net_tcp_listen(RELAY_PORT, &bound);
-    if (ls < 0) {
-        say("wireless: port %u not available", RELAY_PORT);
-        return 1;
-    }
-    say("wireless: waiting for the bridge board's relay on port %u", bound);
-    cp_step(STEP_BOARD, "Wireless: waiting for the bridge board");
-    while (!g_stop && !usb_gone()) {
-        c = net_accept(ls, &peer, 1000);
-        if (c >= 0)
-            break;
-        if (c == -1)
-            sleep_ms(500);
-    }
-    net_close(ls);
-    if (c < 0)
-        return 1;
-    g_relay.s = c;
-    say("wireless: relay from %s", net_text(&peer, text, sizeof(text)));
-    if (relay_line(line, sizeof(line), 10000) || strncmp(line, "nbt-bridge 1", 12)) {
-        say("wireless: not the relay");
-        return 1;
-    }
-    cp->channel = 36;
-    cp->security = 2;
-    while (!relay_line(line, sizeof(line), 10000) && strcmp(line, "end")) {
-        const char* v = strchr(line, ' ');
-        if (!v)
-            continue;
-        ++v;
-        if (!strncmp(line, "bt ", 3) && !parse_mac(v, bt)) {
-            have_bt = 1;
-            snprintf(g_opt.bt_id, sizeof(g_opt.bt_id), "%s", v);
-        } else if (!strncmp(line, "bssid ", 6) && !parse_mac(v, check))
-            snprintf(g_opt.device_id, sizeof(g_opt.device_id), "%s", v);
-        else if (!strncmp(line, "ssid ", 5))
-            snprintf(ssid, sizeof(ssid), "%s", v);
-        else if (!strncmp(line, "psk ", 4))
-            snprintf(psk, sizeof(psk), "%s", v);
-        else if (!strncmp(line, "channel ", 8))
-            cp->channel = (unsigned)atoi(v);
-        else if (!strncmp(line, "security ", 9))
-            cp->security = (unsigned)atoi(v);
-    }
-    if (strcmp(line, "end") || !have_bt || !ssid[0] || !g_opt.device_id[0]) {
-        say("wireless: the relay's lines are incomplete");
-        return 1;
-    }
-    memcpy(cp->bt_mac, bt, 6);
-    cp->wireless = 1;
-    cp->ssid = ssid;
-    cp->passphrase = psk;
-    cp->mac = g_opt.device_id;
-    airplay_wireless(cp);
-    cp_step(STEP_BOARD_READY, "Wireless: bridge board ready (Wi-Fi \"%s\")", ssid);
-    cp_step(STEP_WAIT_PHONE, "Wireless: waiting for the iPhone over Bluetooth");
-    say("wireless: board Bluetooth %s, Wi-Fi \"%s\" (%s), channel %u", g_opt.bt_id, ssid, g_opt.device_id,
-        cp->channel);
-    if (relay_printf("deviceid %s\nfeatures 0x%x,0x%x\npk %s\npi %s\nsrcvers %s\nmodel NBT\nname BMW NBT\n"
-                     "address %s\nport %u\nend\n",
-                     g_opt.device_id, (unsigned)(f & 0xffffffffu), (unsigned)(f >> 32), cp->public_key,
-                     airplay_pairing_id(), cp->source_version, cp->address, cp->port))
-        return 1;
-    g_relay_up = 1;
-    do {
-        if (relay_line(line, sizeof(line), -1)) {
-            say("wireless: the relay ended before an iPhone came");
-            return 1;
-        }
-    } while (strncmp(line, "iap2", 4));
-    say("wireless: iPhone %s over Bluetooth", line + 4);
-    cp_step(STEP_PHONE_BT, "Wireless: iPhone on Bluetooth");
-    if (iap2_run(&RELAY_IO, cp, IAP2_BLUETOOTH) && !airplay_sessions())
-        return 1;
-    until = ms_now() + 30000;   /* the iPhone on its way over Wi-Fi */
-    while (!g_stop && !usb_gone() && !airplay_sessions() && ms_now() < until)
-        sleep_ms(200);
-    if (!airplay_sessions()) {
-        say("wireless: the iPhone did not come over Wi-Fi");
-        return 1;
-    }
-    while (!g_stop && !usb_gone())   /* watch() ends us after the AirPlay session */
-        sleep_ms(200);
-    return 0;
-}
-
 static int carkit_write(void* ctx, const unsigned char* b, unsigned n)
 {
     return stream_write((struct stream*)ctx, b, n);
@@ -369,7 +157,7 @@ static int carkit_read(void* ctx, unsigned char* b, unsigned n, unsigned ms)
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: nbt_carplay [--wireless] [--stop-after usb|iap2|net|airplay|video [--seconds N]] [--pcap FILE] "
+    fprintf(stderr, "usage: nbt_carplay [--stop-after usb|iap2|net|airplay|video [--seconds N]] [--pcap FILE] "
                     "[--dump FILE] [--audio-dump DIR] [--no-audio] [--no-mic] [--size WxH] [--fps N] [--knob-invert] "
                     "[--state DIR] [--fifo PATH|none] [--input PATH]\n");
     return 2;
@@ -451,8 +239,6 @@ int main(int argc, char** argv)
             g_opt.mic = 0;
         else if (!strcmp(a, "--knob-invert"))
             g_opt.knob_invert = 1;
-        else if (!strcmp(a, "--wireless"))
-            g_opt.wireless = 1;
         else
             return usage();
     }
@@ -465,16 +251,16 @@ int main(int argc, char** argv)
     signal(SIGTERM, stopped);
     signal(SIGINT, stopped);
     signal(SIGPIPE, SIG_IGN);
-    say("nbt_carplay: %dx%d (view %dx%d, %dx%d mm) at %d fps, state in %s%s%s%s", g_opt.width, g_opt.height,
+    say("nbt_carplay: %dx%d (view %dx%d, %dx%d mm) at %d fps, state in %s%s%s", g_opt.width, g_opt.height,
         g_opt.width, g_opt.view_height, g_opt.width_mm, g_opt.height_mm, g_opt.fps, g_opt.state_dir,
-        g_opt.wireless ? ", wireless" : "", g_opt.stop_after ? ", stop after " : "",
+        g_opt.stop_after ? ", stop after " : "",
         g_opt.stop_after ? steps[g_opt.stop_after] : "");
-    tel_init();   /* "Maintain Bluetooth" unticked: the CarPlay-only call mode (cp_tel.c); after the options (--wireless) */
+    tel_init();   /* "Maintain Bluetooth" unticked: the CarPlay-only call mode (cp_tel.c); after the options */
     if (cp_random_init() || psa_crypto_init() != PSA_SUCCESS) {
         say("nbt_carplay: no random numbers");
         return 1;
     }
-    cp_step(STEP_CHIP, g_opt.wireless ? "CarPlay: checking the authentication chip" : "CarPlay: starting");
+    cp_step(STEP_CHIP, "CarPlay: starting");
     if (acp_open()) {
         say("nbt_carplay: the authentication chip does not answer");
         return 1;
@@ -482,8 +268,7 @@ int main(int argc, char** argv)
     airplay_identity();
     if (pthread_create(&t, 0, watch, 0))
         return 1;
-    cp_step(STEP_USB, g_opt.wireless ? "Wireless: connecting to the bridge board"
-                                     : "CarPlay: waiting for the iPhone on USB");
+    cp_step(STEP_USB, "CarPlay: waiting for the iPhone on USB");
     if (usb_open(&g_usb, 60))
         return 1;
     if (g_opt.pcap)
@@ -510,16 +295,11 @@ int main(int argc, char** argv)
     cp.source_version = SOURCE_VERSION;
     cp.ncm_interface = g_usb.ncm_ctrl;
     r = -1;
-    if (!g_opt.wireless)
-        cp_step(STEP_PAIRING, "CarPlay: connecting to the iPhone");   /* the question itself: cp_lockdown.c */
-    if (g_opt.wireless) {
-        r = g_stop ? 1 : wireless(&cp);
-        g_stop = 1;
-        net_close(g_relay.s);
-    } else if (!g_stop && !carkit_connect(&g_usb, &carkit)) {
+    cp_step(STEP_PAIRING, "CarPlay: connecting to the iPhone");   /* the question itself: cp_lockdown.c */
+    if (!g_stop && !carkit_connect(&g_usb, &carkit)) {
         struct iap2_io io = {carkit_write, carkit_read, 0};
         io.ctx = carkit;
-        r = iap2_run(&io, &cp, IAP2_WIRED);
+        r = iap2_run(&io, &cp);
     }
     g_stop = 1;
     carkit_close();

@@ -1,5 +1,5 @@
 # One job on a GitHub-hosted Windows runner, as on a PC: builds every program of the package on each push with
-# scripts/build_all.py (the QNX SDP 6.5.0 Windows toolchain) and uploads them as an artifact (docs/DEVELOPMENT.md,
+# scripts/build_all.py (the QNX SDP 6.5.0 Windows toolchain) and uploads them as an artifact (README.md,
 # "Building on GitHub"). On the default branch it also publishes a release: the Windows installer (.exe, double-click)
 # and the Python installer with its payload (ZIP), no sources (GitHub adds its source archives itself), described by the
 # commits since the previous release.
@@ -19,7 +19,6 @@ on:
   push:
     paths:
       - '**'
-      - '!docs/**'
       - '!**/*.md'
       - '!.github/DISCUSSION_TEMPLATE/**'
       - '!.github/ISSUE_TEMPLATE/**'

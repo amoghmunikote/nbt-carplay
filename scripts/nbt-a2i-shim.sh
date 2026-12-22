@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Valentin Radu
 #
-# CarPlay calls in the car's own call audio: libnbt_a2i_shim.so in the hands-free engine natp (docs/CARPLAY.md).
+# CarPlay calls in the car's own call audio: libnbt_a2i_shim.so in the hands-free engine natp.
 # boot.sh links it at every boot before natp starts, unless "Maintain Bluetooth" is unticked in iDrive's Advanced page
 # (no maintain-bt-on, the default: the CarPlay-only call mode, no shim; /fs/ram3/nbt-cp-bt-mode says which mode this boot has).
 # In the running slot's folder (2026-12-06), which /fs/ram3/nbt-aa-slot links to:

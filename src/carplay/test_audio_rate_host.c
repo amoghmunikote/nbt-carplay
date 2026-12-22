@@ -50,11 +50,6 @@ struct bp* bp_int(long long v) { (void)v; return 0; }
 struct bp* bp_set(struct bp* dict, const char* key, struct bp* v) { (void)dict; (void)key; return v; }
 struct bp* bp_uint(unsigned long long v) { (void)v; return 0; }
 const char* codec_name(int codec) { (void)codec; return "?"; }
-int decoder_channels(const struct decoder* d) { (void)d; return 2; }
-void decoder_close(struct decoder* d) { (void)d; }
-struct decoder* decoder_open(int codec, int rate, int channels) { (void)codec; (void)rate; (void)channels; return 0; }
-int decoder_rate(const struct decoder* d) { (void)d; return 0; }
-int decoder_run(struct decoder* d, const unsigned char* in, unsigned n, short* out, unsigned max) { (void)d; (void)in; (void)n; (void)out; (void)max; return 0; }
 void tel_call_pcm(const short* pcm, unsigned frames, unsigned channels, unsigned rate) { (void)pcm; (void)frames; (void)channels; (void)rate; }
 void tel_ring_pcm(const short* pcm, unsigned frames, unsigned channels, unsigned rate) { (void)pcm; (void)frames; (void)channels; (void)rate; }
 int tel_route(const char* audio_type) { (void)audio_type; return 0; }

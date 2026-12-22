@@ -1,4 +1,4 @@
-/* nbt_carplay: wired CarPlay on the NBT. Common declarations of its parts (docs/CARPLAY.md).
+/* nbt_carplay: wired CarPlay on the NBT. Common declarations of its parts.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
@@ -15,12 +15,11 @@ void hexdump(const char* what, const void* b, unsigned n);
 
 /* The session's stage for the CarPlay page (2026-12-07): one line in /fs/ram3/nbt-aa-step (native_service
  * removes it when the session is over), "ready" once the first picture arrived (the page shows "Device connected").
- * Only forward: a step of a lower rank than the last one is not written (iAP2 runs again in the AirPlay tunnel).
- * The wired texts (2026-12-09) are worded for the driver and only name stages that last long enough to be read (car
+ * Only forward: a step of a lower rank than the last one is not written.
+ * The texts (2026-12-09) are worded for the driver and only name stages that last long enough to be read (car
  * logs of 2026-12-08: the link 0.1 s, the iPhone's connection 0.1 s; RECORD came before the screen stream in 4 of 4
- * sessions, so the screen's stage was never written); the wireless texts are as they were. */
-enum { STEP_CHIP = 1, STEP_USB, STEP_USB_MODE, STEP_BOARD, STEP_BOARD_READY, STEP_WAIT_PHONE, STEP_PHONE_BT,
-       STEP_PAIRING, STEP_TRUST, STEP_LINK, STEP_IDENTIFY, STEP_AUTH, STEP_START, STEP_WIFI, STEP_NETWORK,
+ * sessions, so the screen's stage was never written). */
+enum { STEP_CHIP = 1, STEP_USB, STEP_USB_MODE, STEP_PAIRING, STEP_TRUST, STEP_LINK, STEP_IDENTIFY, STEP_AUTH, STEP_START, STEP_WIFI, STEP_NETWORK,
        STEP_AIRPLAY_PAIR, STEP_SCREEN, STEP_PICTURE, STEP_READY };
 void cp_step(int rank, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 long long ms_now(void);
@@ -70,9 +69,8 @@ struct cp_options {
     const char* media_out, *prompt_out;   /* A2I inputs: media, prompts (0 = none) */
     unsigned aux_source;               /* the car's main source of our media input (f6) */
     int knob_invert;
-    int wireless;                      /* --wireless: the iPhone over the bridge board (docs/WIRELESS-BRIDGE.md) */
     int pause_hidden;                  /* NBT_AA_BG_FOCUS=1: no frames to the decoder while the page is not on screen */
-    char device_id[18], bt_id[18];     /* AirPlay deviceID and bluetoothIDs (wireless: the board's Wi-Fi / BT) */
+    char device_id[18], bt_id[18];     /* AirPlay deviceID and bluetoothIDs */
     int right_hand_drive;              /* /info rightHandDrive: NBT_DRIVE_SIDE=right (native_service, the car's side) */
     int rounded;                       /* "Prefer rounded corners" (carplay.rounded in the package): else square ones */
 };
@@ -116,7 +114,7 @@ const char* ncm_address(void);                           /* our link-local IPv6 
 void ncm_counts(unsigned long long* in, unsigned long long* out);   /* frames */
 void ncm_pcap(const char* path);
 
-/* ---- cp_iap2.c: iAP2 (wired: the carkit service; wireless: Bluetooth through the board, then the AirPlay tunnel) ---- */
+/* ---- cp_iap2.c: iAP2 (over the carkit service) ---- */
 
 struct iap2_carplay {
     const char* address;     /* our IPv6 address on the NCM link */
@@ -125,11 +123,6 @@ struct iap2_carplay {
     const char* public_key;  /* hex Ed25519 */
     const char* source_version;
     unsigned ncm_interface;  /* the NCM control interface (USB host transport component) */
-    /* wireless */
-    int wireless;
-    unsigned char bt_mac[6];         /* the board's Bluetooth address (Bluetooth transport component) */
-    const char *ssid, *passphrase;   /* the board's access point */
-    unsigned channel, security;      /* security as in 5703: 2 = WPA/WPA2 */
 };
 
 /* the bytes of one link: write 0 / -1; read: bytes, 0 = nothing within ms, -1 = ended */
@@ -138,8 +131,7 @@ struct iap2_io {
     int (*read)(void* ctx, unsigned char* b, unsigned n, unsigned ms);
     void* ctx;
 };
-enum { IAP2_WIRED, IAP2_BLUETOOTH, IAP2_TUNNEL };
-int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode);   /* until the link ends;
+int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp);   /* until the link ends;
                                                                                  0 = authenticated */
 int usb_gone(void);                                              /* cp_usb.c: the iPhone was unplugged */
 
@@ -156,12 +148,6 @@ void airplay_night_poll(void);                       /* the iPhone's night mode,
 void audio_gain_poll(void);                          /* "Audio gain", live RAM / flash poll (cp_audio.c) */
 void airplay_key_frame(void);
 int airplay_connected(void);            /* the event channel is up */
-int airplay_sessions(void);             /* sessions (control connections) so far */
-int airplay_open(void);                 /* control connections currently open */
-int airplay_active(void);               /* a verified session is open */
-const char* airplay_pairing_id(void);
-unsigned long long airplay_features(void);
-void airplay_wireless(const struct iap2_carplay* cp);   /* wireless: the iAP2 tunnel (stream 130) runs iAP2 with cp */
 
 #define HID_KNOB 0x2a2a2a2bu
 #define HID_MEDIA 0x2a2a2a2cu
@@ -174,8 +160,6 @@ extern volatile int g_call_status;
 
 int screen_open(const unsigned char key[32], unsigned short* port);
 void screen_close(void);
-long long screen_last_message(void);   /* ms_now() of the iPhone's last screen message (one comes every second), 0 =
-                                          no screen connection */
 
 /* ---- cp_audio.c / cp_mic.c ---- */
 
@@ -186,8 +170,8 @@ int audio_stream_open(int type, const char* audio_type, unsigned long long forma
 void audio_stream_close(int type);   /* -1: all */
 struct bp;
 void audio_feedback(struct bp* streams, unsigned long long ntp);
-/* cp_codec.c: format bits, decoders (AAC-LC, Opus), the Opus encoder for the microphone */
-enum { CODEC_NONE, CODEC_LPCM, CODEC_AAC_LC, CODEC_OPUS };
+/* cp_codec.c: the audio format bits */
+enum { CODEC_NONE, CODEC_LPCM };
 int audio_format(unsigned long long format, int* codec, int* rate, int* channels);   /* 0 = taken */
 const char* codec_name(int codec);
 extern volatile int audio_playing;   /* the iPhone's playback state (iAP2 NowPlaying): 1 playing */
@@ -195,22 +179,6 @@ extern volatile long long audio_key_ms;   /* the last media key from nbt_knob (c
 void audio_set_playing(int playing); /* cp_iap2.c, from NowPlaying */
 void audio_call_state(int on);        /* cp_iap2.c: the iPhone has a call (1) / none (0) */
 void input_media_key(unsigned code);  /* cp_input.c: the media HID now (1 play, 2 pause) */
-void audio_media_pause(void);        /* a pause key: queued media dropped, arriving media ignored until playing again */
-void audio_media_resume(void);       /* a play key: media taken again at once */
-void audio_main_audio_active(void);  /* cp_airplay.c: modesChanged gave MainAudio to the iPhone */
-void audio_media_skip(void);         /* next / previous while playing: queued media dropped, arriving media ignored
-                                        for the iPhone's audio lead (1 s, or /fs/ram3/nbt-cp-skip-ms) */
-void audio_track_changed(void);      /* cp_iap2.c: NowPlaying reports another track */
-struct decoder;
-struct decoder* decoder_open(int codec, int rate, int channels);
-int decoder_rate(const struct decoder* d);       /* of the output */
-int decoder_channels(const struct decoder* d);
-int decoder_run(struct decoder* d, const unsigned char* in, unsigned n, short* out, unsigned max_frames);   /* frames */
-void decoder_close(struct decoder* d);
-struct encoder;
-struct encoder* encoder_open(int rate, int channels);
-int encoder_run(struct encoder* e, const short* pcm, unsigned frames, unsigned char* out, unsigned max);   /* bytes */
-void encoder_close(struct encoder* e);
 void mic_start(const struct net_addr* to, const unsigned char key[32], int codec, int rate, int channels,
                int payload_type, int frames_per_packet, int call);   /* call: audioType telephony */
 void mic_stop(void);

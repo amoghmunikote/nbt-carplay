@@ -137,7 +137,6 @@ body:
       label: Connection
       options:
         - USB cable
-        - Wireless
     validations:
       required: true
 

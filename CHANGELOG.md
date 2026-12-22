@@ -75,7 +75,7 @@ Settings > About shows it for each slot.
   (the installer's Gateway field and Search button are gone). Not car-tested yet.
 - **Decoder mode (default):** the picture decoded with FFmpeg and shown through the car's own video path; no more lag
   when the USB sound runs, up to 60 pictures/s. Used whenever `nbt_decoder` is installed (`decoder.off` = the old path); see
-  [docs/DECODER.md](docs/DECODER.md).
+  [docs/DECODER.md](https://github.com/valinet/nbt-aacp/blob/main/docs/DECODER.md).
 - **Parking assistant:** while it is on, Android Auto stays out of the way; when it closes, Android Auto comes back
   (NAV), also right after boot before the controller has been touched.
 - **Decoder:** each picture is shown as soon as it has arrived, not when the next one comes (the knob reacted late in
@@ -94,7 +94,7 @@ Settings > About shows it for each slot.
 
 ## 2026.11.17 (fork valinet/nbt-android-auto)
 
-Tested on a BMW F30 with NBT. Technical details: [docs/FORK-CHANGES.md](docs/FORK-CHANGES.md).
+Tested on a BMW F30 with NBT. Technical details: [docs/FORK-CHANGES.md](https://github.com/valinet/nbt-aacp/blob/main/docs/FORK-CHANGES.md).
 
 - **Bluetooth / AUX audio fixed:** after Android Auto had run, other sources no longer stay silent until an HMI reboot
   (the decoder switched off io-nme's audio for everyone).
@@ -114,7 +114,7 @@ Tested on a BMW F30 with NBT. Technical details: [docs/FORK-CHANGES.md](docs/FOR
 - **Restart system** button and `scripts/nbt_reset.py` (reboot from a laptop).
 - One hold screen instead of 8; USB reads wait 8 s instead of 2 s; Bluetooth audio keeps working while Android Auto
   runs.
-- Docs: [docs/WORKFLOW.md](docs/WORKFLOW.md) (commands), [docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md) (free
+- Docs: [docs/WORKFLOW.md](https://github.com/valinet/nbt-aacp/blob/main/docs/WORKFLOW.md) (commands), [docs/SSH-ACCESS-SERIAL.md](https://github.com/valinet/nbt-aacp/blob/main/docs/SSH-ACCESS-SERIAL.md) (free
   SSH unlock over the debug serial port).
 
 ## 2026.11.10.2

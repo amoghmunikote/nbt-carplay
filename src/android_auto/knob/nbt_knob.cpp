@@ -686,8 +686,8 @@ uint8_t g_btOffAddr[6];
 bool g_btOn = false;                  // Audio on is still to be done for g_btOnAddr
 // The CarPlay-only call mode, Audio left off at the start (car 2026-12-04): the previous drive ended during CarPlay,
 // so kBtRestore was still there, and at the start the iPhone was given back to the car's Bluetooth at once (Audio on,
-// then BTDConnectAs) while wireless CarPlay was still coming up (it waits for the bridge board). The iPhone then
-// refused the board's iAP2 channel over and over (RFCOMM connection refused, the board's log), and CarPlay only
+// then BTDConnectAs) while CarPlay was still coming up. The iPhone then
+// refused CarPlay's channel over and over, and CarPlay only
 // came back after another NBT restart, when the leftover was gone. So at such a start Audio on waits: a CarPlay
 // session that comes keeps it off as before and gives it back when it ends; none within 1 min (user 2026-12-04: the
 // board is expected to be up by then): given back then,
@@ -722,7 +722,7 @@ bool g_btDiscDone = false;
 // The car's own Bluetooth address (54/00 fkt 201 BD_Address, a property of 204C: HmiMain3D's Bluetooth proxy registers
 // CBD_Address there, read 2026-12-03), "Maintain Bluetooth" unticked only: written to kBtOwn for nbt_carplay, which
 // adds it to /info's bluetoothIDs. Car 2026-12-03: the iPhone stayed connected to the car's Bluetooth; it only knew
-// the bridge board's address as this CarPlay car's, so to the iPhone the car's own Bluetooth was another device.
+// the CarPlay link's address as this CarPlay car's, so to the iPhone the car's own Bluetooth was another device.
 const char* const kBtOwn = "/fs/ram3/nbt-bt-own-addr";
 // the same, kept in the package (car 2026-12-03: some boots the iPhone left the car's Bluetooth, some not; CarPlay's
 // /info can come before 204C answers, so the address is kept from the first answer on and boot.sh-independent:
@@ -1413,7 +1413,7 @@ void siriMicIfNeeded() {
 }
 
 // --- the CarPlay-only call mode: the car's own ring / call connections (2026-12-03, not car-tested) ---
-// "Maintain Bluetooth" unticked (g_telMode): nbt_carplay plays the iPhone's calls the car's own way (docs/CARPLAY.md),
+// "Maintain Bluetooth" unticked (g_telMode): nbt_carplay plays the iPhone's calls the car's own way,
 // after the knowledge base shared with us (its sections 3, 4 and 7, car-proven there). nbt_carplay opens the streams;
 // the audio manager's focus (and, for the call, natp's scenario) is ours to ask for, over DSI:
 //   DMMAudioManagement / AudioManagement 1.0; every request's payload the pair {u32 source, u32 sink} (little endian):

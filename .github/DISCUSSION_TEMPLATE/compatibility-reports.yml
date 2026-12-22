@@ -77,7 +77,6 @@ body:
       multiple: true
       options:
         - USB cable
-        - Wireless
     validations:
       required: true
 

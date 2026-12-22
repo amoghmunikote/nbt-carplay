@@ -41,7 +41,7 @@ The emulator plays the car's parts our programs talk to (user 2026-12-06: emulat
     every 2 s as native_service does (the plugin takes the file only while it is fresh);
   - the session's stages: /fs/ram3/nbt-aa-step as native_service and nbt_carplay write it while the
     session is set up (EMULATED_STEPS, one every STEP_PACE seconds from 36 s after the HMI start, then "ready"), so the
-    page shows them before "Device connected"; NBT_EMULATOR_STEPS=carplay|wireless|all|none chooses the list
+    page shows them before "Device connected"; NBT_EMULATOR_STEPS=carplay|all|none chooses the list
     (default: the emulated phone's);
   - iDrive's own trace (HmiMain3D's OTF output, filtered by the emulator's libnbt_otf_quiet.so) unfiltered
     (libnbt_otf_platform_debug.so, also in its image), copied into serial_com1.log again 260 s after the HMI start.
@@ -119,14 +119,7 @@ EMULATED_STEPS = {
                 "CarPlay: waiting for the iPhone on USB", "CarPlay: switching the iPhone to CarPlay mode",
                 "CarPlay: connecting to the iPhone", "Tap Trust on the iPhone", "CarPlay: connecting to the iPhone",
                 "CarPlay: the iPhone is checking the car", "CarPlay: waiting for the iPhone to connect",
-                "CarPlay: securing the connection", "CarPlay: waiting for the picture", "ready"],
-    "wireless": ["Wireless: starting the picture decoder", "Wireless: starting CarPlay",
-                 "CarPlay: checking the authentication chip", "Wireless: connecting to the bridge board",
-                 "Wireless: waiting for the bridge board", 'Wireless: bridge board ready (Wi-Fi "NBT-CarPlay-4F2A")',
-                 "Wireless: waiting for the iPhone over Bluetooth", "Wireless: iPhone on Bluetooth",
-                 "CarPlay: iAP2 link", "CarPlay: identification and authentication",
-                 "Wireless: iPhone joining the Wi-Fi", "CarPlay: iPhone connected", "CarPlay: AirPlay pairing",
-                 "CarPlay: setting up the screen", "CarPlay: waiting for the picture", "ready"]}
+                "CarPlay: securing the connection", "CarPlay: waiting for the picture", "ready"]}
 STEP_PACE = 2                             # seconds per stage
 STEPS_FILE = "/boot/aa/emulated-steps.txt"
 
@@ -136,7 +129,7 @@ def emulated_steps():
     which = os.environ.get("NBT_EMULATOR_STEPS", "").strip() or ("none" if EMULATED_PHONE == "none" else
                                                                  EMULATED_PHONE)
     if which == "all":
-        return EMULATED_STEPS["carplay"] + EMULATED_STEPS["wireless"]
+        return EMULATED_STEPS["carplay"]
     return EMULATED_STEPS.get(which, [])
 HMI_TRACE = (b"/boot/lib/libnbt_otf_quiet.so", b"/boot/lib/libnbt_otf_platform_debug.so")   # preload swapped
 DSI_LIB = "/boot/lib/libsys_dsi_colibry.so.3"   # the emulator's DSI library (the car's is in /opt/sys/lib)
