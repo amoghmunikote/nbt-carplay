@@ -6,7 +6,7 @@ The payload contains binaries; it is not committed (see .gitignore) but bundled 
 release builds. Slots (user 2026-12-06): the files of one version (the real plugin libNbtAndroidAutoMain.so, its XML and
 texts, boot.sh and the programs) are in slot/ and have the target {slot}/<name>, which the installer puts into
 NbtAndroidAutoRT/slot-a or slot-b; plugin/ holds only the loader libNbtAndroidAuto.so and the manifest, the files of
-Plugins/NbtAndroidAuto; rt/ the files shared by both slots (CarPlay's car icon). Rebuild libNbtAndroidAuto.so in the QNX VM after any change to src/idrive/aa_entry_plugin.cpp first.
+Plugins/NbtAndroidAuto; rt/ the files shared by both slots (CarPlay's car icon). Rebuild libNbtAndroidAuto.so in the QNX VM after any change to src/hmi/aa_entry_plugin.cpp first.
 --built takes the programs and plugin files from a scripts/build_all.py run instead of the developer's build folders,
 plus nbt_reset (Advanced > Reboot).
 """
@@ -24,48 +24,43 @@ OUT = REPO / 'installer' / 'payload'
 RT = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
 SLOT = '{slot}'   # the installer's slot folder, NbtAndroidAutoRT/slot-a or slot-b
-ENTRY = REPO / 'build' / 'aa-entry-20261106'
-PROTO = REPO / 'build' / 'native-prototype-20261106' / 'package'
-# (local source, payload name, target path on the car, mode)
+# (payload name, target folder on the car, mode); the target's file name is the payload's
 FILES = [
-    (ENTRY / 'native_service', 'slot/native_service', SLOT + '/native_service', '700'),
-    (ENTRY / 'nbt_knob', 'slot/nbt_knob', SLOT + '/nbt_knob', '700'),
-    (ENTRY / 'nbt_cluster', 'slot/nbt_cluster', SLOT + '/nbt_cluster', '700'),
-    (PROTO / 'accessory_window', 'slot/accessory_window', SLOT + '/accessory_window', '700'),
-    (REPO / 'scripts' / 'nbt-aa-boot.sh', 'slot/boot.sh', SLOT + '/boot.sh', '700'),
-    (REPO / 'scripts' / 'nbt-aa-restart.sh', 'slot/restart.sh', SLOT + '/restart.sh', '700'),
-    (REPO / 'scripts' / 'nbt-gpu-watch.sh', 'slot/gpu-watch.sh', SLOT + '/gpu-watch.sh', '700'),
-    (REPO / 'scripts' / 'nbt-a2i-shim.sh', 'slot/a2i-shim.sh', SLOT + '/a2i-shim.sh', '700'),
-    (ENTRY / 'NbtAndroidAuto' / 'libNbtAndroidAutoMain.so', 'slot/libNbtAndroidAutoMain.so',
-     SLOT + '/libNbtAndroidAutoMain.so', '755'),
-    (ENTRY / 'NbtAndroidAuto' / 'NbtAndroidAuto.xml', 'slot/NbtAndroidAuto.xml', SLOT + '/NbtAndroidAuto.xml', '644'),
-    (ENTRY / 'NbtAndroidAuto' / 'NbtAndroidAuto_ALL_Texts.zip', 'slot/NbtAndroidAuto_ALL_Texts.zip',
-     SLOT + '/NbtAndroidAuto_ALL_Texts.zip', '644'),
-    (ENTRY / 'NbtAndroidAuto' / 'NbtAndroidAuto_ALL_Images.zip', 'slot/NbtAndroidAuto_ALL_Images.zip',
-     SLOT + '/NbtAndroidAuto_ALL_Images.zip', '644'),
-    # Plugins/NbtAndroidAuto: the loader (src/idrive/aa_loader.c) and the manifest only
-    (ENTRY / 'NbtAndroidAuto' / 'libNbtAndroidAuto.so', 'plugin/libNbtAndroidAuto.so', PLUGIN + '/libNbtAndroidAuto.so', '755'),
-    (ENTRY / 'NbtAndroidAuto' / 'NbtAndroidAuto.manifest', 'plugin/NbtAndroidAuto.manifest',
-     PLUGIN + '/NbtAndroidAuto.manifest', '644'),
+    ('slot/native_service', SLOT, '700'),
+    ('slot/nbt_knob', SLOT, '700'),
+    ('slot/nbt_cluster', SLOT, '700'),
+    ('slot/accessory_window', SLOT, '700'),
+    ('slot/boot.sh', SLOT, '700'),
+    ('slot/restart.sh', SLOT, '700'),
+    ('slot/gpu-watch.sh', SLOT, '700'),
+    ('slot/a2i-shim.sh', SLOT, '700'),
+    ('slot/libNbtAndroidAutoMain.so', SLOT, '755'),
+    ('slot/NbtAndroidAuto.xml', SLOT, '644'),
+    ('slot/NbtAndroidAuto_ALL_Texts.zip', SLOT, '644'),
+    ('slot/NbtAndroidAuto_ALL_Images.zip', SLOT, '644'),
+    ('plugin/libNbtAndroidAuto.so', PLUGIN, '755'),
+    ('plugin/NbtAndroidAuto.manifest', PLUGIN, '644'),
 ]
 
 
 def built_files(built):
-    """FILES with the sources replaced by a scripts/build_all.py output folder."""
+    """(source, payload name, target path on the car, mode) for FILES, from a scripts/build_all.py output folder."""
     programs, resources = built / 'programs', built / 'plugin-resources'
     result = []
-    for source, name, target, mode in FILES:
+    for name, folder, mode in FILES:
         leaf = Path(name).name
         if leaf.startswith('NbtAndroidAuto'):   # the XML, the manifest, the texts and images
             source = resources / leaf
         elif leaf.endswith('.sh'):
-            pass  # boot.sh, restart.sh, gpu-watch.sh: straight from scripts/
+            source = REPO / 'src' / 'service' / SCRIPTS[leaf]
         else:
             source = programs / leaf
-        result.append((source, name, target, mode))
-    # Advanced > Reboot (src/idrive/reboot): UDS to the head unit's own diagnostic server
-    result.append((programs / 'nbt_reset', 'slot/nbt_reset', SLOT + '/nbt_reset', '700'))
+        result.append((source, name, folder + '/' + leaf, mode))
     return result
+
+
+SCRIPTS = {'boot.sh': 'nbt-aa-boot.sh', 'restart.sh': 'nbt-aa-restart.sh', 'gpu-watch.sh': 'nbt-gpu-watch.sh',
+           'a2i-shim.sh': 'nbt-a2i-shim.sh'}
 
 
 def git(*args):
@@ -92,20 +87,13 @@ def build_version(base=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('version', nargs='?', help='the package version (default: build_version())')
-    parser.add_argument('--built', type=Path, help='output folder of scripts/build_all.py')
+    parser.add_argument('--built', type=Path, required=True, help='output folder of scripts/build_all.py')
     parser.add_argument('--decoder', type=Path,
                         help='nbt_decoder to include (decoder mode). Default: the one --built has '
-                             '(src/headunit/decoder/nbt_decoder.c)')
+                             '(src/video/nbt_decoder.c)')
     args = parser.parse_args()
     version = args.version or build_version()
-    if args.built:
-        files = built_files(args.built.resolve())
-    else:
-        files = FILES
-        plugin_src = REPO / 'src' / 'idrive' / 'aa_entry_plugin.cpp'
-        plugin_bin = ENTRY / 'NbtAndroidAuto' / 'libNbtAndroidAutoMain.so'
-        if plugin_bin.stat().st_mtime < plugin_src.stat().st_mtime:
-            sys.exit('libNbtAndroidAutoMain.so is older than aa_entry_plugin.cpp: rebuild it in the QNX VM first.')
+    files = built_files(args.built.resolve())
     if not args.decoder and args.built:
         args.decoder = args.built.resolve() / 'programs' / 'nbt_decoder'
     if args.decoder and args.decoder.is_file():

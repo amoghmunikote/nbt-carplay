@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate src/headunit/decoder/nbt_panel_font.h: DejaVu Sans as 8-bit coverage bitmaps for the trip computer box.
+"""Generate src/video/nbt_panel_font.h: DejaVu Sans as 8-bit coverage bitmaps for the trip computer box.
 
 Needs Pillow and DejaVuSans.ttf (Debian/Ubuntu: fonts-dejavu-core). The header is checked in, so the QNX build does
 not run this. Characters: ASCII 32..126, the degree sign (index 95) and 12 icons of
@@ -185,5 +185,5 @@ out.append("static const unsigned char panel_bits[%d] = {" % len(data))
 for i in range(0, len(data), 32):
     out.append("    " + ",".join(str(b) for b in data[i:i + 32]) + ",")
 out.append("};")
-(ROOT / "src/headunit/decoder/nbt_panel_font.h").write_text("\n".join(out) + "\n")
+(ROOT / "src/video/nbt_panel_font.h").write_text("\n".join(out) + "\n")
 print("%d glyphs, %d bytes, height %d" % (len(chars), len(data), height))

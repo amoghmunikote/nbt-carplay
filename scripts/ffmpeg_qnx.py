@@ -3,15 +3,15 @@
 With FFmpeg's VDPAU interface (hwaccel h264_vdpau): FFmpeg parses the stream and keeps the reference pictures,
 nbt_decoder hands each picture to the car's own hardware decoder (libnmsdk's VideoDecode, see nbt_decoder.c).
 There is no libvdpau: the only part used is libvdpau's header vdpau.h (MIT licence), kept in
-src/headunit/decoder/ffmpeg/vdpau/ with a stand-in vdpau_x11.h (configure and libavcodec/vdpau.h include it).
+src/video/ffmpeg/vdpau/ with a stand-in vdpau_x11.h (configure and libavcodec/vdpau.h include it).
 
 FFmpeg's configure cannot run for the QNX toolchain (no bash or perl in the former build VM, none with the Windows
 toolchain), and the toolchain has no yasm. Instead:
   - FFmpeg's configure ran once on Linux (gcc -m32, yasm, same options as below); its config.h, config.asm,
     libavutil/avconfig.h and libavutil/ffversion.h were adjusted for QNX 6.5 / GCC 4.4.2 by sanitize() and are kept in
-    src/headunit/decoder/ffmpeg/. Values that depend on the QNX C library are probed with the toolchain by
+    src/video/ffmpeg/. Values that depend on the QNX C library are probed with the toolchain by
     scripts/build_qnx.py before compiling.
-  - src/headunit/decoder/ffmpeg/sources.txt lists every FFmpeg file the build needs with its SHA-256,
+  - src/video/ffmpeg/sources.txt lists every FFmpeg file the build needs with its SHA-256,
     objects.txt the .c and .asm files that go into libavcodec.a and libavutil.a (the same objects
     "make libavcodec/libavcodec.a libavutil/libavutil.a" builds for this configuration).
   - build_all.py takes the files from an FFmpeg checkout at tag n2.8.22 (cloned into local/ once), assembles the .asm
@@ -41,9 +41,9 @@ FFMPEG_COMMIT = "25b3a5ef00605b37f34d49007f5c463bc6882687"
 FFMPEG_GIT = "https://github.com/FFmpeg/FFmpeg.git"
 YASM_URL = "https://github.com/yasm/yasm/releases/download/v1.3.0/yasm-1.3.0-win64.exe"
 YASM_SHA256 = "d160b1d97266f3f28a71b4420a0ad2cd088a7977c2dd3b25af155652d8d8d91f"
-OUT = ROOT / "src/headunit/decoder/ffmpeg"
+OUT = ROOT / "src/video/ffmpeg"
 CONFIGURE_ARGS = ("--enable-cross-compile --arch=x86 --cpu=i686 --target-os=qnx "
-                  "--extra-cflags='-D__unix__ -I<repo>/src/headunit/decoder/ffmpeg' "
+                  "--extra-cflags='-D__unix__ -I<repo>/src/video/ffmpeg' "
                   "--disable-everything --enable-decoder=h264 --enable-vdpau --enable-hwaccel=h264_vdpau --disable-programs --disable-doc --disable-avformat "
                   "--disable-avfilter --disable-swresample --disable-swscale --disable-avdevice --disable-postproc "
                   "--disable-network --disable-iconv --disable-zlib --disable-bzlib --disable-lzma --disable-sdl "

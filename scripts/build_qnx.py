@@ -78,7 +78,7 @@ LOADER_IMPORTS = {"access", "close", "dlopen", "dlsym", "open", "pathmgr_symlink
 
 
 def loader_command(qcc, output):
-    """qcc arguments for src/idrive/aa_loader.c (run in src/idrive)."""
+    """qcc arguments for src/hmi/aa_loader.c (run in src/hmi)."""
     return [qcc, "-V4.4.2,gcc_ntox86", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-nostdlib", "aa_loader.c",
             "-o", output]
 
@@ -333,9 +333,12 @@ LWIP = ["core/init.c", "core/def.c", "core/inet_chksum.c", "core/ip.c", "core/me
         "core/ipv6/ethip6.c", "core/ipv6/icmp6.c", "core/ipv6/inet6.c", "core/ipv6/ip6.c", "core/ipv6/ip6_addr.c",
         "core/ipv6/ip6_frag.c", "core/ipv6/mld6.c", "core/ipv6/nd6.c", "api/api_lib.c", "api/api_msg.c", "api/err.c",
         "api/netbuf.c", "api/sockets.c", "api/tcpip.c", "netif/ethernet.c"]
-CARPLAY = ["nbt_carplay", "cp_util", "cp_acp", "cp_usb", "cp_lockdown", "cp_iap2", "cp_ncm", "cp_net_lwip", "cp_bplist",
-           "cp_crypto", "cp_airplay", "cp_screen", "cp_audio", "cp_codec", "cp_mic", "cp_input", "cp_tel",
-           "cp_callplan", "lwip_port/sys_arch"]
+# nbt_carplay's sources, under src/carplay; CARPLAY_FOLDERS is its include path (the headers are included by name)
+CARPLAY = ["core/nbt_carplay", "core/cp_util", "core/cp_input", "usb/cp_usb", "usb/cp_ncm", "usb/cp_net_lwip",
+           "usb/lwip_port/sys_arch", "iap2/cp_acp", "iap2/cp_lockdown", "iap2/cp_iap2", "iap2/cp_bplist",
+           "airplay/cp_crypto", "airplay/cp_airplay", "airplay/cp_screen", "audio/cp_audio", "audio/cp_codec",
+           "audio/cp_mic", "phone/cp_tel", "phone/cp_callplan"]
+CARPLAY_FOLDERS = ["core", "usb", "usb/lwip_port", "iap2", "airplay", "audio", "phone"]
 
 
 def carplay(b, tlsinc, tlslibs):
@@ -343,7 +346,7 @@ def carplay(b, tlsinc, tlslibs):
     objects = w / "carplay-obj"
     objects.mkdir(exist_ok=True)
     lw = w / "lwip" / "src"
-    inc = ["-I" + p.as_posix() for p in (w / "src/carplay", w / "src/carplay/lwip_port", lw / "include",
+    inc = ["-I" + p.as_posix() for p in (*(w / "src/carplay" / d for d in CARPLAY_FOLDERS), lw / "include",
                                          w / "monocypher/src", w / "monocypher/src/optional")] + tlsinc
     jobs = []
     # third-party code without warnings; ours with
@@ -380,7 +383,8 @@ def compile_all(b, work, out, hmi_libs):
         return (out / name).as_posix()
 
     w = work
-    a = w / "src" / "headunit"
+    service, controller, cluster = (w / "src" / d for d in ("service", "controller", "cluster"))
+    platform = w / "src/platform"
     tlsinc = ["-I" + (w / "mbedtls-3.6.7/include").as_posix()]
     tlslibs = [(w / "mbedtls-3.6.7/library" / n).as_posix() for n in ("libmbedtls.a", "libmbedx509.a",
                                                                      "libmbedcrypto.a")]
@@ -389,18 +393,19 @@ def compile_all(b, work, out, hmi_libs):
     mbedtls(b)
 
     b.section("native_service, accessory_window")
-    b.must_all([(b.cc("-O2", "-Wall", "-Wextra", "nbt_native_service.c", "-o", o("native_service")), a),
-                (b.cc("-Wall", "-Wextra", "accessory_window.c", "-o", o("accessory_window")), a)])
+    b.must_all([(b.cc("-O2", "-Wall", "-Wextra", "nbt_native_service.c", "-o", o("native_service")), service),
+                (b.cc("-Wall", "-Wextra", "accessory_window.c", "-o", o("accessory_window")), service)])
 
     b.section("nbt_knob, nbt_cluster (MOST/DSI)")
-    knob = a / "knob"
-    ref = ["ref/dsi_client.cpp", "ref/most/client.cpp"]
-    b.must_all([(b.cxx("-Iref", "nbt_knob.cpp", *ref, "ref/car/ccs_input.cpp", "-o", o("nbt_knob")), knob),
-                (b.cxx("-Iref", "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), knob)])
+    ref = [(platform / n).as_posix() for n in ("dsi_client.cpp", "most/client.cpp")]
+    inc = "-I" + platform.as_posix()
+    b.must_all([(b.cxx(inc, "nbt_knob.cpp", *ref, (platform / "car/ccs_input.cpp").as_posix(), "-o", o("nbt_knob")),
+                 controller),
+                (b.cxx(inc, "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), cluster)])
 
     b.section("libnbt_a2i_shim.so (CarPlay calls in the car's call audio, loaded into natp by a2i-shim.sh)")
-    if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),
-                 w / "src/carplay"):
+    if not b.run(b.cc("-O2", "-Wall", "-shared", "-fPIC", "-I../phone", "-I../core", "nbt_a2i_shim.c", "-o", o("libnbt_a2i_shim.so")),
+                 w / "src/carplay/audio"):
         b.say("SKIPPED: libnbt_a2i_shim.so did not compile (see above)")
 
     b.section("nbt_decoder (decoder mode: FFmpeg 2.8.22 H.264 decoder + the car's video interface)")
@@ -411,7 +416,7 @@ def compile_all(b, work, out, hmi_libs):
             ffmpeg(b)
             if not b.run(b.cc("-O2", "-Wall", "-Wextra", "-Wc,-std=gnu99",
                               "-I" + (w / "ffmpeg-lib/include").as_posix(), "-I" + (w / "ffmpeg").as_posix(),
-                              (a / "decoder/nbt_decoder.c").as_posix(), (w / "ffmpeg-lib/libavcodec.a").as_posix(),
+                              (w / "src/video/nbt_decoder.c").as_posix(), (w / "ffmpeg-lib/libavcodec.a").as_posix(),
                               (w / "ffmpeg-lib/libavutil.a").as_posix(), "-lm", "-o", o("nbt_decoder")), w):
                 b.say("SKIPPED: nbt_decoder did not compile (see above)")
         except SystemExit as error:
@@ -420,14 +425,14 @@ def compile_all(b, work, out, hmi_libs):
     b.section("HMI plugin: the real plugin libNbtAndroidAutoMain.so (in a slot) and its loader libNbtAndroidAuto.so")
     b.must([b.qcc, "-V4.4.2,gcc_ntox86_cpp-ne", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-fno-exceptions",
             "-fno-rtti", "-Wl,-z,defs", "aa_entry_plugin.cpp", "-o", o("libNbtAndroidAutoMain.so"),
-            "-L" + hmi_libs.as_posix(), "-lAppFramework.A", "-lCoreFramework.A"], w / "src/idrive")
-    # the loader (src/idrive/aa_loader.c): no library at all, no start files; its few functions come from the libc
+            "-L" + hmi_libs.as_posix(), "-lAppFramework.A", "-lCoreFramework.A"], w / "src/hmi")
+    # the loader (src/hmi/aa_loader.c): no library at all, no start files; its few functions come from the libc
     # iDrive runs on
-    b.must(loader_command(b.qcc, o("libNbtAndroidAuto.so")), w / "src/idrive")
+    b.must(loader_command(b.qcc, o("libNbtAndroidAuto.so")), w / "src/hmi")
     check_loader(out / "libNbtAndroidAuto.so")
 
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
-    b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/idrive/reboot")
+    b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/hmi/reboot")
 
     b.section("nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS)")
     if not all((w / d).is_dir() for d in ("lwip/src", "monocypher/src")):

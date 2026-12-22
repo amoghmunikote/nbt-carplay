@@ -9,7 +9,7 @@ What it changes on the head unit (and nothing else):
                                                 two slots slot-a/ and slot-b/: each a complete version (the real
                                                 plugin, its XML and texts, boot.sh, the programs)
   /var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/  the loader libNbtAndroidAuto.so and the manifest: iDrive loads the
-                                                loader, which loads the plugin of a slot (src/idrive/aa_loader.c)
+                                                loader, which loads the plugin of a slot (src/hmi/aa_loader.c)
 Slots (user 2026-12-06): an install goes into one slot, by default the one not running, so the running version stays
 as the fallback; --slot a|b (or the window's Slot field) chooses. The slot's "unproven" mark is set first, then the
 files are written, then the mark is removed and the slot file names the slot: the loader never starts a half-written
@@ -565,7 +565,7 @@ def install(nbt, log, root='', force=False, slot=None):
         nbt.run("rm -f '%s/%s'" % (SLOT_LINK, SLOT_MARK), check=False)
     nbt.run("rm -f '%s/disabled'" % (root + RT_DIR))
     # the car's gateway address, stored until 2026-12-07 for nbt_reset: it now talks to the head unit's own diagnostic
-    # server (src/idrive/reboot/hsfz.h)
+    # server (src/hmi/reboot/hsfz.h)
     nbt.run("rm -f '%s/gateway'" % (root + RT_DIR), check=False)
     _, out, _ = nbt.run("ls -l '%s' '%s' '%s'" % (root + RT_DIR, slot_dir, root + PLUGIN_DIR), check=False)
     log(out.decode('utf-8', 'replace').rstrip())

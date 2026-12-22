@@ -77,14 +77,14 @@ ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = "work/bridge-v2"
 ZIG = "work/graphics-port/toolchain/zig-x86_64-windows-0.15.2/zig.exe"
 # the emulator's own guest programs and ours it runs (QNX toolchain, scripts/build_qnx.py's flags): name -> source,
-# path in the image. nbt_reset (src/idrive/reboot) is copied into slot a as the installer puts it.
+# path in the image. nbt_reset (src/hmi/reboot) is copied into slot a as the installer puts it.
 GUEST = {"nbt_hmi_start": ("scripts/emulator/hmi_start.c", "/boot/aa/nbt_hmi_start", []),
          "fake_diag": ("scripts/emulator/fake_diag.c", "/boot/aa/fake_diag", ["-lsocket"]),
-         "nbt_reset": ("src/idrive/reboot/nbt_reset.c", "/boot/aa/nbt_reset", ["-lsocket"]),
+         "nbt_reset": ("src/hmi/reboot/nbt_reset.c", "/boot/aa/nbt_reset", ["-lsocket"]),
          "sh_wrapper": ("scripts/emulator/sh_wrapper.c", "/boot/aa/sh_wrapper", ["-static"])}
 KNOB = "/boot/aa/nbt_knob"
 EMULATED_PHONE = "carplay"                # the session nbt-aa-state says runs: carplay or none
-# the session's stages as the programs write them (src/headunit/nbt_native_service.c, src/carplay/*.c),
+# the session's stages as the programs write them (src/service/nbt_native_service.c, src/carplay/*.c),
 # in their order; "ready" last
 EMULATED_STEPS = {
     "carplay": ["iPhone found: starting the picture decoder", "CarPlay: starting",
@@ -227,10 +227,11 @@ def build_knob(folder):
     import build_qnx
     build_qnx.use_toolchain()
     folder.mkdir(parents=True, exist_ok=True)
-    knob_dir = ROOT / "src/headunit/knob"
-    ref = [str(knob_dir / "ref/dsi_client.cpp"), str(knob_dir / "ref/most/client.cpp")]
+    knob_dir = ROOT / "src/controller"
+    platform = ROOT / "src/platform"
+    sources = [str(platform / n) for n in ("dsi_client.cpp", "most/client.cpp", "car/ccs_input.cpp")]
     knob = folder / "nbt_knob"
-    subprocess.run([build_qnx.tool("qcc"), *build_qnx.CXX, "-Iref", "nbt_knob.cpp", *ref, "ref/car/ccs_input.cpp",
+    subprocess.run([build_qnx.tool("qcc"), *build_qnx.CXX, "-I" + str(platform), "nbt_knob.cpp", *sources,
                     "-o", str(knob)], check=True, cwd=str(knob_dir))
     return knob
 

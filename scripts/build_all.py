@@ -106,7 +106,7 @@ def add_mbedtls(archive):
 
 
 def add_repo_sources(archive):
-    for folder in ("src/headunit", "src/idrive", "src/carplay"):
+    for folder in ("src",):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
                 archive.add(path.relative_to(ROOT).as_posix(), text(path))
@@ -239,9 +239,9 @@ def build(compare, jobs=None):
         if name not in built:
             print("not built:", name)
     resources = out / "plugin-resources"
-    subprocess.run([sys.executable, str(ROOT / "src/idrive/make_aa_entry_resources.py"), str(resources)], check=True)
-    shutil.copy(ROOT / "scripts/nbt-aa-boot.sh", programs / "boot.sh")
-    shutil.copy(ROOT / "scripts/nbt-aa-restart.sh", programs / "restart.sh")
+    subprocess.run([sys.executable, str(ROOT / "src/hmi/make_aa_entry_resources.py"), str(resources)], check=True)
+    shutil.copy(ROOT / "src/service/nbt-aa-boot.sh", programs / "boot.sh")
+    shutil.copy(ROOT / "src/service/nbt-aa-restart.sh", programs / "restart.sh")
     print("programs:", programs)
     print("plugin XML/manifest/texts:", resources)
     return out

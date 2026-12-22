@@ -6,7 +6,7 @@ and the QNX setup are in [README.md](../README.md#building).
 ## The processes on the NBT
 
 ```
-boot.sh (scripts/nbt-aa-boot.sh, started by the HMI plugin 15 s after the HMI)
+boot.sh (src/service/nbt-aa-boot.sh, started by the HMI plugin 15 s after the HMI)
  ├─ native_service ............ supervisor: finds the iPhone, starts one session after the other
  │   ├─ accessory_window ...... keeps the stock USB stack away from the phone (whole service life)
  │   ├─ nbt_knob .............. iDrive controller (MOST, observe-only) ──▶ input.fifo
