@@ -290,7 +290,7 @@
           <!-- Logging (user 2026-12-07): opens page 56, persistent logging -->
           <button id="1088" action="1089" model="1090" text="Logging"/>
           <checkbox id="902" action="903" model="904" text="Resume playback when connected"/>
-          <checkbox id="905" action="906" model="907" text="Hold voice button for Siri"/>
+          <checkbox id="905" action="906" model="907" text="Voice button starts Siri in CarPlay"/>
           <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay"/>
           <checkbox id="1117" action="1115" model="1116" text="Always mute audio when announcing navigation"/>
           <checkbox id="1132" action="1130" model="1131" text="Use the car's GPS in CarPlay *"/>

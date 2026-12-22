@@ -82,6 +82,8 @@
 #define NBT_RAM_TEL_WANT            "/fs/ram3/nbt-cp-tel-want"
 #define NBT_RAM_TUIKEY              "/fs/ram3/nbt-cp-tuikey"
 #define NBT_RAM_UI                  "/fs/ram3/nbt-cp-ui"
+#define NBT_RAM_PTT_HOOK            "/fs/ram3/nbt-cp-ptt-hook"
+#define NBT_RAM_PTT_SIRI            "/fs/ram3/nbt-cp-ptt-siri"
 #define NBT_RAM_VOICE               "/fs/ram3/nbt-cp-voice"
 #define NBT_RAM_VOLUME              "/fs/ram3/nbt-cp-volume"
 

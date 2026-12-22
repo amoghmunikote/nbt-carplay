@@ -244,6 +244,8 @@ void oeHookSelProvChanged(void*);
 void oeHookSelProvChangedThunk(void* selfProv);
 void oeHookAppMgrLocked(const OeMap* maps,int nmaps);
 void oeRestoreVtables();
+void pttTick();      // plugin_ptt.cpp: the voice button for Siri
+void pttRestore();
 void oeSyncRowLabel(int kind);
 void oeDeferredTick();
 bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c);

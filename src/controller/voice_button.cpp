@@ -23,6 +23,22 @@ bool isCallConnection(unsigned id) { return id == 0x090 || id == 0x093; }
 
 static bool g_voiceHeld = false;
 
+// The button as Siri's: CarPlay on screen, "Voice button for Siri" ticked, no call, and the HMI plugin's hook is in
+// (it keeps the press from iDrive's voice control while NBT_RAM_PTT_SIRI is fresh: plugin_ptt.cpp). Both sides go by
+// that file; we latch it at the press.
+static bool g_voiceSiri = false;
+
+static void siriFlag(long long now) {
+    static long long at = 0;
+    if (now - at < 250) return;
+    at = now;
+    const bool want = access(NBT_RAM_PTT_HOOK, F_OK) == 0 && access(NBT_SET_VOICE_OFF, F_OK) != 0 && sessionRunning() &&
+                      carPlaySession() && access(NBT_RAM_HIDDEN, F_OK) != 0 && access(kPhoneCall, F_OK) != 0 &&
+                      !g_callActive;
+    if (!want) { unlink(NBT_RAM_PTT_SIRI); return; }
+    if (FILE* f = fopen(NBT_RAM_PTT_SIRI, "w")) fclose(f);   // its time: the plugin takes it for 3 s
+}
+
 static long long g_voiceDownMs = 0;
 
 bool g_voicePaused = false, g_voiceMuted = false;
@@ -46,12 +62,22 @@ void onVoiceButton(const nbt::most::View& m) {
     const uint8_t v = m.data[0];
     const long long t = nowMs();
     if (v == 1) {                                  // pressed (copies for the other receivers: already held)
-        if (!g_voiceHeld) { g_voiceHeld = true; g_voiceDownMs = t; }
+        if (!g_voiceHeld) {
+            g_voiceHeld = true;
+            g_voiceDownMs = t;
+            g_voiceSiri = access(NBT_RAM_PTT_SIRI, F_OK) == 0;
+        }
         return;
     }
     if ((v != 0 && v != 3) || !g_voiceHeld) return; // 2 ignored; a release copy after the first one
     g_voiceHeld = false;
     if (v == 3 || t - g_voiceDownMs >= 750) return; // cancelled, or a long press (the Assistant)
+    if (g_voiceSiri) {                             // CarPlay ducks its own music for Siri: no pause from us
+        printf("[Voice] short press: Siri\n");
+        wheelKeyLine(nbt::CPK_SEARCH, 1, "VOICE_SIRI");
+        wheelKeyLine(nbt::CPK_SEARCH, 0, "VOICE_SIRI");
+        return;
+    }
     const int st = mediaState();
     pthread_mutex_lock(&g_voiceMx);
     if (g_voicePaused || !sessionRunning() || g_lastSource != (int)g_auxSource || st != 2) {
@@ -70,6 +96,7 @@ void onVoiceButton(const nbt::most::View& m) {
 
 // main thread: the dialog did not mute CarPlay's source within 4 s
 void voiceIfNeeded() {
+    siriFlag(nowMs());
     pthread_mutex_lock(&g_voiceMx);
     if (g_voicePaused && !g_voiceMuted && nowMs() - g_voicePausedMs > 4000) voiceResume("source not muted within 4 s");
     pthread_mutex_unlock(&g_voiceMx);

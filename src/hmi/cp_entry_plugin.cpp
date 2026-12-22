@@ -5,6 +5,7 @@ namespace plug __attribute__((visibility("hidden"))) {
 
 void TargetPoll::run() {
     if(!app||!e||e->stopping){active=false;return;}
+    pttTick();
     oeDeferredTick();   // deferred OE hold-state registration & text-id row label once integration finishes
     oeProcessLeaveBack(e);
     bool running=false;
@@ -331,6 +332,7 @@ void destroy(bmw::IPluginApp* p) {
     plog("destroy()",0);
     g_stopping=1;
     entry.stopping=true;
+    pttRestore();
     oeRestoreVtables();
     touch(kHidden);
     touch(kHmiDown);
