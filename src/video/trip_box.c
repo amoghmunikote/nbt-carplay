@@ -395,17 +395,18 @@ void corner_mask(void)
  * (the order of the library's colour table in the surface is not traced). */
 unsigned g_bg_r = 0, g_bg_g = 0, g_bg_b = 0, g_bg_a = 0xB4;
 
+/* the volume bar's colours: near-black and white, the same with red and blue swapped */
 const unsigned char g_vol_rgb[6][3] = {
-    {26, 29, 31},     /* VOL_DARK: the panel */
-    {83, 86, 87},     /* VOL_LIGHT: the panel's 1 px outline, as the box's: a quarter of the way to white */
-    {180, 190, 192},  /* VOL_EDGE: the bar's outline */
-    {4, 8, 12},       /* VOL_TRACK: the bar's empty part */
-    {250, 246, 196},  /* VOL_CREAM: the bar's fill */
-    {252, 253, 246},  /* VOL_PALE: the fill's edges and bright end, the speaker */
+    {16, 18, 22},     /* VOL_DARK: obsidian glass pill (also notice bg) */
+    {96, 102, 112},   /* VOL_LIGHT: crisp 1 px pill outline + muted text */
+    {170, 178, 188},  /* VOL_EDGE: mid-tone anti-alias */
+    {42, 48, 56},     /* VOL_TRACK: slim rounded empty track */
+    {245, 247, 250},  /* VOL_CREAM: crisp CarPlay white bar fill */
+    {255, 255, 255},  /* VOL_PALE: pure white icon, highlight & % text */
 };
 
 struct g_sub_t g_sub;
 
-struct g_vol_t g_vol = {-1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+struct g_vol_t g_vol = {-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 struct g_fps_t g_fps = {0, -1, 0, 0, 0, 0};

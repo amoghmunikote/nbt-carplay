@@ -229,7 +229,8 @@ int car_open(void);
 void panel_open(void);
 void panel_reset_for_reconfigure(void);
 void sub_mixer(int w, int h, int buf_w, int out_h);
-void vol_base(int muted, int type);
+void vol_prepare(void);
+void vol_clear(void);
 void display_pause(void);
 void display_resume(void);
 int car_stream_with(int w, int h, uint32_t decoder, uint32_t surfaces, const struct rect* source, const struct rect* destination, int out_h);
@@ -339,7 +340,7 @@ enum { SUB_SURFACE_AT = 0x114, SUB_FLAG_AT = 0x1a8 };
 extern unsigned g_bg_r, g_bg_g, g_bg_b, g_bg_a;
 
 /* The subpicture's palette (16 entries, one for everything in it): 0 = black (transparent pixels are byte 0, alpha 0),
- * 1..9 = the trip box, from its background to its text colour (sub_box), 10..15 = the volume popup's own colours. */
+ * 1..9 = the trip box, from its background to its text colour (sub_box), 10..15 = the volume bar's own colours. */
 enum { SUB_BOX_FIRST = 1, SUB_BOX_STEPS = 9 };
 enum { VOL_DARK = 10, VOL_LIGHT, VOL_EDGE, VOL_TRACK, VOL_CREAM, VOL_PALE };
 extern const unsigned char g_vol_rgb[6][3];
@@ -363,8 +364,11 @@ extern struct g_sub_t g_sub;
 struct g_vol_t {
     long seq;          /* the last line's number; -1 = none read yet (the first is only the starting point) */
     int level, max, muted, type;
-    int fade;          /* the fade-out step in the frame, 0 = not fading */
-    long long until;   /* shown until (monotonic ms), then faded out */
+    int fade;          /* the bar's phase: 0 hidden, 1 sliding in, 2 shown, 3 sliding out */
+    long long until;   /* when the phase began (monotonic ms) */
+    int drawn_x, drawn_y, drawn_w, drawn_h;   /* the bar's last rectangle in g_sub.frame, to erase it */
+    int last_alpha;    /* the 4-bit alpha scale it was last put with (0..15) */
+    int disp_fill;     /* the fill shown, eased towards the level (pixels x16) */
     long long read_at; /* the file is read at most every VOL_POLL_MS */
     int off;           /* decoder.novolume */
     unsigned shown;    /* how many times, for the log */
@@ -427,36 +431,28 @@ void sub_commit(void);
 void box_put(void);
 void box_take(void);
 
-/* ---- the volume popup ----
- * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: the stock look
- * (photo of the car's screen, the user's: a dark translucent panel with a light top edge, a speaker, a
- * dark bar with a light outline and a cream fill with a bright end, below it the audio's name: "Entertainment"
- * where the photo had "Navigation"). 540 x 84, centred, its middle at 2/3 of the height. Sizes
- * measured on that photo (a camera picture of the screen, so to a pixel or two), but 64 px narrower than its 604
- * (it covered the trip box at its alternative place, 110..366 x 229..396 in a 1280 picture, and
- * erased part of it on the way out; 540 starts at 370, the bar is shorter). Kept clear of the phone's navigation bar
- * (vol_x, g_lay). The name in our font (DejaVu Sans
- * 22 px, made bold by drawing it twice, 1 px apart), at the bar's left edge as on the photo.
+/* ---- the volume bar ----
+ * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: a 376 x 48 pill at the top, centred
+ * beside CarPlay's bar (vol_x, g_lay), with an icon by the kind of sound, a bar and the percent. It slides down and
+ * fades in, stays PILL_SHOW_MS after the last change and slides back up.
  * The level comes from /fs/ram3/nbt-cp-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
  * nbt_knob from the audio master's volume status (MOST 20/00 C08) on every step (the number counts up, so the same
- * level again, at the maximum, shows the popup too). Type 1 = "Entertainment", 2 = "Telephone call" (the keys during a call,
- * car test), others "Volume".
+ * level again, at the maximum, shows the bar too). Type 1 = entertainment (speaker), 2 = telephone call (handset; the
+ * keys during a call, car test), others a microphone.
  * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-cp-volume
- * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
- * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
- * decoder.novolume (file in the package): never shown. */
+ * The first line read is only the starting point. Shown only while the phone picture's window is shown (otherwise
+ * iDrive's own popup is on screen). decoder.novolume (file in the package): never shown. */
 #define VOL_FILE NBT_RAM_VOLUME
-enum { VOL_W = 540, VOL_H = 84, VOL_SHOW_MS = 3000, VOL_POLL_MS = 50 };
-enum { VOL_ICON_X = 48, VOL_ICON_W = 22, VOL_ICON_H = 26 };
-enum { VOL_BAR_X = 108, VOL_BAR_Y = 11, VOL_BAR_W = VOL_W - VOL_BAR_X - 50, VOL_BAR_H = 22, VOL_GLOW = 12 };
-enum { VOL_TEXT_TOP = 40 };   /* the name's glyph box (its capitals from about 5 px lower) */
-enum { VOL_RADIUS = PANEL_RADIUS, VOL_ALPHA = 12 };   /* corners as the box's; the panel's opacity (of 15) */
-/* dismissed: faded out in VOL_FADE_STEPS uploads over VOL_FADE_MS */
-enum { VOL_FADE_MS = 300, VOL_FADE_STEPS = 6 };
-extern uint8_t g_vol_px[VOL_W * VOL_H];
+enum { VOL_POLL_MS = 50 };
+enum { PILL_W = 376, PILL_H = 48, PILL_RADIUS = 24, PILL_ALPHA = 13 };
+enum { PILL_SHOW_MS = 1800, PILL_IN_MS = 180, PILL_OUT_MS = 220 };
+enum { PILL_Y_TARGET = 14, PILL_Y_START = -24, PILL_Y_END = -18 };
+enum { PILL_ICON_X = 20, PILL_ICON_W = 24, PILL_ICON_H = 24 };
+enum { PILL_BAR_X = 56, PILL_BAR_W = 228, PILL_BAR_H = 10, PILL_BAR_Y = (PILL_H - PILL_BAR_H) / 2, PILL_BAR_R = 5 };
+enum { PILL_TEXT_RIGHT = PILL_W - 18, PILL_TEXT_TOP = (PILL_H - PANEL_FONT_HEIGHT) / 2 + 1 };
+extern uint8_t g_vol_px[PILL_W * PILL_H];
 int vol_x(void);
 int vol_y(void);
-void vol_base(int muted, int type);
 void vol_policy(long long now);
 extern uint8_t g_fps_px[FPS_W * FPS_H];
 int fps_x(void);

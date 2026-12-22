@@ -19,6 +19,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Steering wheel** | Skip and pause tracks |
 | **Instrument cluster** | Turn arrows and the distance from the phone's navigation, in the 6WB and 6WA clusters. A 6WA with a head-up display shows them in the display instead |
 | **Voice assistant** | Hold the voice button for Siri |
+| **Volume** | A compact bar at the top of the picture with the level in percent. **Show volume changes in CarPlay** in **Settings** turns it off. Not tried in a car |
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
 | **Calls** | A call pauses the music and resumes it afterwards |
 | **Night mode** | Dark maps with the headlights on |

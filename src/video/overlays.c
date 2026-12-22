@@ -26,12 +26,9 @@ static void layout_poll(void)
     if (right == g_lay.right && bar == g_lay.bar && left == g_lay.left)
         return;
     /* out of the picture at the old places, back in at the new ones */
-    const int vol_in = g_sub.vol_in && !g_vol.fade, fps_in = g_sub.fps_in;
-    if (g_sub.vol_in) {
-        sub_put(vol_x(), vol_y(), VOL_W, VOL_H, 0);
-        g_sub.vol_in = 0;
-        g_vol.fade = 0;
-    }
+    const int vol_in = g_sub.vol_in && g_vol.fade == 2, fps_in = g_sub.fps_in;
+    if (g_sub.vol_in)
+        vol_clear();
     if (fps_in)
         sub_put(fps_x(), fps_y(), FPS_W, FPS_H, 0);
     box_take();
@@ -41,8 +38,11 @@ static void layout_poll(void)
     panel_geometry();
     g_sub.dirty = 1;   /* the box back at its new place (panel_policy) */
     if (vol_in) {
-        sub_put(vol_x(), vol_y(), VOL_W, VOL_H, g_vol_px);
+        sub_put(vol_x(), vol_y(), PILL_W, PILL_H, g_vol_px);
         g_sub.vol_in = 1;
+        g_vol.fade = 2;
+        g_vol.drawn_x = vol_x();
+        g_vol.drawn_y = vol_y();
     }
     if (fps_in)
         sub_put(fps_x(), fps_y(), FPS_W, FPS_H, g_fps_px);
@@ -68,15 +68,12 @@ static void settings_poll(long long now)
     const int vol_off = access(RT_DIR "/decoder.novolume", F_OK) == 0;
     if (vol_off != g_vol.off) {
         g_vol.off = vol_off;
-        say("volume popup %s", vol_off ? "off" : "on");
-        if (vol_off && g_sub.vol_in) {
-            sub_put(vol_x(), vol_y(), VOL_W, VOL_H, 0);
-            g_sub.vol_in = 0;
-            g_vol.fade = 0;
-        }
+        say("volume bar %s", vol_off ? "off" : "on");
+        if (vol_off && g_sub.vol_in)
+            vol_clear();
         if (!vol_off) {
             g_vol.seq = -1;   /* the next line is only the starting point again */
-            vol_base(0, 1);
+            vol_prepare();
         }
     }
     const int fps_on = access(RT_DIR "/decoder.showfps", F_OK) == 0;

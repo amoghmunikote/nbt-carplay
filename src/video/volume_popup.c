@@ -1,51 +1,38 @@
-// nbt_decoder: the volume popup
+// nbt_decoder: the volume bar (the compact pill by RobertStaceyCodes, valinet/nbt-aacp PR 148)
 #include "decoder.h"
 
-static uint8_t g_vol_faded[VOL_W * VOL_H];
+static uint8_t g_vol_faded[PILL_W * PILL_H];
 
-uint8_t g_vol_px[VOL_W * VOL_H];
+uint8_t g_vol_px[PILL_W * PILL_H];
 
-static uint8_t g_vol_text[VOL_W * VOL_H];   /* the name's coverage */
+/* the bar without its fill (alpha << 4 | index): only when the icon changes */
+static uint8_t g_vol_base[PILL_W * PILL_H];
+static int g_vol_base_muted = -1, g_vol_base_type = -1, g_vol_base_wave = -1;
 
-/* the name into g_vol_text: bold = each glyph twice, the second 1 px to the right */
-static void vol_text(const char* t, int x, int top)
+static int pill_text_width(const char* t)
 {
-    memset(g_vol_text, 0, sizeof(g_vol_text));
-    for (; *t; ++t) {
-        const int g = panel_glyph((unsigned char)*t);
-        const unsigned char* bits = panel_bits + panel_glyphs[g].offset;
-        const int gw = panel_glyphs[g].width;
-        for (int pass = 0; pass < 2; ++pass) {
-            const int gx = x + panel_glyphs[g].left + pass;
-            for (int row = 0; row < PANEL_FONT_HEIGHT; ++row)
-                for (int col = 0; col < gw; ++col) {
-                    const int px = gx + col, py = top + row;
-                    if (px < 0 || px >= VOL_W || py < 0 || py >= VOL_H)
-                        continue;
-                    uint8_t* d = &g_vol_text[py * VOL_W + px];
-                    if (bits[row * gw + col] > *d)
-                        *d = bits[row * gw + col];
-                }
-        }
-        x += panel_glyphs[g].advance;
-    }
+    int w = 0;
+    for (; *t; ++t)
+        w += panel_glyphs[panel_glyph((unsigned char)*t)].advance;
+    return w;
 }
 
-/* centred, its middle at 2/3 of the height; clear of the navigation bar (g_lay). "Alternative overlay position"
- * leaves it alone (only the trip box moves). */
+/* centred across the area beside CarPlay's bar, at the top */
 int vol_x(void)
 {
-    const int x = (g_sub.fw - VOL_W) / 2;
-    if (!g_lay.right && x < g_lay.bar)
-        return g_lay.bar;
-    if (g_lay.right && x + VOL_W > g_sub.fw - g_lay.bar)
-        return g_sub.fw - g_lay.bar - VOL_W;
+    const int avail = g_sub.fw - g_lay.bar;
+    const int base = g_lay.right ? 0 : g_lay.bar;
+    int x = base + (avail - PILL_W) / 2;
+    if (x < 0)
+        x = 0;
+    if (x + PILL_W > g_sub.fw)
+        x = g_sub.fw - PILL_W;
     return x;
 }
 
 int vol_y(void)
 {
-    return g_sub.fh * 2 / 3 - VOL_H / 2;
+    return PILL_Y_TARGET;
 }
 
 /* squared distance of the point from the segment a-b */
@@ -58,114 +45,230 @@ static double seg_dist2(double px, double py, double ax, double ay, double bx, d
     return ex * ex + ey * ey;
 }
 
-/* the speaker: a magnet (a small box) and a cone, 2 px outlines, as the stock icon; muted: a slash across */
-static int vol_speaker(double x, double y, int muted)
+/* 24x24 vector icon for pill mode: speaker (+ waves / mute X), tilted telephone handset, or prompt microphone. */
+static int pill_icon(double x, double y, int muted, int type, int wave_tier)
 {
-    static const double pts[][2] = {{1.5, 8.5}, {7.5, 8.5}, {19.5, 1.5}, {19.5, 24.5}, {7.5, 17.5}, {1.5, 17.5}};
-    const int n = (int)(sizeof(pts) / sizeof(pts[0]));
-    for (int i = 0; i < n; ++i) {
-        const double* a = pts[i];
-        const double* b = pts[(i + 1) % n];
-        if (seg_dist2(x, y, a[0], a[1], b[0], b[1]) <= 1.0)
+    if (type == 2 && !muted) {
+        const double ux = (x - 12.0) * 0.7071 + (y - 12.0) * 0.7071;
+        const double uy = -(x - 12.0) * 0.7071 + (y - 12.0) * 0.7071;
+        if (ux >= -7.0 && ux <= 7.0) {
+            const double bend = -2.0 + 0.045 * ux * ux;
+            if (fabs(uy - bend) <= 2.1)
+                return 1;
+        }
+        if ((ux + 6.4) * (ux + 6.4) / 6.2 + (uy - 1.6) * (uy - 1.6) / 10.5 <= 1.0)
+            return 1;
+        if ((ux - 6.4) * (ux - 6.4) / 6.2 + (uy - 1.6) * (uy - 1.6) / 10.5 <= 1.0)
+            return 1;
+        return 0;
+    }
+    if (type != 1 && type != 2 && !muted) {
+        if (x >= 9.0 && x <= 15.0 && y >= 5.0 && y <= 12.5)
+            return 1;
+        if ((x - 12.0) * (x - 12.0) + (y - 5.0) * (y - 5.0) <= 9.0)
+            return 1;
+        if ((x - 12.0) * (x - 12.0) + (y - 12.5) * (y - 12.5) <= 9.0)
+            return 1;
+        const double dx = x - 12.0, dy = y - 11.5;
+        const double r = sqrt(dx * dx + dy * dy);
+        if (dy >= 0.0 && fabs(r - 6.0) <= 1.15)
+            return 1;
+        if (seg_dist2(x, y, 12.0, 17.5, 12.0, 21.0) <= 1.2)
+            return 1;
+        if (seg_dist2(x, y, 8.5, 21.0, 15.5, 21.0) <= 1.2)
+            return 1;
+        return 0;
+    }
+    if (x >= 2.0 && x <= 6.5 && y >= 8.5 && y <= 15.5)
+        return 1;
+    if (x >= 6.5 && x <= 12.5) {
+        const double half = 3.5 + 5.0 * (x - 6.5) / 6.0;
+        if (fabs(y - 12.0) <= half)
             return 1;
     }
-    if (seg_dist2(x, y, 7.5, 8.5, 7.5, 17.5) <= 1.0)   /* where the magnet meets the cone */
-        return 1;
-    return muted && seg_dist2(x, y, -1, 26, 22, 0) <= 1.21;
+    if (muted || wave_tier == 0) {
+        return seg_dist2(x, y, 15.0, 8.0, 22.0, 16.0) <= 1.35 ||
+               seg_dist2(x, y, 22.0, 8.0, 15.0, 16.0) <= 1.35;
+    }
+    const double dx = x - 12.0, dy = y - 12.0;
+    if (dx > 1.5 && fabs(dy) <= dx * 0.95) {
+        const double r = sqrt(dx * dx + dy * dy);
+        if (fabs(r - 4.8) <= 1.05)
+            return 1;
+        if (wave_tier >= 2 && fabs(r - 8.6) <= 1.05)
+            return 1;
+    }
+    return 0;
 }
 
-/* rounded corners, as the box's (shape_samples): coverage of the pixel (of 16, 4 x 4 samples) by the shape, or by
- * the same shape inset px inside it */
-static int vol_cover(int col, int row, double inset)
+static int pill_cover(double col, double row, double w, double h, double rad, double inset)
 {
     int in = 0;
-    const double r = VOL_RADIUS - inset;
+    const double r = rad - inset;
+    const double eff_r = r > 0 ? r : 0;
     for (int sy = 0; sy < 4; ++sy)
         for (int sx = 0; sx < 4; ++sx) {
-            const double x = col + (sx + 0.5) / 4, y = row + (sy + 0.5) / 4;
-            if (x < inset || y < inset || x > VOL_W - inset || y > VOL_H - inset)
+            const double x = col + (sx + 0.5) / 4.0, y = row + (sy + 0.5) / 4.0;
+            if (x < inset || y < inset || x > w - inset || y > h - inset)
                 continue;
-            const double cx = x < VOL_RADIUS ? VOL_RADIUS : x > VOL_W - VOL_RADIUS ? VOL_W - VOL_RADIUS : x;
-            const double cy = y < VOL_RADIUS ? VOL_RADIUS : y > VOL_H - VOL_RADIUS ? VOL_H - VOL_RADIUS : y;
-            in += (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
+            const double cx = x < rad ? rad : x > w - rad ? w - rad : x;
+            const double cy = y < rad ? rad : y > h - rad ? h - rad : y;
+            in += (x - cx) * (x - cx) + (y - cy) * (y - cy) <= eff_r * eff_r;
         }
     return in;
 }
 
-/* the popup without its fill (alpha << 4 | index): only when the speaker or the name changes; the corners, outline,
- * speaker and name take some 20 ms on the car's processor, too long for every step (laggy) */
-static uint8_t g_vol_base[VOL_W * VOL_H];
-
-static int g_vol_base_muted = -1, g_vol_base_type = -1;
-
-void vol_base(int muted, int type)
+static void pill_base(int muted, int type, int wave_tier)
 {
-    const int by = VOL_BAR_Y, iy = VOL_BAR_Y + (VOL_BAR_H - VOL_ICON_H) / 2;
-    vol_text(type == 1 ? "Entertainment" : type == 2 ? "Telephone call" : "Volume", VOL_BAR_X, VOL_TEXT_TOP);
-    for (int row = 0; row < VOL_H; ++row)
-        for (int col = 0; col < VOL_W; ++col) {
-            const int cover = vol_cover(col, row, 0), inner = vol_cover(col, row, 1);
-            int index, alpha;
-            {   /* the panel and its 1 px outline over it, as the box's (sub_box): the outline at least as opaque as
-                 * the panel, half way to opaque, a quarter of the way to white (VOL_LIGHT) */
-                const double a = VOL_ALPHA / 15.0, ola = (1 + a) / 2;
-                const double w = cover > 0 && cover > inner ? (double)(cover - inner) / cover : 0;
-                const double oa = ola * w, na = oa + a * (1 - oa);
-                index = na > 0 && oa / na >= 0.5 ? VOL_LIGHT : VOL_DARK;
-                alpha = (int)(na * 15 + 0.5);
+    const int iy = (PILL_H - PILL_ICON_H) / 2;
+    for (int row = 0; row < PILL_H; ++row)
+        for (int col = 0; col < PILL_W; ++col) {
+            const int cover = pill_cover(col, row, PILL_W, PILL_H, PILL_RADIUS, 0.0);
+            if (!cover) {
+                g_vol_base[row * PILL_W + col] = 0;
+                continue;
             }
-            const int bx = col - VOL_BAR_X, bry = row - by;
-            if (bx >= 0 && bx < VOL_BAR_W && bry >= 0 && bry < VOL_BAR_H) {   /* the bar */
-                alpha = 15;
-                if (bx == 0 || bx == VOL_BAR_W - 1 || bry == 0 || bry == VOL_BAR_H - 1)
-                    index = VOL_EDGE;
-                else
-                    index = VOL_TRACK;
-            }
-            const int ix = col - VOL_ICON_X, iry = row - iy;
-            if (ix >= -2 && ix < VOL_ICON_W + 2 && iry >= -2 && iry < VOL_ICON_H + 2 && vol_speaker(ix + 0.5, iry + 0.5, muted)) {
-                index = VOL_PALE;
+            const int inner = pill_cover(col, row, PILL_W, PILL_H, PILL_RADIUS, 1.15);
+            const double a = PILL_ALPHA / 15.0, ola = (1.0 + a) / 2.0;
+            const double w = cover > inner ? (double)(cover - inner) / cover : 0.0;
+            const double oa = ola * w, na = oa + a * (1.0 - oa);
+            int index = na > 0 && oa / na >= 0.45 ? VOL_LIGHT : VOL_DARK;
+            int alpha = (int)(na * 15.0 + 0.5);
+
+            const int bx = col - PILL_BAR_X, bry = row - PILL_BAR_Y;
+            if (bx >= 0 && bx < PILL_BAR_W && bry >= 0 && bry < PILL_BAR_H &&
+                pill_cover(bx, bry, PILL_BAR_W, PILL_BAR_H, PILL_BAR_R, 0.0) >= 8) {
+                index = VOL_TRACK;
                 alpha = 15;
             }
-            /* the name: its coverage in the popup's own colours, darkest to lightest (no colour in between) */
-            const unsigned tc = g_vol_text[row * VOL_W + col];
-            if (tc >= 40) {
-                index = tc < 110 ? VOL_LIGHT : tc < 190 ? VOL_EDGE : VOL_PALE;
+
+            const int ix = col - PILL_ICON_X, iry = row - iy;
+            if (ix >= 0 && ix < PILL_ICON_W && iry >= 0 && iry < PILL_ICON_H &&
+                pill_icon(ix + 0.5, iry + 0.5, muted, type, wave_tier)) {
+                index = muted ? VOL_LIGHT : VOL_PALE;
                 alpha = 15;
             }
-            alpha = alpha * cover / 16;
-            g_vol_base[row * VOL_W + col] = alpha ? (uint8_t)(alpha << 4 | index) : 0;
+
+            alpha = (alpha * cover + 8) / 16;
+            g_vol_base[row * PILL_W + col] = alpha ? (uint8_t)(alpha << 4 | index) : 0;
         }
     g_vol_base_muted = muted;
     g_vol_base_type = type;
+    g_vol_base_wave = wave_tier;
 }
 
-/* the popup for level / max into g_vol_px: the base, then the fill (cream, its top and bottom rows and its end
- * paler; the end fades in, dithered) */
-static void vol_draw(int level, int max, int muted, int type)
+/* ready before the first step */
+void vol_prepare(void)
 {
-    static const unsigned char bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-    if (muted != g_vol_base_muted || type != g_vol_base_type)
-        vol_base(muted, type);
-    memcpy(g_vol_px, g_vol_base, sizeof(g_vol_px));
-    const int inner = VOL_BAR_W - 4;   /* outline and a 1 px gap on each side */
-    const int fill = max > 0 ? (int)((double)inner * (level < 0 ? 0 : level > max ? max : level) / max + 0.5) : 0;
-    for (int bry = 2; bry < VOL_BAR_H - 2; ++bry) {
-        const int row = VOL_BAR_Y + bry;
-        for (int bx = 2; bx < 2 + fill; ++bx) {
-            const int col = VOL_BAR_X + bx, end = 2 + fill - bx;   /* 1 = the last column */
-            const int glow = end <= VOL_GLOW && bayer[row & 3][col & 3] * VOL_GLOW >= (end - 1) * 16;
-            const int index = bry == 2 || bry == VOL_BAR_H - 3 || end <= 2 || glow ? VOL_PALE : VOL_CREAM;
-            g_vol_px[row * VOL_W + col] = (uint8_t)(15 << 4 | index);
+    pill_base(0, 1, 2);
+}
+
+static int vol_pct(int level, int max)
+{
+    if (max <= 0 || level <= 0)
+        return 0;
+    if (level >= max)
+        return 100;
+    return (level * 100 + max / 2) / max;
+}
+
+static void pill_draw(int fill_px, int pct, int muted, int type)
+{
+    const int wave_tier = (muted || pct <= 0) ? 0 : (pct > 35 ? 2 : 1);
+    if (muted != g_vol_base_muted || type != g_vol_base_type || wave_tier != g_vol_base_wave)
+        pill_base(muted, type, wave_tier);
+    memcpy(g_vol_px, g_vol_base, PILL_W * PILL_H);
+
+    if (!muted && fill_px > 0) {
+        if (fill_px > PILL_BAR_W)
+            fill_px = PILL_BAR_W;
+        const double fr = fill_px < PILL_BAR_H ? fill_px * 0.5 : (double)PILL_BAR_R;
+        for (int bry = 0; bry < PILL_BAR_H; ++bry) {
+            const int row = PILL_BAR_Y + bry;
+            for (int bx = 0; bx < fill_px; ++bx) {
+                if (pill_cover(bx, bry, fill_px, PILL_BAR_H, fr, 0.0) >= 8) {
+                    const int idx = (bry == 1 || bx >= fill_px - 2) ? VOL_PALE : VOL_CREAM;
+                    g_vol_px[row * PILL_W + PILL_BAR_X + bx] = (uint8_t)(15 << 4 | idx);
+                }
+            }
         }
+    }
+
+    char label[12];
+    if (muted)
+        snprintf(label, sizeof(label), "MUTE");
+    else
+        snprintf(label, sizeof(label), "%d%%", pct < 0 ? 0 : pct > 100 ? 100 : pct);
+    int x = PILL_TEXT_RIGHT - pill_text_width(label);
+    const int hi = muted ? VOL_EDGE : VOL_PALE;
+    const int mid = muted ? VOL_LIGHT : VOL_EDGE;
+    for (const char* t = label; *t; ++t) {
+        const int g = panel_glyph((unsigned char)*t);
+        const unsigned char* bits = panel_bits + panel_glyphs[g].offset;
+        const int gw = panel_glyphs[g].width;
+        const int gx = x + panel_glyphs[g].left;
+        for (int row = 0; row < PANEL_FONT_HEIGHT; ++row) {
+            const int py = PILL_TEXT_TOP + row;
+            if (py < 0 || py >= PILL_H)
+                continue;
+            for (int col = 0; col < gw; ++col) {
+                const int px = gx + col;
+                if (px < PILL_BAR_X + PILL_BAR_W + 4 || px >= PILL_W - 6)
+                    continue;
+                const unsigned cov = bits[row * gw + col];
+                if (cov >= 56) {
+                    const int idx = cov >= 175 ? hi : (cov >= 105 ? mid : VOL_LIGHT);
+                    g_vol_px[py * PILL_W + px] = (uint8_t)(15 << 4 | idx);
+                }
+            }
+        }
+        x += panel_glyphs[g].advance;
     }
 }
 
-/* every window policy round: a new line in VOL_FILE shows the popup, VOL_SHOW_MS after the last one it goes */
+void vol_clear(void)
+{
+    if (g_sub.vol_in) {
+        sub_put(g_vol.drawn_x, g_vol.drawn_y, g_vol.drawn_w, g_vol.drawn_h, 0);
+        g_sub.vol_in = 0;
+    }
+    g_vol.fade = 0;
+    g_vol.last_alpha = 0;
+}
+
+static void vol_put_rect(int x, int y, int w, int h, const uint8_t* src, int alpha15)
+{
+    if (g_sub.vol_in)
+        sub_put(g_vol.drawn_x, g_vol.drawn_y, g_vol.drawn_w, g_vol.drawn_h, 0);
+    if (alpha15 <= 0) {
+        g_sub.vol_in = 0;
+        g_vol.last_alpha = 0;
+        return;
+    }
+    const uint8_t* ptr = src;
+    if (alpha15 < 15) {
+        const int n = w * h;
+        for (int i = 0; i < n; ++i) {
+            const int a = ((src[i] >> 4) * alpha15 + 7) / 15;
+            g_vol_faded[i] = a ? (uint8_t)(a << 4 | (src[i] & 15)) : 0;
+        }
+        ptr = g_vol_faded;
+    }
+    sub_put(x, y, w, h, ptr);
+    g_vol.drawn_x = x;
+    g_vol.drawn_y = y;
+    g_vol.drawn_w = w;
+    g_vol.drawn_h = h;
+    g_vol.last_alpha = alpha15;
+    g_sub.vol_in = 1;
+}
+
+/* every window policy round: a new line in VOL_FILE slides the bar in; it leaves PILL_SHOW_MS after the last one */
 void vol_policy(long long now)
 {
     if (g_vol.off)
         return;
+    int dirty = 0;
     if (now >= g_vol.read_at) {
         g_vol.read_at = now + VOL_POLL_MS;
         char line[64] = "";
@@ -186,35 +289,84 @@ void vol_policy(long long now)
             if (!first && g_win.shown == 1) {
                 if (g_vol.shown++ < 20)
                     say("volume: %d of %d%s", level, max, muted ? ", muted" : "");
-                if (!g_sub.vol_in || g_vol.fade || level != g_vol.level || max != g_vol.max ||
-                    muted != g_vol.muted || type != g_vol.type) {
-                    vol_draw(level, max, muted, type);
-                    sub_put(vol_x(), vol_y(), VOL_W, VOL_H, g_vol_px);
+                const int pct = muted ? 0 : vol_pct(level, max);
+                const int target_fill = (pct * PILL_BAR_W + 50) / 100;
+                if (g_vol.fade == 0) {
+                    g_vol.disp_fill = target_fill * 16;
+                    g_vol.fade = 1;
+                    g_vol.until = now;
+                } else if (g_vol.fade == 3) {
+                    double out_t = (double)(now - g_vol.until) / PILL_OUT_MS;
+                    if (out_t < 0.0) out_t = 0.0;
+                    if (out_t > 1.0) out_t = 1.0;
+                    g_vol.fade = 1;
+                    g_vol.until = now - (long long)((1.0 - out_t) * PILL_IN_MS);
+                } else if (g_vol.fade == 2) {
+                    g_vol.until = now;
                 }
                 g_vol.level = level;
                 g_vol.max = max;
                 g_vol.muted = muted;
                 g_vol.type = type;
-                g_vol.until = now + VOL_SHOW_MS;
-                g_vol.fade = 0;
-                g_sub.vol_in = 1;
+                pill_draw(g_vol.disp_fill >> 4, pct, muted, type);
+                dirty = 1;
             }
         }
     }
-    if (g_sub.vol_in && now >= g_vol.until + VOL_FADE_MS) {
-        sub_put(vol_x(), vol_y(), VOL_W, VOL_H, 0);
-        g_sub.vol_in = 0;
-        g_vol.fade = 0;
-    } else if (g_sub.vol_in && now >= g_vol.until) {   /* fading: each step its alpha scaled down */
-        const int step = 1 + (int)((now - g_vol.until) * VOL_FADE_STEPS / VOL_FADE_MS);   /* 1 .. VOL_FADE_STEPS */
-        if (step != g_vol.fade && step < VOL_FADE_STEPS) {
-            g_vol.fade = step;
-            const int keep = VOL_FADE_STEPS - step;
-            for (int i = 0; i < VOL_W * VOL_H; ++i) {
-                const int a = (g_vol_px[i] >> 4) * keep / VOL_FADE_STEPS;
-                g_vol_faded[i] = a ? (uint8_t)(a << 4 | (g_vol_px[i] & 15)) : 0;
-            }
-            sub_put(vol_x(), vol_y(), VOL_W, VOL_H, g_vol_faded);
+    if (g_vol.fade == 0)
+        return;
+    const int pct = g_vol.muted ? 0 : vol_pct(g_vol.level, g_vol.max);
+    const int target16 = ((pct * PILL_BAR_W + 50) / 100) * 16;
+    if (g_vol.disp_fill != target16) {
+        const int diff = target16 - g_vol.disp_fill;
+        int step = (diff * 3) / 8;
+        if (step == 0)
+            step = diff > 0 ? 1 : -1;
+        const int prev_px = g_vol.disp_fill >> 4;
+        g_vol.disp_fill += step;
+        if (abs(target16 - g_vol.disp_fill) <= 4)
+            g_vol.disp_fill = target16;
+        if ((g_vol.disp_fill >> 4) != prev_px) {
+            pill_draw(g_vol.disp_fill >> 4, pct, g_vol.muted, g_vol.type);
+            dirty = 1;
         }
     }
+    int y = PILL_Y_TARGET, alpha15 = 15;
+    if (g_vol.fade == 1) {
+        const long long dt = now - g_vol.until;
+        if (dt >= PILL_IN_MS) {
+            g_vol.fade = 2;
+            g_vol.until = now;
+        } else {
+            const double t = dt <= 0 ? 0.0 : (double)dt / PILL_IN_MS;
+            const double u = 1.0 - t;
+            const double e = 1.0 - u * u * u;
+            y = PILL_Y_START + (int)((PILL_Y_TARGET - PILL_Y_START) * e + 0.5);
+            alpha15 = (int)(e * 15.0 + 0.5);
+            if (alpha15 < 1)
+                alpha15 = 1;
+        }
+    } else if (g_vol.fade == 2) {
+        if (now - g_vol.until >= PILL_SHOW_MS) {
+            g_vol.fade = 3;
+            g_vol.until = now;
+        }
+    }
+    if (g_vol.fade == 3) {
+        const long long dt = now - g_vol.until;
+        if (dt >= PILL_OUT_MS) {
+            vol_clear();
+            return;
+        }
+        const double t = dt <= 0 ? 0.0 : (double)dt / PILL_OUT_MS;
+        const double e = t * t * t;
+        y = PILL_Y_TARGET + (int)((PILL_Y_END - PILL_Y_TARGET) * e + 0.5);
+        alpha15 = (int)((1.0 - e) * 15.0 + 0.5);
+        if (alpha15 <= 0) {
+            vol_clear();
+            return;
+        }
+    }
+    if (dirty || !g_sub.vol_in || y != g_vol.drawn_y || vol_x() != g_vol.drawn_x || alpha15 != g_vol.last_alpha)
+        vol_put_rect(vol_x(), y, PILL_W, PILL_H, g_vol_px, alpha15);
 }

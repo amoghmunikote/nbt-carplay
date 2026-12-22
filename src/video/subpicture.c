@@ -225,7 +225,7 @@ void panel_open(void)
     g_panel.text_at = 0;
     g_vol.off = access(RT_DIR "/decoder.novolume", F_OK) == 0;
     if (!g_vol.off)
-        vol_base(0, 1);   /* ready before the first step */
+        vol_prepare();
 }
 
 /* a w x h block of the frame at x, y: from src (rows of w), or cleared (src 0); clipped to the frame */
