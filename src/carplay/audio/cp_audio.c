@@ -38,8 +38,8 @@
  * streams 100 media and 101). With the mix at 48 kHz that sound went through two linear interpolations, 44.1 -> 48
  * here and 48 -> 44.1 at the output, which costs the high notes (issue: "the high frequencies are distorted", since
  * the output moved to f3 on 2026-12-06; one interpolation until then). So with that output the mix always runs at
- * the output's 44.1 kHz: resample() and fill_multi() then hand every sample on as it came (host test
- * test_audio_rate_host.c), and a 48 kHz stream is converted once. Not at this rate: the call ring in shared memory
+ * the output's 44.1 kHz: resample() and fill_multi() then hand every sample on as it came,
+ * and a 48 kHz stream is converted once. Not at this rate: the call ring in shared memory
  * (CALLSHM_RATE) and the stereo outputs (STEREO_RATE); the times below given in samples (duck, fades, the gain's
  * release) are 9 % longer at 44.1 kHz and the gain's crossover is at 230 Hz.
  * Sound quality: music from the iPhone at 44.1 kHz (wired, which /info now asks for: cp_airplay.c) leaves

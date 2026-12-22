@@ -36,7 +36,7 @@ settings, and the slots `slot-a/` and `slot-b/`, each a complete version) and `/
 | `hmi/` | The iDrive plugin, its loader and `reboot/` (`nbt_reset`). |
 | `platform/` | MOST/DSI client and controller decoding from NBT-AAD (PolyForm Noncommercial, notices kept). |
 
-Host tests are in [tests/](../tests), grouped the same way. Build and development scripts are in
+Build and development scripts are in
 [scripts/](../scripts), the installer in [installer/](../installer).
 
 ## Programs and their sources

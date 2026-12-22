@@ -110,8 +110,8 @@ permission below. They contain no code from NBT-AAD or the rest of this project:
   generator `scripts/gen_panel_font.py`
 - `src/hmi/reboot/nbt_reset.c`, `src/hmi/reboot/hsfz.h`
 - `src/service/nbt-gpu-watch.sh` (records iDrive's graphics hang)
-- the CarPlay work: everything in `src/carplay/` (`nbt_carplay`, its parts and `lwip_port/`), its host tests in
-  `tests/carplay/`, `scripts/mbedtls_empty_name.py`, `scripts/carplay_deps.py`
+- the CarPlay work: everything in `src/carplay/` (`nbt_carplay`, its parts and `lwip_port/`),
+  `scripts/mbedtls_empty_name.py`, `scripts/carplay_deps.py`
 
 `src/common/nbt_paths.h`, the RAM file and setting names that programs under both licences share, is offered under
 either: `GPL-3.0-only OR PolyForm-Noncommercial-1.0.0`.

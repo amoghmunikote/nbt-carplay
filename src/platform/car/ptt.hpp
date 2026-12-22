@@ -6,7 +6,7 @@
 // Steering-wheel voice (PTT) button: MOST FBlock 0x15 (MFL) inst 02, fkt 0x512 (PTTButton1), Status, 1 byte
 // (1 pressed, 0 released, 3 cancel, 2 ignored). Copies only: the HMI still gets it (short press = BMW voice dialog, long
 // press = phone voice session). The HMI times a long press itself (750 ms, HmiMain3D onPTTButtonStatus @0x252334); so
-// does this class, from the time each message was received. Pure: host-tested in tests/test_ptt.cpp.
+// does this class, from the time each message was received.
 
 #include <stdint.h>
 

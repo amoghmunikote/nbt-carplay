@@ -32,7 +32,7 @@
 //       [3] status 0 released / 1 pressed / 2 held / 3 no change  [4] tilt 1 up 2 right 4 down 8 left (0 = release)
 //       [5] cluster 0x00 hard keys / 0x1D tilt / 0x1E knob (sensor 1 = centre push)  [6] sensor: hard-key bit n = the
 //       35up slot n above (same HMI key table), so NBT_KEY_<slot> overrides apply to both protocols.
-// Everything here is plain C++98 so the host test (tests/test_ccs_decoder.cpp) can replay car logs.
+// Everything here is plain C++98.
 
 #include <stddef.h>
 #include <stdint.h>

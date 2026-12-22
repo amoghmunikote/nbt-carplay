@@ -1,4 +1,4 @@
-/* lwIP compiler / platform definitions for nbt_carplay (QNX 6.5 x86, also Linux for the host tests).
+/* lwIP compiler / platform definitions for nbt_carplay (QNX 6.5 x86).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  */

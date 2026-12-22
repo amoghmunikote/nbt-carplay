@@ -3,7 +3,7 @@
  *
  * Until now both converted with a straight line between two samples. That costs the highs (-2.9 dB at 15 kHz, -5.3 dB
  * at 20 kHz from 48 kHz) and folds mirror images back into the music: a 10 kHz tone from 48 kHz to 44.1 kHz came out
- * with a second tone at 6.1 kHz only 24 dB below it (test_hq_resample_host.c measures both).
+ * with a second tone at 6.1 kHz only 24 dB below it.
  *
  * This is an exact rational polyphase converter: for in -> out, g = gcd(in, out), the signal is taken up by L = out / g
  * and down by M = in / g through one windowed-sinc low-pass (Kaiser window), L phases of `taps` coefficients,

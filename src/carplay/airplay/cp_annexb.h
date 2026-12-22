@@ -1,7 +1,7 @@
 /* nbt_carplay: a frame of length-prefixed NAL units (avcC) to Annex B (start codes), for cp_screen.c.
  * SPDX-License-Identifier: GPL-3.0-only
  *
- * A header of its own so that it can be checked on a PC (test_annexb_host.c). Two bounds the conversion did not have
+ * Two bounds the conversion did not have
  *, both only reachable by a frame no iPhone sends:
  *   - a NAL length close to 2^32 made "position + length" wrap around and pass the "fits in the frame" test, and the
  *     copy then ran far past the frame;

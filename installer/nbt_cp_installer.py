@@ -67,7 +67,7 @@ OLD_RT_DIR = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 # loader's two RAM files); no '.' or '..' in a path, no wildcards, no variables, a relative path only after a cd into
 # our folders; slay only for our own programs. Anything else is refused and nothing of that command reaches the head
 # unit. The dry run (--dry-run) sends only the commands that read (READS) and prints the others.
-# Also refused (2026-12-11; each of these got through before, test_installer_guard.py): a program the installer does
+# Also refused (2026-12-11; each of these got through before): a program the installer does
 # not run (reboot, dd, ... were not looked at, only the programs in CHANGES and slay were), a command substitution
 # (` or $( outside single quotes), a quoted operator ('&&' is a word to the shell, a separator to shlex: it hid
 # "rm -rf '<ours>/x' '&&' cat /opt" as cat), an operator shlex returns as one run (');' and '&&(' hid the rm after them

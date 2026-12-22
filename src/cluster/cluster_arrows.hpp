@@ -4,7 +4,7 @@
 // bottom), then scaled and moved into the display's box, and shrunk when a shape would not fit. Nothing leaves the box:
 // before this, a roundabout exit straight ahead ran its arrow head past the top edge of the 6WB's plane (it showed as a
 // fork), sharp turns ran out at the bottom, and a turn to the right ended on the distance bar (owner's photos
-// 2026-12-13/14; test_cluster_arrows_host.cpp).
+// 2026-12-13/14).
 //
 // No MOST, no files: only geometry, so a PC can test it.
 #pragma once

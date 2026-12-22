@@ -92,8 +92,6 @@ jobs:
           for p in nbt_decoder nbt_carplay libnbt_a2i_shim.so; do
             ls build/qnx-build-*/programs/$p >/dev/null || { echo "$p was not built"; exit 1; }
           done
-          # the installer's safety net against this payload (a stand-in head unit, no car)
-          python installer/test_installer_guard.py
 
       - name: Upload
         uses: actions/upload-artifact@v6

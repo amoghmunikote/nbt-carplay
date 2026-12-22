@@ -10,7 +10,7 @@
  * Strings outside the BMP (an emoji in an iPhone's name) are UTF-16 surrogate pairs <-> 4-byte UTF-8 both ways; a count
  * larger than the data it describes, and more than BP_MAX_OBJECTS objects (shared references are decoded each time
  * they are used), make the plist unreadable instead of overrunning a buffer or expanding without end (
- * from the GPL fork of this code, "Modified by OrpheeGT"). Host test: test_bplist_host.c.
+ * from the GPL fork of this code, "Modified by OrpheeGT").
  */
 #include <stdio.h>
 #include <stdlib.h>

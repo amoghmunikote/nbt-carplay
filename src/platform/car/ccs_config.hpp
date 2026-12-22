@@ -3,8 +3,7 @@
 #ifndef CAR_CCS_CONFIG_HPP
 #define CAR_CCS_CONFIG_HPP
 
-// The iDrive controller and steering-wheel voice button settings, read from the environment in one place (host-tested:
-// tests/test_ccs_config.cpp). Read once at start-up and handed to the consumer.
+// The iDrive controller and steering-wheel voice button settings, read from the environment in one place. Read once at start-up and handed to the consumer.
 //   NBT_KNOB_INST=hex      controller instance (default 03)
 //   NBT_KNOB_CCS_INST=hex  older CCS controller (fkt C10/C20) instance (default 01)
 //   NBT_KNOB_INVERT=1      reverse the rotary direction

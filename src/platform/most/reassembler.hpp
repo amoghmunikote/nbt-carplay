@@ -10,7 +10,7 @@
 // The vendor's table has no limits. We see the head unit's traffic and not just our own, so this one has them: a fixed
 // number of slots, a cap on each message, and the oldest entry goes when a new one needs room. A pending entry has no
 // timeout: it waits for its last segment, its next first segment, or eviction. The client buffers only headers a route
-// wants. Pure: host-tested in tests/test_most_reassembler.cpp.
+// wants.
 
 #include "most/msg.hpp"
 #include <vector>

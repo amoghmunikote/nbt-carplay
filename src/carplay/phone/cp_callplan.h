@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
- * Pure logic, no I/O (host test: test_callplan_host.c); cp_tel.c feeds it and carries out what it returns. Written for
+ * Pure logic, no I/O; cp_tel.c feeds it and carries out what it returns. Written for
  * this repository after the description in the knowledge base shared with us (its section 5, car-proven there):
  *
  *   IDLE -> RING_PREP -> RINGING -> ANSWERED -> UP_PREP -> ACTIVE -> IDLE
