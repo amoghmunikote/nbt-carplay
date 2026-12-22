@@ -35,7 +35,7 @@ enum {
 static void bsp_int(uint8_t* b, int off, int32_t v) { memcpy(b + off, &v, 4); }
 
 /* 1 if the 4x4 and 8x8 scaling lists are all flat (16): the only case the hand-over below covers */
-static int hw_flat_scaling(const VdpPictureInfoH264* p)
+static inline int hw_flat_scaling(const VdpPictureInfoH264* p)
 {
     for (int i = 0; i < 6; ++i)
         for (int j = 0; j < 16; ++j)
@@ -50,7 +50,7 @@ static int hw_flat_scaling(const VdpPictureInfoH264* p)
 
 /* VdpPictureInfoH264 -> nvh264bspPictureDecode; row_of(surface) gives a reference's row in the reference table, < 0
  * for one that is not known (returns -1 then) */
-static int hw_bsp_fill(uint8_t* b, const VdpPictureInfoH264* p, int (*row_of)(VdpVideoSurface))
+static inline int hw_bsp_fill(uint8_t* b, const VdpPictureInfoH264* p, int (*row_of)(VdpVideoSurface))
 {
     memset(b, 0, BSP_SIZE);
     bsp_int(b, BSP_FLAGS, (p->is_reference ? 1 : 0) | (p->field_pic_flag ? 4 : 0) | (p->bottom_field_flag ? 8 : 0));

@@ -90,7 +90,7 @@ def main():
     parser.add_argument('--built', type=Path, required=True, help='output folder of scripts/build_all.py')
     parser.add_argument('--decoder', type=Path,
                         help='nbt_decoder to include (decoder mode). Default: the one --built has '
-                             '(src/video/nbt_decoder.c)')
+                             '(src/video/)')
     args = parser.parse_args()
     version = args.version or build_version()
     files = built_files(args.built.resolve())
