@@ -399,7 +399,7 @@ def compile_all(b, work, out, hmi_libs):
     b.section("nbt_knob, nbt_cluster (MOST/DSI)")
     ref = [(platform / n).as_posix() for n in ("dsi_client.cpp", "most/client.cpp")]
     inc = "-I" + platform.as_posix()
-    b.must_all([(b.cxx(inc, "nbt_knob.cpp", *ref, (platform / "car/ccs_input.cpp").as_posix(), "-o", o("nbt_knob")),
+    b.must_all([(b.cxx(inc, *sorted(p.name for p in controller.glob("*.cpp")), *ref, (platform / "car/ccs_input.cpp").as_posix(), "-o", o("nbt_knob")),
                  controller),
                 (b.cxx(inc, "nbt_cluster.cpp", *ref, "-o", o("nbt_cluster"), "-lm"), cluster)])
 

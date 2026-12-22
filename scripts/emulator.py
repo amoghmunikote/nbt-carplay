@@ -231,7 +231,7 @@ def build_knob(folder):
     platform = ROOT / "src/platform"
     sources = [str(platform / n) for n in ("dsi_client.cpp", "most/client.cpp", "car/ccs_input.cpp")]
     knob = folder / "nbt_knob"
-    subprocess.run([build_qnx.tool("qcc"), *build_qnx.CXX, "-I" + str(platform), "nbt_knob.cpp", *sources,
+    subprocess.run([build_qnx.tool("qcc"), *build_qnx.CXX, "-I" + str(platform), *sorted(p.name for p in knob_dir.glob("*.cpp")), *sources,
                     "-o", str(knob)], check=True, cwd=str(knob_dir))
     return knob
 
