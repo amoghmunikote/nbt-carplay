@@ -42,7 +42,7 @@
 #include "cp_tel.h"
 
 #define MODE_FILE "/fs/ram3/nbt-cp-bt-mode"
-#define NAD16_FILE "/var/opt/hmi/data/rw/NbtAndroidAutoRT/nad-16k"
+#define NAD16_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/nad-16k"
 #define TEL_WANT "/fs/ram3/nbt-cp-tel-want"
 #define TEL_HAVE "/fs/ram3/nbt-cp-tel-have"
 #define TEL_FOREIGN "/fs/ram3/nbt-cp-tel-foreign"   /* nbt_knob: a telephone connection of someone else (its id) */
@@ -940,7 +940,7 @@ static void call_down(void)
  * iDrive's Telephone menu, which has no phone in this mode (user 2026-12-03). The URL: the package file
  * carplay.tel-url (one line), else "mobilephone:" (CAR-INPUT(tel-key-url)) */
 #define TEL_UI "/fs/ram3/nbt-cp-ui"
-#define TEL_URL_FILE "/var/opt/hmi/data/rw/NbtAndroidAutoRT/carplay.tel-url"
+#define TEL_URL_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.tel-url"
 static void ui_if_asked(void)
 {
     char url[96] = "mobilephone:";
@@ -998,10 +998,10 @@ static void* worker(void* arg)
             pthread_mutex_unlock(&g_m);
         }
         if (a & CPA_SHOW) {   /* ringing: CarPlay on screen if it is hidden (the plugin's show request, no key to iDrive) */
-            if (access("/fs/ram3/nbt-aa-hidden", F_OK) == 0) {
+            if (access("/fs/ram3/nbt-cp-hidden", F_OK) == 0) {
                 /* "call": the plugin goes back to the screen it came from once the call is over, unless the driver
-                 * chose another one meanwhile (aa_entry_plugin, g_telBack; user 2026-12-03) */
-                flag_set("/fs/ram3/nbt-aa-show", "call\n");
+                 * chose another one meanwhile (cp_entry_plugin, g_telBack; user 2026-12-03) */
+                flag_set("/fs/ram3/nbt-cp-show", "call\n");
                 say("tel: ringing: CarPlay to the front (back to the screen before when the call is over)");
             }
         }

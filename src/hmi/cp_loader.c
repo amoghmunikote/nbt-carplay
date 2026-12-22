@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Valentin Radu
-/* libNbtAndroidAuto.so: the small loader iDrive loads from Plugins/NbtAndroidAuto (user 2026-12-06).
+/* libNbtAppleCarplay.so: the small loader iDrive loads from Plugins/NbtAppleCarplay (user 2026-12-06).
  *
- * The plugin and everything it starts live in two slots, NbtAndroidAutoRT/slot-a and slot-b, each a complete set:
- * the real plugin libNbtAndroidAutoMain.so, its XML and texts, boot.sh and the programs. The file NbtAndroidAutoRT/slot
+ * The plugin and everything it starts live in two slots, NbtAppleCarplayRT/slot-a and slot-b, each a complete set:
+ * the real plugin libNbtAppleCarplayMain.so, its XML and texts, boot.sh and the programs. The file NbtAppleCarplayRT/slot
  * ("a" or "b") says which one to use. At each start of iDrive this loader:
- *   1. loads nothing when a USB stick with disable_aacp.txt is in the car (below), or NbtAndroidAutoRT/disabled is there;
+ *   1. loads nothing when a USB stick with disable_carplay.txt is in the car (below), or NbtAppleCarplayRT/disabled is there;
  *   2. takes the selected slot when it is valid, else the other one when that is valid, else nothing. Valid: the real
  *      plugin is there and the slot has no "unproven" mark. Only the installer sets the mark, while it writes a slot,
  *      so a slot left half written is not started. A running version is not checked: one that crashes is loaded
  *      again at the next start (the stick above stops that). A fallback does not change the slot file: About shows
  *      it, and choosing a slot (About, the installer) clears its mark;
- *   3. links /fs/ram3/nbt-aa-slot to the slot (a process manager link, in RAM, as boot.sh's link for natp), which the
+ *   3. links /fs/ram3/nbt-cp-slot to the slot (a process manager link, in RAM, as boot.sh's link for natp), which the
  *      manifest's XML, texts and images paths go through: BMW's PluginApp reads them in the real plugin's create();
- *   4. writes /fs/ram3/nbt-aa-slot-info (running=, selected=) for the installer and nbt_reset;
+ *   4. writes /fs/ram3/nbt-cp-slot-info (running=, selected=) for the installer and nbt_reset;
  *   5. loads the real plugin as iDrive loads plugins (dlopen RTLD_NOW | RTLD_LOCAL, libCoreFramework's
  *      DynamicLibrary::load) and passes create() and destroy() on to it.
  * When nothing is loaded, create() returns no app.
  *
- * The stick (user 2026-12-06): a file disable_aacp.txt at the root of a USB stick (/fs/usb0, where a stick appeared in
+ * The stick (user 2026-12-06): a file disable_carplay.txt at the root of a USB stick (/fs/usb0, where a stick appeared in
  * the car; /fs/usb1 for a second one), whatever its content, overrides everything else: nothing is loaded at this
  * start. The file is only looked for, never opened, and nothing is written about it: the first start without the stick
  * is as before. CAR-INPUT(usb-stick): whether the car has mounted the stick by the time iDrive creates the plugin
@@ -34,14 +34,14 @@
 #include <dlfcn.h>
 #include <sys/pathmgr.h>
 
-#define RT "/var/opt/hmi/data/rw/NbtAndroidAutoRT/"
-#define LINK "/fs/ram3/nbt-aa-slot"
-#define INFO "/fs/ram3/nbt-aa-slot-info"
-#define MAIN "libNbtAndroidAutoMain.so"
+#define RT "/var/opt/hmi/data/rw/NbtAppleCarplayRT/"
+#define LINK "/fs/ram3/nbt-cp-slot"
+#define INFO "/fs/ram3/nbt-cp-slot-info"
+#define MAIN "libNbtAppleCarplayMain.so"
 #define MARK "unproven"
-#define STICK "disable_aacp.txt"
+#define STICK "disable_carplay.txt"
 
-/* as aa_entry_plugin.cpp's PluginAppInfo (20 bytes): the symbol iDrive looks up */
+/* as cp_entry_plugin.cpp's PluginAppInfo (20 bytes): the symbol iDrive looks up */
 struct PluginAppInfo {
     unsigned short major, minor;
     const char *name, *vendor;
@@ -139,4 +139,4 @@ static void destroy(void *app)
     if (g_real && g_real->destroy) g_real->destroy(app);
 }
 
-const struct PluginAppInfo pluginAppInfo = { 1, 0, "NbtAndroidAuto", "NBT-Project", create, destroy };
+const struct PluginAppInfo pluginAppInfo = { 1, 0, "NbtAppleCarplay", "NBT-Project", create, destroy };

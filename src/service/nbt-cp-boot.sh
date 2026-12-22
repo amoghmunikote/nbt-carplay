@@ -1,20 +1,20 @@
 #!/bin/sh
 # CarPlay on the original NBT: start the service from the persistent package.
-# Started by the HMI plugin (libNbtAndroidAutoMain.so) as soon as the HMI created it, and again when the page is opened
+# Started by the HMI plugin (libNbtAppleCarplayMain.so) as soon as the HMI created it, and again when the page is opened
 # while the service is not running. The plugin runs the boot.sh of the slot it was loaded from (user 2026-12-06:
-# NbtAndroidAutoRT/slot-a or slot-b, each a complete version; the loader libNbtAndroidAuto.so picks one, see
-# src/hmi/aa_loader.c): the programs come from this script's own folder ($S), the settings from the package folder
-# ($P), shared by both slots. By hand: sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a/boot.sh
+# NbtAppleCarplayRT/slot-a or slot-b, each a complete version; the loader libNbtAppleCarplay.so picks one, see
+# src/hmi/cp_loader.c): the programs come from this script's own folder ($S), the settings from the package folder
+# ($P), shared by both slots. By hand: sh /var/opt/hmi/data/rw/NbtAppleCarplayRT/slot-a/boot.sh
 # nbt_decoder shows the picture, iDrive controller (nbt_knob), RAM only at runtime.
-# Disable everything: touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/disabled (the loader then loads no plugin either)
-P=/var/opt/hmi/data/rw/NbtAndroidAutoRT
+# Disable everything: touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/disabled (the loader then loads no plugin either)
+P=/var/opt/hmi/data/rw/NbtAppleCarplayRT
 case $0 in */*) S=${0%/*} ;; *) S=. ;; esac
-R=/fs/ram3/nbt-aa-native
-LOG=/fs/ram3/nbt-aa-boot.log
+R=/fs/ram3/nbt-cp-native
+LOG=/fs/ram3/nbt-cp-boot.log
 exec >> $LOG 2>&1
 echo "=== boot.sh `date` (programs from $S)"
 # the version in use first (user 2026-12-07: every log says what is being debugged); native_service puts it at the top
-# of each program's log too (NBT_AA_VERSION, NBT_AA_SLOT below)
+# of each program's log too (NBT_CP_VERSION, NBT_CP_SLOT below)
 V=`sed 1q $S/version 2>/dev/null`
 echo "version ${V:-unknown} (${S##*/})"
 # first (2026-12-06): disabled starts nothing, not even the shim's link for natp below
@@ -82,7 +82,7 @@ for f in native_service nbt_knob accessory_window; do
   cp $S/$f $R/$f && chmod 700 $R/$f
 done
 # No gate (user 2026-11-12): the phone is taken at once, the session runs in the background and the picture stays hidden
-# (/fs/ram3/nbt-aa-hidden) until the CarPlay page is opened. The old behaviour (phone only after the page was opened
+# (/fs/ram3/nbt-cp-hidden) until the CarPlay page is opened. The old behaviour (phone only after the page was opened
 # once): touch $P/gate-on ("Connect automatically" unticked in iDrive's menu; native_service looks at it before every
 # connection, so this copy only matters for older native_service builds)
 rm -f $R/gate.mode
@@ -126,20 +126,20 @@ mkdir -p $L
 # Persistent logging (Advanced > Logging, user 2026-12-07; session-logs in the package, off by default): the session
 # programs' logs (nbt_carplay, nbt_decoder, ...) and native.log are written straight into $L instead
 # of RAM, line by line, so they reach a crash or a sudden restart (car 2026-12-07: a graphics driver crash restarted
-# the head unit and the session's logs were gone with the RAM). native_service writes them there (NBT_AA_LOG_DIR) and
-# keeps logs + logs.prev under 20 MB. Decided per service start: /fs/ram3/nbt-aa-logging tells the Logging page.
+# the head unit and the session's logs were gone with the RAM). native_service writes them there (NBT_CP_LOG_DIR) and
+# keeps logs + logs.prev under 20 MB. Decided per service start: /fs/ram3/nbt-cp-logging tells the Logging page.
 # Off: only the copies below, taken when the service's state changes.
 NL=$R/native.log
-unset NBT_AA_LOG_DIR
+unset NBT_CP_LOG_DIR
 if test -e $P/session-logs; then
-  export NBT_AA_LOG_DIR=$L
+  export NBT_CP_LOG_DIR=$L
   NL=$L/native.log
-  echo on > /fs/ram3/nbt-aa-logging
+  echo on > /fs/ram3/nbt-cp-logging
   echo "persistent logging: on ($L)"
 else
-  rm -f /fs/ram3/nbt-aa-logging
+  rm -f /fs/ram3/nbt-cp-logging
 fi
-export NBT_AA_VERSION="${V:-unknown}" NBT_AA_SLOT="${S##*/}"
+export NBT_CP_VERSION="${V:-unknown}" NBT_CP_SLOT="${S##*/}"
 cd $R
 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
 echo "native_service started pid=$!"
@@ -195,12 +195,12 @@ fi
 (
   last=''
   while test -e $R/service.lock -o -z "$last"; do
-    s=`cat /fs/ram3/nbt-aa-state 2>/dev/null | tr '\n' ' '`
+    s=`cat /fs/ram3/nbt-cp-state 2>/dev/null | tr '\n' ' '`
     if test "$s" != "$last"; then
       last="$s"
       echo "`date +%T` $s" >> $L/states.txt
-      cp /fs/ram3/nbt-aa-plugin.log /fs/ram3/nbt-aa-boot.log $L/ 2>/dev/null
-      if test -z "$NBT_AA_LOG_DIR"; then
+      cp /fs/ram3/nbt-cp-plugin.log /fs/ram3/nbt-cp-boot.log $L/ 2>/dev/null
+      if test -z "$NBT_CP_LOG_DIR"; then
         cp $R/native.log $L/ 2>/dev/null
         for k in carplay nbt_decoder; do
           f=`ls -t $R/$k-*.log 2>/dev/null | sed 1q`

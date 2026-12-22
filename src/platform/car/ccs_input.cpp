@@ -55,7 +55,7 @@ void CcsInput::onLink(most::LinkState s) {
 }
 
 // The steering-wheel voice button: see car/ptt.hpp. Observe-only unless NBT_PTT_ASSISTANT=1, which sends the Assistant
-// key (AA keycode 84 SEARCH, advertised on input channel 7) after a long press.
+// key (CarPlay keycode 84 SEARCH, advertised on input channel 7) after a long press.
 void CcsInput::onPtt(const most::View& m) {
     if (m.len == 0) return;
     unsigned v = m.data[0];
@@ -71,7 +71,7 @@ void CcsInput::onPtt(const most::View& m) {
            lng ? (pttAssistant_ ? ": Google Assistant" : "; NBT_PTT_ASSISTANT=1 would start the Assistant") : ": iDrive voice");
     if (lng && pttAssistant_ && cb_) {
         CcsEvent ev;
-        ev.kind = 1; ev.keycode = AAK_SEARCH; ev.delta = 0; ev.what = "PTT"; ev.cancel = 0;
+        ev.kind = 1; ev.keycode = CPK_SEARCH; ev.delta = 0; ev.what = "PTT"; ev.cancel = 0;
         ev.down = 1; cb_(ev, user_);
         ev.down = 0; cb_(ev, user_);
     }
@@ -99,12 +99,12 @@ void CcsInput::onController(const most::View& m) {
     int n = dec_.feed(m.fblock, m.inst, m.fkt, m.op, m.len ? m.data : NULL, m.len, ev, 16);
     for (int i = 0; i < n; ++i) {
         if (ev[i].kind == 2)
-            printf("[Knob] %s delta=%d -> AA relative key %u\n", ev[i].what, ev[i].delta, ev[i].keycode);
+            printf("[Knob] %s delta=%d -> CP relative key %u\n", ev[i].what, ev[i].delta, ev[i].keycode);
         else
-            printf("[Knob] %s %s -> AA key %u%s\n", ev[i].what, ev[i].down ? "down" : "up", ev[i].keycode,
+            printf("[Knob] %s %s -> CP key %u%s\n", ev[i].what, ev[i].down ? "down" : "up", ev[i].keycode,
                    ev[i].keycode ? "" : " (unmapped, not sent)");
         // NBT-Project 2026-11-17: hard keys with keycode 0 go to the callback too (nbt_knob: NAV opens Android Auto,
-        // iDrive keys hide the picture); before, the callback never saw them (car log: "NAV down -> AA key 0").
+        // iDrive keys hide the picture); before, the callback never saw them (car log: "NAV down -> CP key 0").
         if (cb_ && (ev[i].kind == 2 || ev[i].kind == 1 || ev[i].keycode)) cb_(ev[i], user_);
     }
 }

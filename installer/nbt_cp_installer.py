@@ -5,24 +5,24 @@ Writes the CarPlay package (service + iDrive's "CarPlay" page, opened by holding
 SSH. The user only enters the head unit's IP address and the root password; nothing is stored on the computer.
 
 What it changes on the head unit (and nothing else):
-  /var/opt/hmi/data/rw/NbtAndroidAutoRT/        settings, logs/, snapshots/, the slot file, and the
+  /var/opt/hmi/data/rw/NbtAppleCarplayRT/        settings, logs/, snapshots/, the slot file, and the
                                                 two slots slot-a/ and slot-b/: each a complete version (the real
                                                 plugin, its XML and texts, boot.sh, the programs)
-  /var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/  the loader libNbtAndroidAuto.so and the manifest: iDrive loads the
-                                                loader, which loads the plugin of a slot (src/hmi/aa_loader.c)
+  /var/opt/hmi/data/rw/Plugins/NbtAppleCarplay/  the loader libNbtAppleCarplay.so and the manifest: iDrive loads the
+                                                loader, which loads the plugin of a slot (src/hmi/cp_loader.c)
 Slots (user 2026-12-06): an install goes into one slot, by default the one not running, so the running version stays
 as the fallback; --slot a|b (or the window's Slot field) chooses. The slot's "unproven" mark is set first, then the
 files are written, then the mark is removed and the slot file names the slot: the loader never starts a half-written
-slot, and a slot whose start did not run 2 minutes (a crash) is not started again; once it has run 2 minutes, the
-plugin leaves "proven" in it and its starts are no longer checked (user 2026-12-11), until the next install into it
-removes "proven". Every file is written as
+slot. A complete version is not checked further: one that crashes iDrive is loaded again each start. Every file is
+written as
 <name>.tmp, read back and compared byte by byte, and only then renamed into place. The loader and the manifest change
-together: written into NbtAndroidAutoRT/plugin.new and swapped in with two renames. Uninstall removes exactly these
-two directories. In memory only (gone at the next reboot): the loader's link /fs/ram3/nbt-aa-slot, boot.sh's link of
+together: written into NbtAppleCarplayRT/plugin.new and swapped in with two renames. Uninstall removes exactly these
+two directories (and, from before the rename to NbtAppleCarplay, the old two, which an install also moves over).
+In memory only (gone at the next reboot): the loader's link /fs/ram3/nbt-cp-slot, boot.sh's link of
 the CarPlay call library for natp (/opt/speech/lib/liba2i_client.so), /fs/ram3, /dev/shmem.
 
-GUI:  python3 nbt_aa_installer.py
-CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|reboot [--host 169.254.199.99] [--slot a|b] [--dry-run]
+GUI:  python3 nbt_cp_installer.py
+CLI:  python3 nbt_cp_installer.py --cli install|uninstall|logs|reboot [--host 169.254.199.99] [--slot a|b] [--dry-run]
 Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install paramiko). The release builds bundle both.
 """
 import argparse
@@ -50,14 +50,16 @@ except ImportError:  # shown nicely by the GUI / CLI below
 
 APP_NAME = 'NBT CarPlay Installer'
 DEFAULT_HOST = '169.254.199.99'
-RT_DIR = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
-PLUGIN_DIR = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
+RT_DIR = '/var/opt/hmi/data/rw/NbtAppleCarplayRT'
+PLUGIN_DIR = '/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay'
 SLOT_FILE = RT_DIR + '/slot'                    # "a" / "b": the slot the loader starts
-SLOT_INFO = '/fs/ram3/nbt-aa-slot-info'         # the loader, this boot: running=a|b|none|disabled
-SLOT_LINK = '/fs/ram3/nbt-aa-slot'              # the loader's link to the running slot
-NATIVE_DIR = '/fs/ram3/nbt-aa-native'           # native_service's folder in RAM: its programs' logs of this boot
+SLOT_INFO = '/fs/ram3/nbt-cp-slot-info'         # the loader, this boot: running=a|b|none|disabled
+SLOT_LINK = '/fs/ram3/nbt-cp-slot'              # the loader's link to the running slot
+NATIVE_DIR = '/fs/ram3/nbt-cp-native'           # native_service's folder in RAM: its programs' logs of this boot
 SLOT_MARK = 'unproven'
-SLOT_PROVEN = 'proven'                          # the plugin, after the slot's first 2 minutes: no mark from then on
+# what installs from before the rename to NbtAppleCarplay left on the head unit (see migrate)
+OLD_PLUGIN_DIR = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
+OLD_RT_DIR = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 
 # --------------------------------------------------------------------------------------------------------------------
 # The safety net (user 2026-12-07, after the slot cleanup ran rm -rf on <slot>/. and <slot>/..): every command is
@@ -123,7 +125,8 @@ def live_syntax(command):
 
 def refused(command, root=''):
     """Why command must not be sent, or None."""
-    allowed = [RT_DIR, PLUGIN_DIR, SLOT_LINK, SLOT_INFO] + ([root + RT_DIR, root + PLUGIN_DIR] if root else [])
+    ours = [RT_DIR, PLUGIN_DIR, OLD_RT_DIR, OLD_PLUGIN_DIR]
+    allowed = ours + [SLOT_LINK, SLOT_INFO] + ([root + d for d in ours] if root else [])
     problem = live_syntax(command)
     if problem:
         return problem
@@ -449,10 +452,36 @@ def preflight(nbt, log, root):
     if nbt.run('test -d /opt/hmi/ID5/data/ro/Plugins/NbtAad -o -d /var/opt/hmi/data/rw/Plugins/NbtAad',
                check=False)[0] == 0:
         log('  warning another Android Auto solution (NbtAad) is installed - do not run both at once')
+    migrate(nbt, log, root)
     probe = root + RT_DIR + '/.write-test'
     nbt.run("mkdir -p '%s' '%s'" % (root + RT_DIR, root + PLUGIN_DIR))
     if nbt.run("touch '%s' && rm -f '%s'" % (probe, probe), check=False)[0] != 0:
         raise InstallError('The HMI data directory is read-only.')
+
+
+def exists(nbt, path):
+    return nbt.run("test -d '%s'" % path, check=False)[0] == 0
+
+
+def migrate(nbt, log, root):
+    """An install under the old names: its menu plugin goes first (iDrive would load it beside the new one), then the
+    package folder is renamed, so settings, pairings and logs stay; its slots hold the old programs and go."""
+    plugin, old, new = root + OLD_PLUGIN_DIR, root + OLD_RT_DIR, root + RT_DIR
+    if exists(nbt, plugin):
+        log('  removing the menu plugin of the old version')
+        nbt.run("rm -rf '%s'" % plugin)
+    if not exists(nbt, old):
+        return
+    if not root:
+        nbt.run('slay -f -Q -s TERM native_service', check=False)
+        nbt.run('slay -f -Q -s TERM nbt_cluster', check=False)
+    if exists(nbt, new):
+        log('  removing the folder of the old version (the new one is already there)')
+        nbt.run("rm -rf '%s'" % old)
+        return
+    log('  moving the settings of the old version to %s' % RT_DIR)
+    nbt.run("mv '%s' '%s'" % (old, new))
+    nbt.run("rm -rf '%s/slot-a' '%s/slot-b' '%s/plugin.new' '%s/plugin.old'" % (new, new, new, new))
 
 
 def slot_state(nbt, root=''):
@@ -494,8 +523,8 @@ def write_files(nbt, log, entries, force):
 
 
 def install_plugin_folder(nbt, log, root, entries, force):
-    """Plugins/NbtAndroidAuto: the loader and the manifest, nothing else. Left alone when it holds exactly these with
-    the same content; else both are written into NbtAndroidAutoRT/plugin.new and swapped in with one command (two
+    """Plugins/NbtAppleCarplay: the loader and the manifest, nothing else. Left alone when it holds exactly these with
+    the same content; else both are written into NbtAppleCarplayRT/plugin.new and swapped in with one command (two
     renames), so iDrive finds the old pair, no folder (it loads nothing) or the new pair, never one of each."""
     folder = root + PLUGIN_DIR
     names = sorted(e['path'].split('/')[-1] for e in entries)
@@ -535,9 +564,8 @@ def install(nbt, log, root='', force=False, slot=None):
     for entry in manifest['files']:
         entry = dict(entry, path=root + entry['target'].replace('{slot}', '%s/slot-%s' % (RT_DIR, target)))
         (plugin if entry['path'].startswith(root + PLUGIN_DIR + '/') else rest).append(entry)
-    # 1. the mark first: from here until the slot is complete, the loader does not start it; "proven" goes, the new
-    #    version proves itself again (2 minutes, aa_loader.c)
-    nbt.run("mkdir -p '%s' && touch '%s/%s' && rm -f '%s/%s'" % (slot_dir, slot_dir, SLOT_MARK, slot_dir, SLOT_PROVEN))
+    # 1. the mark first: from here until the slot is complete, the loader does not start it (cp_loader.c)
+    nbt.run("mkdir -p '%s' && touch '%s/%s'" % (slot_dir, slot_dir, SLOT_MARK))
     for directory in sorted({e['path'].rsplit('/', 1)[0] for e in rest}):
         nbt.run("mkdir -p '%s'" % directory)     # every target directory exists before the first write
     skipped = write_files(nbt, log, rest, force)
@@ -560,7 +588,7 @@ def install(nbt, log, root='', force=False, slot=None):
     #    itself: gone now that the loader is in place (settings and logs stay)
     moved = sorted({e['path'].split('/')[-1] for e in rest if e['path'].startswith(slot_dir + '/')} | {'VERSION'})
     nbt.run("cd '%s' && rm -f %s" % (root + RT_DIR, ' '.join("'%s'" % n for n in moved)), check=False)
-    # the running slot: this install and the reboot after it are no crash (as nbt_reset does before its reset)
+    # a mark left on the running slot by an older version
     if not root:
         nbt.run("rm -f '%s/%s'" % (SLOT_LINK, SLOT_MARK), check=False)
     nbt.run("rm -f '%s/disabled'" % (root + RT_DIR))
@@ -585,7 +613,8 @@ def uninstall(nbt, log, root=''):
         time.sleep(3)
     if not root:
         nbt.run("rm -f '%s' '%s'" % (SLOT_LINK, SLOT_INFO), check=False)   # the loader's, in RAM
-    for directory in (PLUGIN_DIR, RT_DIR):
+    old = [d for d in (OLD_PLUGIN_DIR, OLD_RT_DIR) if exists(nbt, root + d)]
+    for directory in [PLUGIN_DIR, RT_DIR] + old:
         nbt.run("rm -r '%s'" % (root + directory), check=False)
         still = nbt.run("test -e '%s'" % (root + directory), check=False)[0] == 0
         log('  %s %s' % ('NOT removed' if still else 'removed', directory))
@@ -626,7 +655,7 @@ def save_logs(nbt, log, target_zip, root=''):
     for directory in (root + RT_DIR + '/logs', root + RT_DIR + '/logs.prev', root + RT_DIR + '/snapshots'):
         if nbt.run("test -d '%s'" % directory, check=False)[0] == 0:
             sources += [directory + '/' + name for name in listing(nbt, directory)]
-    sources += ['/fs/ram3/nbt-aa-plugin.log', '/fs/ram3/nbt-aa-boot.log', '/fs/ram3/nbt-aa-state', '/fs/ram3/nbt-cluster.log',
+    sources += ['/fs/ram3/nbt-cp-plugin.log', '/fs/ram3/nbt-cp-boot.log', '/fs/ram3/nbt-cp-state', '/fs/ram3/nbt-cluster.log',
                 NATIVE_DIR + '/native.log', SLOT_INFO, root + SLOT_FILE, root + RT_DIR + '/slot-a/version',
                 root + RT_DIR + '/slot-b/version', root + RT_DIR + '/vid.dpi', '/fs/ram3/nbt-reboot.log']
     # this boot's session logs as they are now, from RAM (2026-12-13): logs/ has only the copy boot.sh makes when the
@@ -652,7 +681,7 @@ def save_logs(nbt, log, target_zip, root=''):
                 archive.writestr(NATIVE_DIR.lstrip('/') + '/knob.log', data)
                 count += 1
         pending = None if root else pending_version(
-            texts.get(SLOT_INFO, ''), texts.get(SLOT_FILE, ''), texts.get('/fs/ram3/nbt-aa-boot.log', ''),
+            texts.get(SLOT_INFO, ''), texts.get(SLOT_FILE, ''), texts.get('/fs/ram3/nbt-cp-boot.log', ''),
             {s: texts.get(RT_DIR + '/slot-%s/version' % s, '') for s in 'ab'})
         _, data, _ = nbt.run('uname -a; ls -l %s %s/slot-a %s/slot-b %s; pidin 2>&1 | grep -e native_service -e nbt_ '
                              '-e NmeCmdLine' % (root + RT_DIR, root + RT_DIR, root + RT_DIR, root + PLUGIN_DIR),
@@ -839,7 +868,7 @@ def run_cli(args):
         if args.dry_run:
             print('DRY RUN: only commands that read are sent; everything else is printed')
         if args.cli == 'logs':
-            save_logs(nbt, print, args.output or 'nbt-aa-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'),
+            save_logs(nbt, print, args.output or 'nbt-cp-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'),
                       args.root)
         elif args.cli == 'install':
             install(nbt, print, args.root, force=args.force, slot=args.slot)
@@ -941,7 +970,7 @@ def run_gui(args):
 
     def do_logs():
         target = filedialog.asksaveasfilename(defaultextension='.zip',
-                                              initialfile='nbt-aa-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'))
+                                              initialfile='nbt-cp-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'))
         if target:
             start('logs', target)
 

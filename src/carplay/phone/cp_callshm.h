@@ -6,7 +6,7 @@
  * input_stereo_4, which the call connection (090) plays (car 2026-12-01: natp holds input_stereo_4 and the microphone
  * output_multich_0 during the call). With the iPhone's call on CarPlay that sound is silence. nbt_carplay puts the
  * CarPlay telephony stream here (48 kHz mono, a ring in shared memory); the shim, loaded into natp in place of
- * liba2i_client.so (by boot.sh, src/service/nbt-aa-boot.sh), writes it into channel 2 (the downlink to the amplifier) of
+ * liba2i_client.so (by boot.sh, src/service/nbt-cp-boot.sh), writes it into channel 2 (the downlink to the amplifier) of
  * natp's input_stereo_4 buffers while it is fresh; channel 1, the Bluetooth uplink, is natp's.
  */
 #ifndef NBT_CARPLAY_CALLSHM_H

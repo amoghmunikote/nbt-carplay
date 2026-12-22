@@ -1,6 +1,6 @@
-"""Build the local NbtAndroidAuto plugin package (XML, manifest, text/image zips). Never installs anything.
-Usage: python make_aa_entry_resources.py <output-dir>   (libNbtAndroidAuto.so is built separately in the QNX VM)
-Text ids 2..9 are the status lines (50..56: the settings pages; checkbox texts are in the XML) the plugin switches between (aa_entry_plugin.cpp kTxt*)."""
+"""Build the local NbtAppleCarplay plugin package (XML, manifest, text/image zips). Never installs anything.
+Usage: python make_cp_entry_resources.py <output-dir>   (libNbtAppleCarplay.so is built separately in the QNX VM)
+Text ids 2..9 are the status lines (50..56: the settings pages; checkbox texts are in the XML) the plugin switches between (cp_entry_plugin.cpp kTxt*)."""
 from pathlib import Path
 import shutil
 import sys
@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 source = Path(__file__).resolve().parent
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
-for name in ('NbtAndroidAuto.xml', 'NbtAndroidAuto.manifest'):
+for name in ('NbtAppleCarplay.xml', 'NbtAppleCarplay.manifest'):
     ET.parse(source / name)
     shutil.copyfile(source / name, output / name)
 # keep every line short: the page shows about 25 characters per line (car 2026-11-08)
@@ -78,7 +78,7 @@ GERMAN = {
     69: 'Einstellungen.',
     79: 'Einstellungen.',
     # Advanced (2026-12-06): the note, the selection rows (by the choice), the TEL and voice rows (by the phone), the
-    # selection pages' titles (aa_entry_plugin.cpp kChoices, kTxtTel*, kTxtVoice*)
+    # selection pages' titles (cp_entry_plugin.cpp kChoices, kTxtTel*, kTxtVoice*)
     80: 'Optionen mit * gelten nach Neustart (unten)',
     81: 'Bei Verbindung oeffnen: Nie',
     82: 'Bei Verbindung oeffnen: Beim Start',
@@ -109,7 +109,7 @@ GERMAN = {
     195: 'CarPlay als Quelle abspielen',
     # About (Settings, user 2026-12-06)
     144: 'Info',
-    145: 'NBT AACP, CarPlay fuer BMW NBT',
+    145: 'NBT CarPlay, CarPlay fuer BMW NBT',
     146: '\u00a9 2026 Valentin Radu. Alle Rechte vorbehalten.',
     147: 'https://github.com/valinet/nbt-aacp',
     148: 'Freie Software, nur nicht-kommerzielle Nutzung.',
@@ -212,7 +212,7 @@ ENGLISH = {
     195: 'Play CarPlay sound as source',
     # About (Settings, user 2026-12-06; 145..148 the user's words, 2026-12-07)
     144: 'About',
-    145: 'NBT AACP, CarPlay for BMW NBT',
+    145: 'NBT CarPlay, CarPlay for BMW NBT',
     146: '\u00a9 2026 Valentin Radu. All rights reserved.',
     147: 'https://github.com/valinet/nbt-aacp',
     148: 'This is free software, non-commercial use only.',
@@ -225,7 +225,7 @@ ENGLISH = {
     163: '* Applies after a reboot',
 }
 # "Audio gain" (Advanced, user 2026-12-08): the gauge's text by its value, -24 .. +24 dB in 3 dB steps
-# (aa_entry_plugin.cpp kGain: GAIN_FIRST + step; 175 .. 191, 183 = 0 dB)
+# (cp_entry_plugin.cpp kGain: GAIN_FIRST + step; 175 .. 191, 183 = 0 dB)
 GAIN_FIRST = 175
 for texts, prefix in ((ENGLISH, 'Audio gain'), (GERMAN, 'Lautstaerke')):
     for i in range(17):
@@ -233,7 +233,7 @@ for texts, prefix in ((ENGLISH, 'Audio gain'), (GERMAN, 'Lautstaerke')):
         texts[GAIN_FIRST + i] = '%s: %s dB' % (prefix, '0' if db == 0 else '%+d' % db)
 # The status lines once more for the full-screen page (state 13, iDrive's TerminalUI type; user 2026-12-04): there an
 # element of iDrive's covers the line's start, so these copies start with HOLD_PAD spaces. Ids HOLD_FIRST.. in the
-# order of HOLD_STATUS; the plugin maps them the same way (aa_entry_plugin.cpp, kHoldPadFirst).
+# order of HOLD_STATUS; the plugin maps them the same way (cp_entry_plugin.cpp, kHoldPadFirst).
 HOLD_PAD = 30   # 20 until 2026-12-04 (car: "Device connected" lost its "Devi")
 HOLD_FIRST = 70
 HOLD_STATUS = (2, 3, 4, 5, 6, 7, 8, 9, 46)
@@ -245,11 +245,11 @@ for texts in (GERMAN, ENGLISH):
     for i in (67, 68, 69, 79, 109, 110):
         texts[i] = ' ' * HOLD_PAD + texts[i]
 languages = ['de', 'en-UK', 'en-US', 'es-US', 'es-ES', 'fr-FR', 'fr-CA', 'it', 'pt', 'ru']
-with zipfile.ZipFile(output / 'NbtAndroidAuto_ALL_Texts.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
+with zipfile.ZipFile(output / 'NbtAppleCarplay_ALL_Texts.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for language in languages:
         texts = GERMAN if language == 'de' else ENGLISH
         body = '100000=' + language + '\n' + ''.join('%d=%s\n' % (k, v) for k, v in sorted(texts.items()))
         archive.writestr(language + '.txt', body)
-with zipfile.ZipFile(output / 'NbtAndroidAuto_ALL_Images.zip', 'w'):
+with zipfile.ZipFile(output / 'NbtAppleCarplay_ALL_Images.zip', 'w'):
     pass
 print('Local package resources created:', output)

@@ -19,7 +19,7 @@
  *            if hardware decoding keeps failing later, the program writes decoder.hwfail into the current folder and
  *            ends (native_service then starts the next session without --hw)
  * Files: decoder.stale in the current folder (ms without a new picture before the window is hidden, default 5000,
- *   0 = never); in /var/opt/hmi/data/rw/NbtAndroidAutoRT: decoder.timeout (NV_NMSDK_TASK_TIMEOUT_MS, default 3000),
+ *   0 = never); in /var/opt/hmi/data/rw/NbtAppleCarplayRT: decoder.timeout (NV_NMSDK_TASK_TIMEOUT_MS, default 3000),
  *   decoder.repeat (ms without a new picture before the last one is handed to the car again, default 50, 0 = never).
  *
  * Threads
@@ -28,8 +28,8 @@
  *   display: takes the newest picture and, while the window is shown, uploads it (VideoFrame) and presents it
  *     (VideoRenderFrame); with nothing new for decoder.repeat ms, the last picture again (the car fades the window out
  *     when no picture comes for a short while: still screens such as YouTube Music flickered)
- * Window policy: shown while the CarPlay page is in front (no /fs/ram3/nbt-aa-hidden), the session runs
- *   (/fs/ram3/nbt-aa-state says state=running and is at most 5 s old; a stop counts after 1.5 s) and pictures keep
+ * Window policy: shown while the CarPlay page is in front (no /fs/ram3/nbt-cp-hidden), the session runs
+ *   (/fs/ram3/nbt-cp-state says state=running and is at most 5 s old; a stop counts after 1.5 s) and pictures keep
  *   coming (decoder.stale). Hiding waits 400 ms (short page changes do not blink); the window is set again every 2 s.
  *   Nothing is shown before the session's first picture.
  *
@@ -76,12 +76,12 @@
 #include "nbt_panel_font.h"
 #include "nbt_picture_stale.h"
 
-#define RT_DIR "/var/opt/hmi/data/rw/NbtAndroidAutoRT"
-#define HIDDEN_FILE "/fs/ram3/nbt-aa-hidden"
-#define STATE_FILE "/fs/ram3/nbt-aa-state"
+#define RT_DIR "/var/opt/hmi/data/rw/NbtAppleCarplayRT"
+#define HIDDEN_FILE "/fs/ram3/nbt-cp-hidden"
+#define STATE_FILE "/fs/ram3/nbt-cp-state"
 /* written by the HMI plugin: gear (2 = reverse) and parking assistant (1 = on screen) */
-#define GEAR_FILE "/fs/ram3/nbt-aa-gear"
-#define PDC_FILE "/fs/ram3/nbt-aa-pdc"
+#define GEAR_FILE "/fs/ram3/nbt-cp-gear"
+#define PDC_FILE "/fs/ram3/nbt-cp-pdc"
 #define GEAR_REVERSE 2
 #define PDC_ON 1
 #define LAYER_VIDEO 1052
@@ -536,17 +536,17 @@ static void car_present(const struct picture* p, int repeat)
  * Position in the window: decoder.panelx / decoder.panely (default 875 + 384 - the box's width / 96: the right edge;
  * with the phone's navigation bar on the right, the left edge; "Alternative overlay position": next to the bar, see
  * g_lay).
- * Data: /fs/ram3/nbt-aa-tripkombi (nbt_knob, from the cluster: trip start, duration, distance, averages) and
- * /fs/ram3/nbt-aa-trip (HMI plugin, CDS: range, tank, temperatures, instantaneous consumption, averages as fallback).
+ * Data: /fs/ram3/nbt-cp-tripkombi (nbt_knob, from the cluster: trip start, duration, distance, averages) and
+ * /fs/ram3/nbt-cp-trip (HMI plugin, CDS: range, tank, temperatures, instantaneous consumption, averages as fallback).
  *   12:04        44 min        30 km
  *   7.4 L/100km           42.1 km/h
  *   833 km        52 L        0.7 L/h (stationary) / 6.3 L/100km (moving)
  *   11.5°C    E 80°    O 73°    B 85%
  * White text on a translucent black background. Shown while the phone picture's window is shown full width and
- * /fs/ram3/nbt-aa-panel-off does not exist ("Show info overlay" in iDrive). */
-#define PANEL_OFF_FILE "/fs/ram3/nbt-aa-panel-off"
-#define TRIP_KOMBI_FILE "/fs/ram3/nbt-aa-tripkombi"
-#define TRIP_CDS_FILE "/fs/ram3/nbt-aa-trip"
+ * /fs/ram3/nbt-cp-panel-off does not exist ("Show info overlay" in iDrive). */
+#define PANEL_OFF_FILE "/fs/ram3/nbt-cp-panel-off"
+#define TRIP_KOMBI_FILE "/fs/ram3/nbt-cp-tripkombi"
+#define TRIP_CDS_FILE "/fs/ram3/nbt-cp-trip"
 /* user 2026-11-23: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
  * at full precision ("-12.5°C  E 105°  O 120°  B 100%" and "1036 km  57 L  112.5 L/100km" fit), inner padding 16 px
  * left / right and 8 px top / bottom: 356 x 112 */
@@ -557,11 +557,11 @@ enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_L
  * the session starts): "full" = the full box; none (the default) or "small" = a third narrower (256 px, the right edge where the full box's
  * is, so x 1003), two pages of a title and four lines ("Trip": start, duration, distance, average consumption, average
  * speed; "Vehicle", "Car" until 2026-12-03: range, tank, instantaneous consumption, temperatures, battery), as tall as the full box,
- * page 2 while /fs/ram3/nbt-aa-panel-page2 exists (long NAV in nbt_knob cycled them until 2026-11-28); "trip" / "car" =
+ * page 2 while /fs/ram3/nbt-cp-panel-page2 exists (long NAV in nbt_knob cycled them until 2026-11-28); "trip" / "car" =
  * the same box with only that page. At the end of the title: the short-term average speed while it runs,
  * else (two pages only) two dots for the page (as Android Auto, which this grew from, shows pages: top right, same size, the current one
  * white, the other grey). */
-#define PANEL_PAGE2_FILE "/fs/ram3/nbt-aa-panel-page2"
+#define PANEL_PAGE2_FILE "/fs/ram3/nbt-cp-panel-page2"
 enum { PANEL_PAGED_W = 256, PANEL_PAGED_H = PANEL_H, PANEL_H_MAX = PANEL_H };
 
 static struct {
@@ -720,7 +720,7 @@ static void panel_compose(void)
     /* title line (user 2026-11-23): "Trip computer" and a rule from after it to the right padding, 2 px, at the height
      * of the lower-case letters' middle, a little dimmer than the text; the four value lines below it */
     {
-        /* short-term average speed (user 2026-11-23): a long roller push (nbt_knob) creates /fs/ram3/nbt-aa-avgspeed
+        /* short-term average speed (user 2026-11-23): a long roller push (nbt_knob) creates /fs/ram3/nbt-cp-avgspeed
          * with its start time and removes it on the next one. From a new start on, driving.speedActual (CDS, km/h) is
          * integrated over time once a second (standing time counts, as in the trip computer's average) and shown at
          * the end of the title line, the rule ending before it. */
@@ -730,7 +730,7 @@ static void panel_compose(void)
             static double km, secs;
             static long long last;
             char mark[32];
-            if (panel_read("/fs/ram3/nbt-aa-avgspeed", mark, sizeof(mark))) {
+            if (panel_read("/fs/ram3/nbt-cp-avgspeed", mark, sizeof(mark))) {
                 const long long now = now_ms();
                 double speed;
                 if (strcmp(mark, started)) {   /* a new start */
@@ -754,14 +754,14 @@ static void panel_compose(void)
                         snprintf(now_txt, sizeof(now_txt), "%.1f\n", km / secs * 3600.0);
                     else
                         strcpy(now_txt, "--\n");
-                    if ((nf = fopen("/fs/ram3/nbt-aa-avgspeed-now", "w")) != NULL) {
+                    if ((nf = fopen("/fs/ram3/nbt-cp-avgspeed-now", "w")) != NULL) {
                         fputs(now_txt, nf);
                         fclose(nf);
                     }
                 }
             } else {
                 if (started[0])
-                    unlink("/fs/ram3/nbt-aa-avgspeed-now");
+                    unlink("/fs/ram3/nbt-cp-avgspeed-now");
                 started[0] = 0;
             }
         }
@@ -1035,7 +1035,7 @@ static struct {
 
 /* ---- where the overlays go (2026-12-03, not car-tested) ----
  * CarPlay's dock, the phone's navigation bar, runs down the driver's side of the picture
- * (/fs/ram3/nbt-aa-drive-side, written by native_service: "left" or "right"; none = left). Every overlay drawn into
+ * (/fs/ram3/nbt-cp-drive-side, written by native_service: "left" or "right"; none = left). Every overlay drawn into
  * the subpicture (the trip box, the volume popup, the frame rate box) stays clear of it:
  *   the volume popup centred as before, pushed past the bar only if it would reach it; the frame rate box in the top
  *     corner, past the bar's width when the bar is on its side
@@ -1045,12 +1045,11 @@ static struct {
  *     assumed width and ALT_TRIP_DROP px below its default height (the user's place, seen in the car on 2026-12-03:
  *     33 px left of the bar's edge with CarPlay's 140). Until 2026-12-06 the default was the edge away from the bar
  *     and the setting ("Alternative overlay position") the place next to it
- * decoder.panelx / decoder.panely still place the trip box exactly when they exist. The bar's width differs:
- * CAR-INPUT(cp-navbar-width) / CAR-INPUT(aa-navbar-width): provisional, a little wider than it looks to be, so the
- * overlays rather keep away too far; decoder.cpbar / decoder.aabar (pixels, in the package) override them while they
- * are measured. Which phone it is: kind= in STATE_FILE (none yet: CarPlay's width, the wider). All of it is read
- * once a second (settings_poll) and applies at once: what is in the picture moves. */
-enum { CP_NAVBAR_W = 140, AA_NAVBAR_W = 110, ALT_TRIP_DROP = 128, ALT_TRIP_INTO_BAR = 33 };
+ * decoder.panelx / decoder.panely still place the trip box exactly when they exist.
+ * CAR-INPUT(cp-navbar-width): the bar's width is provisional, a little wider than it looks to be, so the overlays
+ * rather keep away too far; decoder.cpbar (pixels, in the package) overrides it while it is measured. All of it is
+ * read once a second (settings_poll) and applies at once: what is in the picture moves. */
+enum { CP_NAVBAR_W = 140, ALT_TRIP_DROP = 128, ALT_TRIP_INTO_BAR = 33 };
 static struct {
     int right;   /* the bar is on the right (right-hand drive) */
     int bar;     /* its width now (CarPlay's) */
@@ -1372,15 +1371,15 @@ static void box_take(void)
  * erased part of it on the way out; 540 starts at 370, the bar is shorter). Kept clear of the phone's navigation bar
  * (vol_x, g_lay). The name in our font (DejaVu Sans
  * 22 px, made bold by drawing it twice, 1 px apart), at the bar's left edge as on the photo.
- * The level comes from /fs/ram3/nbt-aa-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
+ * The level comes from /fs/ram3/nbt-cp-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
  * nbt_knob from the audio master's volume status (MOST 20/00 C08) on every step (the number counts up, so the same
  * level again, at the maximum, shows the popup too). Type 1 = "Entertainment", 2 = "Telephone call" (the keys during a call,
  * car 2026-12-01), others "Volume".
- * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-aa-volume
+ * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-cp-volume
  * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
  * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
  * decoder.novolume (file in the package): never shown. */
-#define VOL_FILE "/fs/ram3/nbt-aa-volume"
+#define VOL_FILE "/fs/ram3/nbt-cp-volume"
 enum { VOL_W = 540, VOL_H = 84, VOL_SHOW_MS = 3000, VOL_POLL_MS = 50 };
 enum { VOL_ICON_X = 48, VOL_ICON_W = 22, VOL_ICON_H = 26 };
 enum { VOL_BAR_X = 108, VOL_BAR_Y = 11, VOL_BAR_W = VOL_W - VOL_BAR_X - 50, VOL_BAR_H = 22, VOL_GLOW = 12 };
@@ -1725,26 +1724,13 @@ static int side_of(const char* path)
     return !strncmp(b, "right", 5) ? 1 : !strncmp(b, "left", 4) ? 0 : -1;
 }
 
-/* once a second (settings_poll): the overlays' layout (g_lay) from the driving side, the phone (CarPlay)
- * and "Alternative overlay position"; on a change, what is in the picture moves at once */
+/* once a second (settings_poll): the overlays' layout (g_lay) from the driving side and
+ * "Alternative overlay position"; on a change, what is in the picture moves at once */
 static void layout_poll(void)
 {
-    static int carplay = 1;   /* the last phone known: until one is, CarPlay's width (the wider) */
-    char text[200] = "";
-    const int fd = open(STATE_FILE, O_RDONLY);
-    if (fd >= 0) {
-        const ssize_t n = read(fd, text, sizeof(text) - 1);
-        text[n > 0 ? n : 0] = 0;
-        close(fd);
-    }
-    if (strstr(text, "kind=carplay"))
-        carplay = 1;
-    else if (strstr(text, "kind=android"))
-        carplay = 0;
-    const int side = side_of("/fs/ram3/nbt-aa-drive-side");
+    const int side = side_of("/fs/ram3/nbt-cp-drive-side");
     const int right = side == 1;
-    const long wanted = carplay ? read_number(RT_DIR "/decoder.cpbar", CP_NAVBAR_W)
-                                : read_number(RT_DIR "/decoder.aabar", AA_NAVBAR_W);
+    const long wanted = read_number(RT_DIR "/decoder.cpbar", CP_NAVBAR_W);
     const int bar = wanted < 0 ? 0 : wanted > g_sub.fw / 2 ? g_sub.fw / 2 : (int)wanted;
     const int left = access(RT_DIR "/decoder.altoverlay", F_OK) == 0;
     if (right == g_lay.right && bar == g_lay.bar && left == g_lay.left)
@@ -1770,13 +1756,13 @@ static void layout_poll(void)
     }
     if (fps_in)
         sub_put(fps_x(), fps_y(), FPS_W, FPS_H, g_fps_px);
-    say("overlays: %s's navigation bar on the %s, %d px; trip box on the %s%s (box at %d,%d, volume at %d,%d, frame "
-        "rate at %d,%d)", carplay ? "CarPlay" : "no phone", right ? "right" : "left", g_lay.bar,
+    say("overlays: the navigation bar on the %s, %d px; trip box on the %s%s (box at %d,%d, volume at %d,%d, frame "
+        "rate at %d,%d)", right ? "right" : "left", g_lay.bar,
         left ? "left" : "right", left != right ? ", next to the bar" : "", g_sub.x, g_sub.y, vol_x(), vol_y(), fps_x(),
         fps_y());
 }
 
-/* once a second: the settings iDrive's menu changes while we run (aa_entry_plugin): the box's size, the volume popup,
+/* once a second: the settings iDrive's menu changes while we run (cp_entry_plugin): the box's size, the volume popup,
  * the frame rate overlay, the overlays' places; a few access() / small reads, nothing else */
 static void settings_poll(long long now)
 {
@@ -1816,7 +1802,7 @@ static void settings_poll(long long now)
 
 /* every window policy round (main thread). The box: drawn every second (the short-term average speed integrates
  * there); put into the picture only while the phone picture's window is shown, it hides and shows with that window by
- * itself (it is part of the window's picture); /fs/ram3/nbt-aa-panel-off ("Show info overlay") hides it. The volume popup:
+ * itself (it is part of the window's picture); /fs/ram3/nbt-cp-panel-off ("Show info overlay") hides it. The volume popup:
  * vol_policy. One upload for both. */
 static void panel_policy(void)
 {

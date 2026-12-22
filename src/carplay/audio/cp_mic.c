@@ -7,7 +7,7 @@
  * Key", AAD = header bytes 4..11, nonce = 4 zero bytes + a 64-bit little-endian counter, which follows the tag).
  * Captured from the A2I endpoint /output_multich_0, 22050 Hz, 4 channels (the plain NBT's
  * microphone bus); channels 0 and 1 averaged, resampled to the iPhone's rate, amplified (NBT_MIC_GAIN, default 4).
- * /fs/ram3/nbt-aa-mic exists while it runs (nbt_knob: the car's own source is muted meanwhile).
+ * /fs/ram3/nbt-cp-mic-open exists while it runs (nbt_knob: the car's own source is muted meanwhile).
  * Nothing for 1.5 s: closed and opened again (car 2026-12-01: during a call over CarPlay the car's own telephone
  * sometimes held the microphone and the capture got nothing, sometimes not; a new open gets it once it is free).
  * It is the car's hands-free engine natp that holds it, when it opened it first for the call: with libnbt_a2i_shim.so
@@ -35,7 +35,7 @@
 #include "cp_crypto.h"
 #include "cp_tel.h"
 
-#define MIC_FLAG "/fs/ram3/nbt-aa-mic"
+#define MIC_FLAG "/fs/ram3/nbt-cp-mic-open"
 
 static pthread_t g_thread;
 static int g_on;

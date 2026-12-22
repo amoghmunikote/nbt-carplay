@@ -39,7 +39,7 @@ struct pair {
     const char* use;
 };
 static const struct pair k_pairs[] = {
-    {48000, 44100, "AA music / CarPlay 48 kHz into the 44.1 kHz mix"},
+    {48000, 44100, "CarPlay music / CarPlay 48 kHz into the 44.1 kHz mix"},
     {44100, 48000, "CarPlay mix to the prompt output; 44.1 kHz into a 48 kHz mix"},
     {32000, 44100, "CarPlay Siri 32 kHz"},
     {24000, 44100, "CarPlay Siri / Opus 24 kHz"},
@@ -47,7 +47,7 @@ static const struct pair k_pairs[] = {
     {8000, 44100, "CarPlay 8 kHz"},
     {32000, 48000, "the same into a 48 kHz mix"},
     {24000, 48000, "the same into a 48 kHz mix"},
-    {16000, 48000, "AA guidance / system 16 kHz"},
+    {16000, 48000, "CarPlay guidance / system 16 kHz"},
     {8000, 48000, "the same into a 48 kHz mix"},
 };
 #define NPAIRS (sizeof(k_pairs) / sizeof(k_pairs[0]))

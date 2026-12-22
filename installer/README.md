@@ -43,8 +43,8 @@ that is installed completely is not checked for stability: if it crashes iDrive 
 Use the stick below, or switch to the other slot.
 
 If iDrive does not come up properly, a **USB stick** (FAT32) switches this project off without a laptop: put a file
-named `disable_aacp.txt` at its root (its content does not matter; Windows Explorer, when it hides extensions, shows it
-as `disable_aacp`), plug the stick into the car's USB port and restart iDrive. While the stick is in, nothing of this
+named `disable_carplay.txt` at its root (its content does not matter; Windows Explorer, when it hides extensions, shows it
+as `disable_carplay`), plug the stick into the car's USB port and restart iDrive. While the stick is in, nothing of this
 project is loaded (no page, no service), whatever else is set. The stick is only looked at, never written to. Take it
 out and restart: everything is as before. Not tried in the car yet: whether the NBT has mounted the stick
 (`/fs/usb0`) by the time iDrive loads the plugin.
@@ -53,13 +53,13 @@ out and restart: everything is as before. Not tried in the car yet: whether the 
 
 | Folder | Content |
 |---|---|
-| `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` | Settings files, CarPlay pairing (`carplay/`), `logs/`, `snapshots/`, the slot file `slot`, and the two slots `slot-a/` and `slot-b/`: each a complete version (the iDrive plugin and its pages, `boot.sh`, the programs, the certificates) |
-| `/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/` | The small loader iDrive loads, which loads the plugin of a slot, and its manifest |
+| `/var/opt/hmi/data/rw/NbtAppleCarplayRT/` | Settings files, CarPlay pairing (`carplay/`), `logs/`, `snapshots/`, the slot file `slot`, and the two slots `slot-a/` and `slot-b/`: each a complete version (the iDrive plugin and its pages, `boot.sh`, the programs, the certificates) |
+| `/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay/` | The small loader iDrive loads, which loads the plugin of a slot, and its manifest |
 
 Every file is written as `.tmp` first, read back, compared byte by byte and only then renamed. The slot being written
 is marked first and only named in the slot file once it is complete, so a lost connection never leaves a half
 version in use; the loader and the manifest are swapped in together. No other system file is changed. In memory only,
-gone at the next reboot: the loader's link `/fs/ram3/nbt-aa-slot` to the running slot; at every boot `boot.sh` links the CarPlay call library as the car's
+gone at the next reboot: the loader's link `/fs/ram3/nbt-cp-slot` to the running slot; at every boot `boot.sh` links the CarPlay call library as the car's
 hands-free engine's `/opt/speech/lib/liba2i_client.so` (process manager link; only with "Maintain
 Bluetooth" ticked in iDrive's Advanced settings, unticked by default since 2026-12-03), and the service keeps
 its state in `/fs/ram3` and `/dev/shmem`. After **Uninstall**, reboot the head unit: the hands-free engine keeps the
@@ -69,8 +69,8 @@ library loaded until then (it only passes the car's audio through while no CarPl
 
 ```
 pip3 install "paramiko>=3.4,<4"
-python3 nbt_aa_installer.py
-python3 nbt_aa_installer.py --cli install
+python3 nbt_cp_installer.py
+python3 nbt_cp_installer.py --cli install
 ```
 
 The first line installs paramiko (version 4 no longer supports the NBT's old `ssh-rsa`), the second opens the window,

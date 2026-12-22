@@ -12,7 +12,7 @@
 //     then ("C04(17)=-1, its op 9"): 6WB. The request goes out as StartResultAck (opType 6), whose answers are ResultAck
 //     (D) or ErrorAck (9); op F is Error. Both errors now count as "no area 0x17" = 6WA (c04Answer); ProcessingAck (A)
 //     and anything else are no answer yet.
-// No C04 answer at all still means 6WB (as before). $P/cluster-6wa or $P/cluster-6wb (nbt-aa-boot.sh) skip the
+// No C04 answer at all still means 6WB (as before). $P/cluster-6wa or $P/cluster-6wb (nbt-cp-boot.sh) skip the
 // question.
 #pragma once
 #include <stddef.h>

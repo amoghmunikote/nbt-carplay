@@ -13,7 +13,7 @@
 void say(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void hexdump(const char* what, const void* b, unsigned n);
 
-/* The session's stage for the CarPlay page (2026-12-07): one line in /fs/ram3/nbt-aa-step (native_service
+/* The session's stage for the CarPlay page (2026-12-07): one line in /fs/ram3/nbt-cp-step (native_service
  * removes it when the session is over), "ready" once the first picture arrived (the page shows "Device connected").
  * Only forward: a step of a lower rank than the last one is not written.
  * The texts (2026-12-09) are worded for the driver and only name stages that last long enough to be read (car
@@ -69,7 +69,7 @@ struct cp_options {
     const char* media_out, *prompt_out;   /* A2I inputs: media, prompts (0 = none) */
     unsigned aux_source;               /* the car's main source of our media input (f6) */
     int knob_invert;
-    int pause_hidden;                  /* NBT_AA_BG_FOCUS=1: no frames to the decoder while the page is not on screen */
+    int pause_hidden;                  /* NBT_CP_BG_FOCUS=1: no frames to the decoder while the page is not on screen */
     char device_id[18], bt_id[18];     /* AirPlay deviceID and bluetoothIDs */
     int right_hand_drive;              /* /info rightHandDrive: NBT_DRIVE_SIDE=right (native_service, the car's side) */
     int rounded;                       /* "Prefer rounded corners" (carplay.rounded in the package): else square ones */

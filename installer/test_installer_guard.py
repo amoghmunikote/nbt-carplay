@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nbt_aa_installer as m  # noqa: E402
+import nbt_cp_installer as m  # noqa: E402
 
 FAILED = []
 
@@ -87,13 +87,23 @@ check(not changing and unit.sent, 'dry run: %d commands sent, all reading; nothi
       % (len(unit.sent), changing))
 check(m.RT_DIR + '/slot-a/version' not in unit.files, 'dry run: nothing written')
 
+# --- an install under the old names: moved over, its plugin removed, every command allowed
+unit = StandIn()
+try:
+    m.migrate(unit, lambda text: None, '')
+    moved = "mv '%s' '%s'" % (m.OLD_RT_DIR, m.RT_DIR)
+    check("rm -rf '%s'" % m.OLD_PLUGIN_DIR in unit.sent and any(c == moved or c.startswith("rm -rf '%s'" % m.OLD_RT_DIR)
+          for c in unit.sent), 'migrate: old plugin removed, old folder moved or removed: %s' % unit.sent)
+except m.InstallError as exc:
+    check(False, 'migrate: %s' % exc)
+
 # --- refused
 S = m.RT_DIR + '/slot-a'
 for command in ["rm -rf '%s/.'" % S, "rm -rf '%s/..'" % S, "rm -rf '%s/../..'" % S, 'rm -rf /var/opt/hmi/data/rw',
                 "rm -f '/opt/sys/bin/HmiMain3D'", 'cd /tmp && rm -f x', "rm -f '%s/'*.log" % S, 'rm -rf $R',
                 'slay natp', 'slay -f -Q -s TERM io-nme', "echo x > '/etc/passwd'",
                 "mv '%s/a' '/opt/sys/a'" % m.RT_DIR, "cd '%s' && rm -f '../Plugins'" % m.RT_DIR, 'rm -rf .',
-                "touch '/var/opt/hmi/data/rw/NbtAndroidAutoRTx'", "chmod 777 /", "mkdir -p '%s/../x'" % m.RT_DIR]:
+                "touch '/var/opt/hmi/data/rw/NbtAppleCarplayRTx'", "chmod 777 /", "mkdir -p '%s/../x'" % m.RT_DIR]:
     problem = m.refused(command)
     check(problem is not None, 'refused %-60s %s' % (command, problem))
 # got through before 2026-12-11: programs not looked at, a name from ls with a quote in it (the slot cleanup), operators

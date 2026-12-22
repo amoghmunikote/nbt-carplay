@@ -1,5 +1,5 @@
 // The parking assistant over CarPlay: when its display is coming and when it is over
-// (aa_entry_plugin.cpp; host test test_pdc_state_host.cpp).
+// (cp_entry_plugin.cpp; host test test_pdc_state_host.cpp).
 //
 // Car 2026-12-13 (F10, 6WB, two reverses in one drive, plugin log):
 // - first reverse: iDrive opened the park display (activateMacroApplication(app=10, open=1)) 0.37 s BEFORE CDS

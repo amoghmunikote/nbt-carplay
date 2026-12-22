@@ -78,7 +78,7 @@
       <raAction id="931"/>
       <raAction id="1111"/>
       <!-- "Always mute audio when announcing navigation" (Advanced, user 2026-12-08): off by default, flag prompts-mute
-           when ticked, read live by aa_media_out and cp_audio (unticked: navigation prompts mix over CarPlay / Android
+           when ticked, read live by cp_media_out and cp_audio (unticked: navigation prompts mix over CarPlay / Android
            Auto music and duck it to 25%; ticked: prompts always route over b8, muting music too) -->
       <raAction id="1115"/>
       <hmiAction id="962" target="48"/>
@@ -132,7 +132,7 @@
       <textIdModel id="756" textId="55" preinst="false"/>
       <!-- "Listen to CarPlay" / "Listen to Apple CarPlay": by whether an iPhone is connected (plugin) -->
       <textIdModel id="757" textId="59" preinst="false"/>
-      <!-- the full-screen page's status line: the status texts with leading spaces (ids 70.., make_aa_entry_resources.py
+      <!-- the full-screen page's status line: the status texts with leading spaces (ids 70.., make_cp_entry_resources.py
            HOLD_STATUS; user 2026-12-04: iDrive covers the line's start there) -->
       <textIdModel id="761" textId="70" preinst="false"/>
       <!-- under it, on two lines (user 2026-12-04): "Press OPTION for" (762), then "Settings." (763, text 79), with
@@ -248,7 +248,7 @@
         <components>
           <label id="41" model="761" text="                              Connect phone via USB"/>
           <!-- the session's stage (user 2026-12-07, English only, free text): in place of label 41 on two lines while a
-               session is being set up (native_service and nbt_carplay write /fs/ram3/nbt-aa-step); the
+               session is being set up (native_service and nbt_carplay write /fs/ram3/nbt-cp-step); the
                second line stays empty otherwise (plugin) -->
           <label id="1084" model="1086" text=""><properties><property id="3" value="false"/></properties></label>
           <label id="1085" model="1087" text=""/>
@@ -387,7 +387,7 @@
            page's focus); one button for the slot not in use, greyed out while that slot is empty -->
       <hmiState id="52" parentId="40" textModel="1027" text="About">
         <components>
-          <label id="1028" model="1029" text="NBT AACP, CarPlay for BMW NBT"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1028" model="1029" text="NBT CarPlay, CarPlay for BMW NBT"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1030" model="1031" text="&#169; 2026 Valentin Radu. All rights reserved."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1032" model="1033" text="https://github.com/valinet/nbt-aacp"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1034" model="1035" text="This is free software, non-commercial use only."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>

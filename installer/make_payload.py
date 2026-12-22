@@ -3,10 +3,10 @@ Usage: python installer/make_payload.py [version]
        python installer/make_payload.py [version] --built build/qnx-build-<time>
 version: as given; without it build_version() (user 2026-12-07): <date>-<commit>+CLEAN or +DIRTY.
 The payload contains binaries; it is not committed (see .gitignore) but bundled into the
-release builds. Slots (user 2026-12-06): the files of one version (the real plugin libNbtAndroidAutoMain.so, its XML and
+release builds. Slots (user 2026-12-06): the files of one version (the real plugin libNbtAppleCarplayMain.so, its XML and
 texts, boot.sh and the programs) are in slot/ and have the target {slot}/<name>, which the installer puts into
-NbtAndroidAutoRT/slot-a or slot-b; plugin/ holds only the loader libNbtAndroidAuto.so and the manifest, the files of
-Plugins/NbtAndroidAuto; rt/ the files shared by both slots (CarPlay's car icon). Rebuild libNbtAndroidAuto.so in the QNX VM after any change to src/hmi/aa_entry_plugin.cpp first.
+NbtAppleCarplayRT/slot-a or slot-b; plugin/ holds only the loader libNbtAppleCarplay.so and the manifest, the files of
+Plugins/NbtAppleCarplay; rt/ the files shared by both slots (CarPlay's car icon). Rebuild libNbtAppleCarplay.so in the QNX VM after any change to src/hmi/cp_entry_plugin.cpp first.
 --built takes the programs and plugin files from a scripts/build_all.py run instead of the developer's build folders,
 plus nbt_reset (Advanced > Reboot).
 """
@@ -21,9 +21,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / 'installer' / 'payload'
-RT = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
-PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
-SLOT = '{slot}'   # the installer's slot folder, NbtAndroidAutoRT/slot-a or slot-b
+RT = '/var/opt/hmi/data/rw/NbtAppleCarplayRT'
+PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay'
+SLOT = '{slot}'   # the installer's slot folder, NbtAppleCarplayRT/slot-a or slot-b
 # (payload name, target folder on the car, mode); the target's file name is the payload's
 FILES = [
     ('slot/native_service', SLOT, '700'),
@@ -34,12 +34,12 @@ FILES = [
     ('slot/restart.sh', SLOT, '700'),
     ('slot/gpu-watch.sh', SLOT, '700'),
     ('slot/a2i-shim.sh', SLOT, '700'),
-    ('slot/libNbtAndroidAutoMain.so', SLOT, '755'),
-    ('slot/NbtAndroidAuto.xml', SLOT, '644'),
-    ('slot/NbtAndroidAuto_ALL_Texts.zip', SLOT, '644'),
-    ('slot/NbtAndroidAuto_ALL_Images.zip', SLOT, '644'),
-    ('plugin/libNbtAndroidAuto.so', PLUGIN, '755'),
-    ('plugin/NbtAndroidAuto.manifest', PLUGIN, '644'),
+    ('slot/libNbtAppleCarplayMain.so', SLOT, '755'),
+    ('slot/NbtAppleCarplay.xml', SLOT, '644'),
+    ('slot/NbtAppleCarplay_ALL_Texts.zip', SLOT, '644'),
+    ('slot/NbtAppleCarplay_ALL_Images.zip', SLOT, '644'),
+    ('plugin/libNbtAppleCarplay.so', PLUGIN, '755'),
+    ('plugin/NbtAppleCarplay.manifest', PLUGIN, '644'),
 ]
 
 
@@ -49,7 +49,7 @@ def built_files(built):
     result = []
     for name, folder, mode in FILES:
         leaf = Path(name).name
-        if leaf.startswith('NbtAndroidAuto'):   # the XML, the manifest, the texts and images
+        if leaf.startswith('NbtAppleCarplay'):   # the XML, the manifest, the texts and images
             source = resources / leaf
         elif leaf.endswith('.sh'):
             source = REPO / 'src' / 'service' / SCRIPTS[leaf]
@@ -59,7 +59,7 @@ def built_files(built):
     return result
 
 
-SCRIPTS = {'boot.sh': 'nbt-aa-boot.sh', 'restart.sh': 'nbt-aa-restart.sh', 'gpu-watch.sh': 'nbt-gpu-watch.sh',
+SCRIPTS = {'boot.sh': 'nbt-cp-boot.sh', 'restart.sh': 'nbt-cp-restart.sh', 'gpu-watch.sh': 'nbt-gpu-watch.sh',
            'a2i-shim.sh': 'nbt-a2i-shim.sh'}
 
 

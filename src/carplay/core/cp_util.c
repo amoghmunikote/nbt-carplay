@@ -50,11 +50,11 @@ void cp_step(int rank, const char* fmt, ...)
     vsnprintf(text, sizeof(text), fmt, ap);
     va_end(ap);
     say("step: %s", text);
-    f = fopen("/fs/ram3/nbt-aa-step.tmp", "w");
+    f = fopen("/fs/ram3/nbt-cp-step.tmp", "w");
     if (f) {
         fprintf(f, "%s\n", text);
         fclose(f);
-        rename("/fs/ram3/nbt-aa-step.tmp", "/fs/ram3/nbt-aa-step");
+        rename("/fs/ram3/nbt-cp-step.tmp", "/fs/ram3/nbt-cp-step");
     }
     pthread_mutex_unlock(&lock);
 }

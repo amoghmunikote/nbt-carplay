@@ -11,7 +11,7 @@
  * A still screen gets no frames (car 2026-11-23: gaps of several seconds; only opcode 2, an empty message, every
  * second), and nbt_decoder hides its window after decoder.stale ms (5000) without a picture: after 3 s without a frame
  * a key frame is asked for (forceKeyFrame), at most every 3 s.
- * Page not on screen (/fs/ram3/nbt-aa-hidden for 0.5 s, with NBT_AA_BG_FOCUS=1 from native_service, user 2026-11-25):
+ * Page not on screen (/fs/ram3/nbt-cp-hidden for 0.5 s, with NBT_CP_BG_FOCUS=1 from native_service, user 2026-11-25):
  * the frames are not decrypted and not written, so nbt_decoder decodes nothing. Back on screen a key frame is asked for
  * (every second until it comes) and the frames go to the FIFO again from it.
  */
@@ -99,7 +99,7 @@ static int screen_paused(void)
     if (!g_opt.pause_hidden || now - g_hidden_check < 200)
         return g_paused;
     g_hidden_check = now;
-    if (access("/fs/ram3/nbt-aa-hidden", F_OK) == 0) {
+    if (access("/fs/ram3/nbt-cp-hidden", F_OK) == 0) {
         if (!g_hidden_since)
             g_hidden_since = now;
         if (!g_paused && now - g_hidden_since >= 500) {

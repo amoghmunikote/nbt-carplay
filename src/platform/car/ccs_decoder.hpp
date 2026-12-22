@@ -37,7 +37,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include "aa_keys.hpp"
+#include "cp_keys.hpp"
 
 namespace nbt {
 namespace car {
@@ -60,7 +60,7 @@ public:
         memset(slot_, 0, sizeof(slot_));
         memset(ccsSlot_, 0, sizeof(ccsSlot_));
         static const char* const names[CCS_SLOTS] = { "MENU", "BACK", "OPTIONS", "COM", "MEDIA", "NAV", "MAP" };
-        static const uint32_t keys[CCS_SLOTS] = { AAK_HOME, AAK_BACK, 0, AAK_CALL, AAK_MEDIA, AAK_NAVIGATION, AAK_NAVIGATION };
+        static const uint32_t keys[CCS_SLOTS] = { CPK_HOME, CPK_BACK, 0, CPK_CALL, CPK_MEDIA, CPK_NAVIGATION, CPK_NAVIGATION };
         for (int i = 0; i < CCS_SLOTS; ++i) { slotName_[i] = names[i]; slotKey_[i] = keys[i]; }
     }
 
@@ -82,15 +82,15 @@ public:
     // 12-step clock direction -> DPAD key (0 = centred / unknown).
     static uint32_t tiltKey(unsigned dir) {
         if (dir == 0 || dir > 12) return 0;
-        if (dir == 12 || dir <= 2) return AAK_DPAD_UP;
-        if (dir <= 5) return AAK_DPAD_RIGHT;
-        if (dir <= 8) return AAK_DPAD_DOWN;
-        return AAK_DPAD_LEFT;
+        if (dir == 12 || dir <= 2) return CPK_DPAD_UP;
+        if (dir <= 5) return CPK_DPAD_RIGHT;
+        if (dir <= 8) return CPK_DPAD_DOWN;
+        return CPK_DPAD_LEFT;
     }
     static const char* tiltName(uint32_t key) {
         switch (key) {
-            case AAK_DPAD_UP: return "TILT_UP"; case AAK_DPAD_DOWN: return "TILT_DOWN";
-            case AAK_DPAD_LEFT: return "TILT_LEFT"; case AAK_DPAD_RIGHT: return "TILT_RIGHT";
+            case CPK_DPAD_UP: return "TILT_UP"; case CPK_DPAD_DOWN: return "TILT_DOWN";
+            case CPK_DPAD_LEFT: return "TILT_LEFT"; case CPK_DPAD_RIGHT: return "TILT_RIGHT";
             default: return "TILT_?";
         }
     }
@@ -107,7 +107,7 @@ public:
             if (lastPos_ >= 0 && pos != lastPos_) {
                 int delta = (int)(int16_t)(uint16_t)(pos - lastPos_);   // wrap-safe
                 if (invert_) delta = -delta;
-                if (delta != 0) add(out, max, k, 2, AAK_ROTARY_CONTROLLER, 0, delta, "ROTARY");
+                if (delta != 0) add(out, max, k, 2, CPK_ROTARY_CONTROLLER, 0, delta, "ROTARY");
             }
             lastPos_ = pos;
             uint32_t tk = tiltKey(d[4]);
@@ -118,7 +118,7 @@ public:
             }
             bool push = d[3] != 0;
             if (push != pushDown_) {
-                add(out, max, k, 1, AAK_DPAD_CENTER, push ? 1 : 0, 0, "PUSH");
+                add(out, max, k, 1, CPK_DPAD_CENTER, push ? 1 : 0, 0, "PUSH");
                 pushDown_ = push;
             }
         } else if ((fkt == 0xC47 || fkt == 0xC4F) && n >= 1) {
@@ -143,11 +143,11 @@ public:
         ccsLastPos_ = -1;
         if (tiltKey_) add(out, max, k, 1, tiltKey_, 0, 0, tiltName(tiltKey_));
         tiltKey_ = 0;
-        if (pushDown_) add(out, max, k, 1, AAK_DPAD_CENTER, 0, 0, "PUSH");
+        if (pushDown_) add(out, max, k, 1, CPK_DPAD_CENTER, 0, 0, "PUSH");
         pushDown_ = false;
         if (ccsTilt_) add(out, max, k, 1, ccsTilt_, 0, 0, tiltName(ccsTilt_));
         ccsTilt_ = 0;
-        if (ccsPush_) add(out, max, k, 1, AAK_DPAD_CENTER, 0, 0, "PUSH");
+        if (ccsPush_) add(out, max, k, 1, CPK_DPAD_CENTER, 0, 0, "PUSH");
         ccsPush_ = false;
         for (int i = 0; i < CCS_SLOTS; ++i) {
             if (slot_[i]) add(out, max, k, 1, slotKey_[i], 0, 0, slotName_[i]);
@@ -159,11 +159,11 @@ public:
         return k;
     }
 
-    // CCS dpad direction bitmask -> AA key.
+    // CCS dpad direction bitmask -> CP key.
     static uint32_t ccsTiltKey(unsigned dir) {
         switch (dir) {
-            case 1: return AAK_DPAD_UP; case 2: return AAK_DPAD_RIGHT;
-            case 4: return AAK_DPAD_DOWN; case 8: return AAK_DPAD_LEFT;
+            case 1: return CPK_DPAD_UP; case 2: return CPK_DPAD_RIGHT;
+            case 4: return CPK_DPAD_DOWN; case 8: return CPK_DPAD_LEFT;
             default: return 0;
         }
     }
@@ -183,14 +183,14 @@ private:
             int delta = (int)(int16_t)(uint16_t)(pos - ccsLastPos_);
             ccsLastPos_ = pos;
             if (invert_) delta = -delta;
-            if (delta != 0) add(out, max, k, 2, AAK_ROTARY_CONTROLLER, 0, delta, "ROTARY");
+            if (delta != 0) add(out, max, k, 2, CPK_ROTARY_CONTROLLER, 0, delta, "ROTARY");
         } else if (n >= 7) {
             if (d[2] == 0xFF) return 0;
             uint8_t st = d[3], dir = d[4], clus = d[5], sens = d[6];
             if (st > 2) return 0;                                   // 3 = no change; anything else is invalid
             bool down = st != 0;
             if (clus == 0x1E) {
-                if (sens == 1 && down != ccsPush_) { ccsPush_ = down; add(out, max, k, 1, AAK_DPAD_CENTER, down, 0, "PUSH"); }
+                if (sens == 1 && down != ccsPush_) { ccsPush_ = down; add(out, max, k, 1, CPK_DPAD_CENTER, down, 0, "PUSH"); }
             } else if (clus == 0x1D) {
                 uint32_t tk = (down && dir) ? ccsTiltKey(dir) : 0;
                 if (tk != ccsTilt_) {

@@ -61,13 +61,13 @@ int main(int argc, char** argv) {
     s = written();
     check(stampAt(s, 0) && s.substr(10) == "[Source] table: 00 01 02\n", "a line built by five calls has the time once");
 
-    // the line end comes from an argument, as in "[Wheel->AA] %s %s" with a line that ends in \n
-    stamped("[Wheel->AA] %s %s", "key", "K 5 1\n");
-    stamped("[Wheel->AA] %s %s", "key", "K 5 0\n");
+    // the line end comes from an argument, as in "[Wheel->CP] %s %s" with a line that ends in \n
+    stamped("[Wheel->CP] %s %s", "key", "K 5 1\n");
+    stamped("[Wheel->CP] %s %s", "key", "K 5 0\n");
     s = written();
     const size_t second = s.find('\n') + 1;
-    check(stampAt(s, 0) && s.substr(10, second - 10) == "[Wheel->AA] key K 5 1\n" && stampAt(s, second)
-          && s.substr(second + 10) == "[Wheel->AA] key K 5 0\n", "a line end inside an argument is seen");
+    check(stampAt(s, 0) && s.substr(10, second - 10) == "[Wheel->CP] key K 5 1\n" && stampAt(s, second)
+          && s.substr(second + 10) == "[Wheel->CP] key K 5 0\n", "a line end inside an argument is seen");
 
     // two lines in one call: each gets the time; an empty line too
     stamped("a\n\nb\n");

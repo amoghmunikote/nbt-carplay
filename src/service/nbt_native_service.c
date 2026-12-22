@@ -1,6 +1,6 @@
-/* native_service: the supervisor of CarPlay on the NBT (installed as NbtAndroidAutoRT/native_service).
+/* native_service: the supervisor of CarPlay on the NBT (installed as NbtAppleCarplayRT/native_service).
  *
- * Started by boot.sh in /fs/ram3/nbt-aa-native (RAM). It owns only its own child processes and RAM files; the stock
+ * Started by boot.sh in /fs/ram3/nbt-cp-native (RAM). It owns only its own child processes and RAM files; the stock
  * media service and the HMI are never signalled.
  *
  * What it does, in a loop for as long as it runs:
@@ -17,7 +17,7 @@
  *   decoder.60fps 60 frames a second (boot.sh: unless decoder.30fps)
  *   gate.mode     only touch the phone after the HMI page was opened
  *
- * Status for the HMI: status.txt (private) and /fs/ram3/nbt-aa-state (world readable), see report().
+ * Status for the HMI: status.txt (private) and /fs/ram3/nbt-cp-state (world readable), see report().
  * Exit status: 2 = wrong arguments, not root, runtime directory missing or service already running; otherwise 0.
  */
 #include <sys/types.h>
@@ -33,13 +33,13 @@
 #include <time.h>
 #include <dirent.h>
 
-#define RUNTIME_DIR "/fs/ram3/nbt-aa-native"
-#define HMI_STATE_FILE "/fs/ram3/nbt-aa-state"
-#define HMI_STEP_FILE "/fs/ram3/nbt-aa-step"
-#define HMI_REQUEST_FILE "/fs/ram3/nbt-aa-request"
-/* "Connect automatically" unticked in iDrive's menu (aa_entry_plugin, 2026-11-27): the package's gate-on, looked at
+#define RUNTIME_DIR "/fs/ram3/nbt-cp-native"
+#define HMI_STATE_FILE "/fs/ram3/nbt-cp-state"
+#define HMI_STEP_FILE "/fs/ram3/nbt-cp-step"
+#define HMI_REQUEST_FILE "/fs/ram3/nbt-cp-request"
+/* "Connect automatically" unticked in iDrive's menu (cp_entry_plugin, 2026-11-27): the package's gate-on, looked at
  * before every connection, so the setting applies without a restart */
-#define GATE_FILE "/var/opt/hmi/data/rw/NbtAndroidAutoRT/gate-on"
+#define GATE_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/gate-on"
 #define SYSTEM_LIBRARY_PATH "/opt/sys/lib:/lib:/usr/lib"
 #define DECODER_LIBRARY_PATH "/proc/boot:/lib:/usr/lib:/opt/sys/lib"
 
@@ -110,8 +110,8 @@ static void end(Child* c)
 
 /* ---- the programs' logs ------------------------------------------------------------------------------------------
  * Each log starts with one line saying what wrote it (user 2026-12-07: "so we know what we are debugging"): the log's
- * name, the date, the package version and slot (NBT_AA_VERSION / NBT_AA_SLOT, from boot.sh) and the command line.
- * Persistent logging (Advanced > Logging, user 2026-12-07, off by default; boot.sh sets NBT_AA_LOG_DIR to the package's
+ * name, the date, the package version and slot (NBT_CP_VERSION / NBT_CP_SLOT, from boot.sh) and the command line.
+ * Persistent logging (Advanced > Logging, user 2026-12-07, off by default; boot.sh sets NBT_CP_LOG_DIR to the package's
  * logs folder when it is on): the session programs' logs (LOG_KINDS) go there instead of RAM, written as they happen,
  * so they survive a crash or a sudden restart of the head unit (car 2026-12-07: a graphics driver crash, and the
  * session's logs were gone with the RAM). That folder and the one of the start before (logs.prev, boot.sh) are kept
@@ -120,7 +120,7 @@ static void end(Child* c)
 #define LOG_LIMIT (20LL * 1024 * 1024)
 static const char* const LOG_KINDS[] = {"carplay-", "nbt_decoder-"};
 #define LOG_KIND_COUNT ((int)(sizeof(LOG_KINDS) / sizeof(LOG_KINDS[0])))
-static const char* g_log_dir;                 /* NBT_AA_LOG_DIR, or 0: every log in RAM (the runtime directory) */
+static const char* g_log_dir;                 /* NBT_CP_LOG_DIR, or 0: every log in RAM (the runtime directory) */
 static char g_log_newest[LOG_KIND_COUNT][48]; /* the newest log of each kind, kept by log_trim */
 
 static int log_kind(const char* name)
@@ -189,8 +189,8 @@ static void log_trim(void)
 static const char* log_place(char* const args[], const char* log, char* path, size_t size, char* head, size_t hsize)
 {
     const int k = log_kind(log);
-    const char* version = getenv("NBT_AA_VERSION");
-    const char* slot = getenv("NBT_AA_SLOT");
+    const char* version = getenv("NBT_CP_VERSION");
+    const char* slot = getenv("NBT_CP_SLOT");
     time_t now = time(0);
     char date[32] = "";
     size_t n;
@@ -255,8 +255,8 @@ static Child spawn(char* const args[], const char* input, const char* log)
 
 /* ---- status for the HMI page ------------------------------------------------------------------------------------ */
 
-/* The private status.txt plus a world-readable copy /fs/ram3/nbt-aa-state ("state=..", "phone=0|1") for the HMI plugin
- * (aa_entry_plugin). Rewritten at least every 2 s while the service runs, so a stale file means "service down".
+/* The private status.txt plus a world-readable copy /fs/ram3/nbt-cp-state ("state=..", "phone=0|1") for the HMI plugin
+ * (cp_entry_plugin). Rewritten at least every 2 s while the service runs, so a stale file means "service down".
  * States: waiting_for_phone, several_devices, waiting_for_hmi, connecting, starting_decoder, running, draining,
  *         stopped. */
 static int g_phone_present;
@@ -289,7 +289,7 @@ static void report(const char* state, unsigned session)
         unlink(HMI_STEP_FILE);
 }
 
-/* The session's stage for the HMI page (2026-12-07): one line in /fs/ram3/nbt-aa-step, replaced at each stage; the
+/* The session's stage for the HMI page (2026-12-07): one line in /fs/ram3/nbt-cp-step, replaced at each stage; the
  * session program (nbt_carplay) goes on writing it, "ready" once the first picture arrived (the page then
  * shows "Device connected"). Removed when native_service's state leaves the session (report). */
 static void step(const char* what)
@@ -594,9 +594,9 @@ static int decoder_ready(Child* ndec, char** ndargv, unsigned session)
  * or DSI property), so nothing writes DRIVE_SIDE_CAR yet. The result goes to nbt_carplay as
  * NBT_DRIVE_SIDE (/info rightHandDrive); and to DRIVE_SIDE_FILE ("left" or "right", then "from=..."), where
  * nbt_decoder places its overlays clear of the dock. */
-#define DRIVE_SIDE_FILE "/fs/ram3/nbt-aa-drive-side"
-#define DRIVE_SIDE_CAR "/fs/ram3/nbt-aa-drive-side-car"
-#define DRIVE_SIDE_PKG "/var/opt/hmi/data/rw/NbtAndroidAutoRT/drive-side"
+#define DRIVE_SIDE_FILE "/fs/ram3/nbt-cp-drive-side"
+#define DRIVE_SIDE_CAR "/fs/ram3/nbt-cp-drive-side-car"
+#define DRIVE_SIDE_PKG "/var/opt/hmi/data/rw/NbtAppleCarplayRT/drive-side"
 static int g_side_env = -1;   /* NBT_DRIVE_SIDE as native_service was started with it (read once: we set it after) */
 
 /* 0 left, 1 right, -1 neither */
@@ -667,7 +667,7 @@ static void drive_side(void)
  * Read once at the start: the children (nbt_carplay, nbt_knob) take it from the
  * environment set below, so a change applies after a reboot (or a service restart). Variables set by the caller win, as
  * before. With F6 the plugin leaves Multimedia's Online Entertainment row alone (its source is F3). */
-#define AUDIO_SOURCE_PKG "/var/opt/hmi/data/rw/NbtAndroidAutoRT/audio-source"
+#define AUDIO_SOURCE_PKG "/var/opt/hmi/data/rw/NbtAppleCarplayRT/audio-source"
 
 static int audio_source_f6(void)
 {
@@ -702,12 +702,12 @@ int main(int argc, char** argv)
     if (argc != 1 || geteuid() != 0 || chdir(RUNTIME_DIR))
         return 2;
     setvbuf(stdout, 0, _IOLBF, 0);   /* native.log (boot.sh): each line as it happens */
-    g_log_dir = getenv("NBT_AA_LOG_DIR");
+    g_log_dir = getenv("NBT_CP_LOG_DIR");
     if (g_log_dir && !g_log_dir[0])
         g_log_dir = 0;
     {
-        const char* version = getenv("NBT_AA_VERSION");
-        const char* slot = getenv("NBT_AA_SLOT");
+        const char* version = getenv("NBT_CP_VERSION");
+        const char* slot = getenv("NBT_CP_SLOT");
         time_t now = time(0);
         char date[32] = "";
         strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", gmtime(&now));
@@ -740,32 +740,32 @@ int main(int argc, char** argv)
         /* Which main source and io-amp input the phone's sound plays as (audio_source_f6), for nbt_carplay and
          * nbt_knob. nbt_knob treats that source as CarPlay's (play / NAV switch to it, leaving it pauses the phone). */
         const int f6 = audio_source_f6();
-        setenv("NBT_AA_MEDIA_OUT", f6 ? "input_stereo_1" : "input_multich_0", 0);
+        setenv("NBT_CP_MEDIA_OUT", f6 ? "input_stereo_1" : "input_multich_0", 0);
         /* prompts while another source plays: input_stereo_3 over connection b8 (nbt_knob builds it); file prompts-off
          * = only on CarPlay's own source */
-        if (access("prompts-off", F_OK) != 0) setenv("NBT_AA_PROMPT_OUT", "input_stereo_3", 0);
-        else { unsetenv("NBT_AA_PROMPT_OUT"); setenv("NBT_PROMPT_CONN", "0", 1); }
+        if (access("prompts-off", F_OK) != 0) setenv("NBT_CP_PROMPT_OUT", "input_stereo_3", 0);
+        else { unsetenv("NBT_CP_PROMPT_OUT"); setenv("NBT_PROMPT_CONN", "0", 1); }
         setenv("NBT_AUX_SOURCE", f6 ? "f6" : "f3", 0);
         /* F6 has no row in iDrive's Multimedia: choosing it there opens nothing */
         setenv("NBT_AUX_OPENS_AA", f6 ? "0" : "1", 0);
         printf("[native] audio source %s: %s (package file audio-source%s)\n", f6 ? "F6" : "F3",
-               getenv("NBT_AA_MEDIA_OUT"), f6 ? " f6" : ": none, the default");
+               getenv("NBT_CP_MEDIA_OUT"), f6 ? " f6" : ": none, the default");
     }
 
     /* ---- mode switches (files in the runtime directory) ---- */
     gate = access("gate.mode", F_OK) == 0;
     /* decoder mode: the picture is decoded and shown by nbt_decoder (src/video: the car's hardware
      * H.264 decoder or FFmpeg on the CPU, shown through the car's INvVideo in iDrive's EARLYVIDEO window); the window
-     * hides itself while /fs/ram3/nbt-aa-hidden exists. decoder.args: extra arguments for nbt_decoder (one line, after
+     * hides itself while /fs/ram3/nbt-cp-hidden exists. decoder.args: extra arguments for nbt_decoder (one line, after
      * ours). */
     dmode = access("decoder.mode", F_OK) == 0 && access("nbt_decoder", X_OK) == 0;
     split = access("split800", F_OK) == 0;
-    /* NBT_AA_BG_FOCUS=1 (user 2026-11-25): while the page is not on screen no video is decoded: nbt_carplay drops the
+    /* NBT_CP_BG_FOCUS=1 (user 2026-11-25): while the page is not on screen no video is decoded: nbt_carplay drops the
      * frames (cp_screen.c) and asks for a key frame when back. decoder.bgvideo = keep decoding. */
     if (dmode && access("decoder.bgvideo", F_OK) != 0)
-        setenv("NBT_AA_BG_FOCUS", "1", 1);
+        setenv("NBT_CP_BG_FOCUS", "1", 1);
     else
-        unsetenv("NBT_AA_BG_FOCUS");
+        unsetenv("NBT_CP_BG_FOCUS");
     if (dmode) {
         int n = 0;
         /* decoder.720 (full screen, default: boot.sh writes it unless $P/decoder.800): a 1280x720 canvas with the
@@ -832,8 +832,8 @@ int main(int argc, char** argv)
      * CarPlay session reads. Runs for the whole service life, independent of sessions.
      * nbt_knob needs /opt/sys/lib (libsys_dsi_colibry.so.3 and its dependencies; car 2026-11-07: "Library cannot be found"
      * with the Cinemo library path), so it gets its own library path for the fork. */
-    unlink("/fs/ram3/nbt-aa-bt-off");   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
-    unlink("/fs/ram3/nbt-aa-phonecall");   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
+    unlink("/fs/ram3/nbt-cp-bt-off");   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
+    unlink("/fs/ram3/nbt-cp-phonecall");   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
     if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
         char* args[] = {"./nbt_knob", 0};
         /* steering-wheel voice button: a long press starts Siri while CarPlay is on screen; a short press stays with
@@ -874,7 +874,7 @@ int main(int argc, char** argv)
     /* ---- one CarPlay session per loop pass ---- */
     while (!stopping && alive(&lease)) {
         /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only touched after the CarPlay
-         * page in the HMI was opened, which creates /fs/ram3/nbt-aa-request (see src/hmi/aa_entry_plugin.cpp). */
+         * page in the HMI was opened, which creates /fs/ram3/nbt-cp-request (see src/hmi/cp_entry_plugin.cpp). */
         if ((gate || access(GATE_FILE, F_OK) == 0) && access(HMI_REQUEST_FILE, F_OK)) {
             find_phone(&bus, &device);
             report("waiting_for_hmi", session);
@@ -922,7 +922,7 @@ int main(int argc, char** argv)
             args[na++] = "30";
         }
         args[na] = 0;
-        unlink("/fs/ram3/nbt-aa-media");
+        unlink("/fs/ram3/nbt-cp-media");
         drive_side();
         step("CarPlay: starting");   /* nbt_carplay goes on */
         carplay = spawn(args, 0, cpname);
@@ -934,8 +934,8 @@ int main(int argc, char** argv)
         }
         report("draining", session);
         end(&carplay);
-        unlink("/fs/ram3/nbt-aa-bt-off");   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
-        unlink("/fs/ram3/nbt-aa-phonecall");
+        unlink("/fs/ram3/nbt-cp-bt-off");   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
+        unlink("/fs/ram3/nbt-cp-phonecall");
         if (ms() - began >= 60000)
             carplay_failures = 0;
         else if (++carplay_failures >= 3) {

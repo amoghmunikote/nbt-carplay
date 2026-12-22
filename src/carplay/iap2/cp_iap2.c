@@ -7,7 +7,7 @@
  * StartHID (media playback remote), and CarPlayStartSession (4301: our IPv6 address on the NCM link, the AirPlay port,
  * our MAC, our Ed25519 key, the source version) for each CarPlayAvailability (4300). The iPhone then connects to the
  * AirPlay receiver (cp_airplay.c). NowPlayingUpdate (5001) gives the playback state for nbt_knob
- * (/fs/ram3/nbt-aa-media: 2 playing, 3 paused).
+ * (/fs/ram3/nbt-cp-media: 2 playing, 3 paused).
  * The instrument cluster's lists (nbt_knob, 2026-12-03): the call's number and name, the signal strength, the
  * iPhone's recent calls and favourites, the track playing go to RAM files (see "for the cluster" below), and nbt_knob's
  * commands (/fs/ram3/nbt-cp-cmd: dial a number, reject / end the call) to the iPhone.
@@ -215,7 +215,7 @@ static int send_identification(struct link* l)
     at = prm_u8(b, at, 8, 2);
     at = prm_u16(b, at, 9, 20);
     gn = prm_u8(g, 0, 0, 1);
-    gn = prm_str(g, gn, 1, "com.nbtaa.carplay");
+    gn = prm_str(g, gn, 1, "com.nbtcp.carplay");
     gn = prm_u8(g, gn, 2, 0);
     at = prm(b, at, 10, g, gn);
     at = prm_str(b, at, 12, "en");
@@ -416,7 +416,7 @@ static void now_playing(struct link* l, const unsigned char* p, unsigned n)
         return;
     say("%s: playback state %u", l->name, st[0]);
     audio_set_playing(st[0] == 1);
-    flag_set("/fs/ram3/nbt-aa-media", st[0] == 1 ? "2\n" : "3\n");
+    flag_set("/fs/ram3/nbt-cp-media", st[0] == 1 ? "2\n" : "3\n");
 }
 
 /* CallStateUpdate (4155): Status 2 = 0 disconnected, 1 sending, 2 ringing, 3 connecting, 4 active, 5 held,
@@ -480,9 +480,9 @@ static void call_state(struct link* l, const unsigned char* p, unsigned n)
     }
     say("%s: call %s%s", l->name, names[st], dir == 1 ? " (incoming)" : dir == 2 ? " (outgoing)" : "");
     if (st >= 1 && st <= 5)   /* nbt_knob: the iPhone has a call (over CarPlay or Bluetooth) */
-        flag_set("/fs/ram3/nbt-aa-phonecall", 0);
+        flag_set("/fs/ram3/nbt-cp-phonecall", 0);
     else
-        flag_clear("/fs/ram3/nbt-aa-phonecall");
+        flag_clear("/fs/ram3/nbt-cp-phonecall");
     if (st >= 1 && st <= 5)   /* cp_audio.c: Play after the call if the iPhone does not resume the music */
         audio_call_state(1);
     else if (st == 0)
@@ -682,7 +682,7 @@ static int np_text(const unsigned char* g, unsigned len, unsigned id, char* out,
  * manoeuvres' indices (13). 5204 = one lane picture (1 index, 2 per lane: 1 status, 0 = not to take, 2 angles, 3 the
  * angle to drive); 5201 names which one to show (16 index, 18 showing). nav.state's roundabout angle is in Android's convention
  * (90 right, 180 straight on, 270 left), so 180 - the iPhone's. */
-#define NAV_STATE "/fs/ram3/nbt-aa-native/nav.state"
+#define NAV_STATE "/fs/ram3/nbt-cp-native/nav.state"
 static struct {
     int type, angle;
     char road[124];
@@ -1137,7 +1137,7 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp)
     say("%s: over (identification %s, authentication %s, %d CarPlay start(s))", l->name,
         l->identified ? "accepted" : "not accepted", l->authenticated ? "succeeded" : "not succeeded",
         l->carplay_sent);
-    flag_clear("/fs/ram3/nbt-aa-media");
+    flag_clear("/fs/ram3/nbt-cp-media");
     unlink(NAV_STATE);
     flag_clear("/fs/ram3/nbt-cp-nowplaying");
     flag_clear("/fs/ram3/nbt-cp-signal");

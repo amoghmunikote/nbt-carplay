@@ -7,7 +7,7 @@ if (-not (Test-Path "$PSScriptRoot\payload\manifest.json")) { throw 'payload mis
 Push-Location $PSScriptRoot
 try {
     & $Python -m PyInstaller --noconfirm --clean --onefile --windowed --name NBT-CarPlay-Installer `
-        --add-data "$PSScriptRoot\payload;payload" --distpath dist --workpath build --specpath build "$PSScriptRoot\nbt_aa_installer.py"
+        --add-data "$PSScriptRoot\payload;payload" --distpath dist --workpath build --specpath build "$PSScriptRoot\nbt_cp_installer.py"
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
     Get-Item dist\NBT-CarPlay-Installer.exe | Select-Object Name, Length
 } finally { Pop-Location }

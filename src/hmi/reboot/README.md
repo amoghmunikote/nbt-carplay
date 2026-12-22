@@ -10,16 +10,16 @@ changed now and then.
 
 ## nbt_reset - Advanced > Reboot
 
-Advanced > **Reboot** -> "Reboot head unit now?" -> **Yes** (pages 33 / 34 of `src/hmi/NbtAndroidAuto.xml`, code in
-`src/hmi/aa_entry_plugin.cpp`), also About's "Reboot and use slot B" and the installer after an install. It sends
+Advanced > **Reboot** -> "Reboot head unit now?" -> **Yes** (pages 33 / 34 of `src/hmi/NbtAppleCarplay.xml`, code in
+`src/hmi/cp_entry_plugin.cpp`), also About's "Reboot and use slot B" and the installer after an install. It sends
 UDS `11 01` (hardReset), the same request as Tool32's `STEUERGERAETE_RESET`. No HMI process is stopped.
 
-Right before the reset, nbt_reset removes the running slot's "unproven" mark (`/fs/ram3/nbt-aa-slot/unproven`,
+Right before the reset, nbt_reset removes the running slot's "unproven" mark (`/fs/ram3/nbt-cp-slot/unproven`,
 2026-12-06): a reboot of ours is no crash, so the loader must not take the slot for broken. It is in each slot's
-folder (`/fs/ram3/nbt-aa-slot/nbt_reset` for the running one).
+folder (`/fs/ram3/nbt-cp-slot/nbt_reset` for the running one).
 
 Exit code: 0 reset accepted, 1 diagnostic server not reachable, 2 reset refused, 3 no answer. Log:
-`/fs/ram3/nbt-reboot.log` (nbt_reset's output), the plugin's decisions in `/fs/ram3/nbt-aa-plugin.log`.
+`/fs/ram3/nbt-reboot.log` (nbt_reset's output), the plugin's decisions in `/fs/ram3/nbt-cp-plugin.log`.
 Test without a reset: `nbt_reset -n` (only connects). It needs `libsocket.so.3`, which a command run directly through
 `ssh host "..."` does not find (no login profile); there, prefix the HMI's library path:
 `LD_LIBRARY_PATH=/lib:/opt/sys/lib:/boot/lib:/opt/hmi/lib nbt_reset -n`. The plugin passes the HMI's environment.

@@ -132,7 +132,7 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
 5. **Restart the head unit** with **Reboot head unit** in the installer. Holding the power button for 30–60 seconds
    also works, but not on every unit.
    - A new version is **not** checked for stability. If it makes iDrive crash at start, it is loaded again every
-     time: keep a USB stick with a file `disable_aacp.txt` at hand, which switches this project off.
+     time: keep a USB stick with a file `disable_carplay.txt` at hand, which switches this project off.
 6. **Plug in your phone and wait.** The CarPlay screen opens and shows on two lines what it's doing,
    for example *waiting for the iPhone on USB* or *Tap Trust on the iPhone*. It's done when the phone's screen shows
    up. If the CarPlay screen isn't there, hold <kbd>BACK</kbd>.
@@ -241,11 +241,11 @@ open CarPlay** is ticked in the [Settings](#settings).
 dirty port on the phone or not enough power. Use a good data cable straight into the NBT's USB port, without adapters.
 
 **No turn arrows in the instrument cluster.** With CarPlay, Apple Maps and Google Maps send them (both tried in a car);
-Waze doesn't. A 6WA with a head-up display gets the arrow, distance and street in the HUD and nothing in the cluster; a file `hud-off` in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` turns that off. On a 6WB the head-up display doesn't get them yet. The plug-in asks the cluster at every start whether it's a 6WA or a 6WB; `/fs/ram3/nbt-cluster.log`
+Waze doesn't. A 6WA with a head-up display gets the arrow, distance and street in the HUD and nothing in the cluster; a file `hud-off` in `/var/opt/hmi/data/rw/NbtAppleCarplayRT/` turns that off. On a 6WB the head-up display doesn't get them yet. The plug-in asks the cluster at every start whether it's a 6WA or a 6WB; `/fs/ram3/nbt-cluster.log`
 says what it found (`[cluster] detected …`). If that's wrong for your car, decide it yourself over SSH and restart the
-head unit: `touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/cluster-6wa` (or `cluster-6wb`).
+head unit: `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/cluster-6wa` (or `cluster-6wb`).
 
-**6WA with a head-up display (test).** `touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/hud-6wa` and restart: the 6WA's arrow
+**6WA with a head-up display (test).** `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/hud-6wa` and restart: the 6WA's arrow
 is also drawn into the HUD. Works on an F31 and an F10 ([discussion 38](../../discussions/38)): with iDrive's HUD navigation setting
 on, the arrow is in the HUD; off, in the cluster. An F15's or F11's HUD takes the arrow from other buffers and shows
 only every second one for now ([#10](../../pull/10) is being tested). A line like `0.63,60,51` in that file (scale, centre x, centre y)

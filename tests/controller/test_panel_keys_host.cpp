@@ -25,12 +25,12 @@ static Count run(const std::vector<int>& bytes) {
 }
 
 int main() {
-    // nbt-aa-logs-20261213-204825.zip: 72.536 02, 72.772 00, ... 81.778 01, 82.031 00, ...
+    // nbt-cp-logs-20261213-204825.zip: 72.536 02, 72.772 00, ... 81.778 01, 82.031 00, ...
     const int clean[] = { 2, 0, 2, 0, 2, 0, 1, 0, 1, 0, 1, 0 };
     Count c = run(std::vector<int>(clean, clean + 12));
     check("next x3, previous x3: 3 next", c.next == 3);
     check("next x3, previous x3: 3 previous", c.prev == 3);
-    // nbt-aa-logs-20261213-203509.zip (the logger's first 20 messages): next x9, then previous
+    // nbt-cp-logs-20261213-203509.zip (the logger's first 20 messages): next x9, then previous
     const int first[] = { 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 1, 0 };
     c = run(std::vector<int>(first, first + 20));
     check("next x9 then previous: 9 next", c.next == 9);

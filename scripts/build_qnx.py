@@ -78,8 +78,8 @@ LOADER_IMPORTS = {"access", "close", "dlopen", "dlsym", "open", "pathmgr_symlink
 
 
 def loader_command(qcc, output):
-    """qcc arguments for src/hmi/aa_loader.c (run in src/hmi)."""
-    return [qcc, "-V4.4.2,gcc_ntox86", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-nostdlib", "aa_loader.c",
+    """qcc arguments for src/hmi/cp_loader.c (run in src/hmi)."""
+    return [qcc, "-V4.4.2,gcc_ntox86", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-nostdlib", "cp_loader.c",
             "-o", output]
 
 
@@ -422,14 +422,14 @@ def compile_all(b, work, out, hmi_libs):
         except SystemExit as error:
             b.say("SKIPPED: FFmpeg build failed (%s)" % error)
 
-    b.section("HMI plugin: the real plugin libNbtAndroidAutoMain.so (in a slot) and its loader libNbtAndroidAuto.so")
+    b.section("HMI plugin: the real plugin libNbtAppleCarplayMain.so (in a slot) and its loader libNbtAppleCarplay.so")
     b.must([b.qcc, "-V4.4.2,gcc_ntox86_cpp-ne", "-O2", "-Wall", "-Wextra", "-shared", "-fPIC", "-fno-exceptions",
-            "-fno-rtti", "-Wl,-z,defs", "aa_entry_plugin.cpp", "-o", o("libNbtAndroidAutoMain.so"),
+            "-fno-rtti", "-Wl,-z,defs", "cp_entry_plugin.cpp", "-o", o("libNbtAppleCarplayMain.so"),
             "-L" + hmi_libs.as_posix(), "-lAppFramework.A", "-lCoreFramework.A"], w / "src/hmi")
-    # the loader (src/hmi/aa_loader.c): no library at all, no start files; its few functions come from the libc
+    # the loader (src/hmi/cp_loader.c): no library at all, no start files; its few functions come from the libc
     # iDrive runs on
-    b.must(loader_command(b.qcc, o("libNbtAndroidAuto.so")), w / "src/hmi")
-    check_loader(out / "libNbtAndroidAuto.so")
+    b.must(loader_command(b.qcc, o("libNbtAppleCarplay.so")), w / "src/hmi")
+    check_loader(out / "libNbtAppleCarplay.so")
 
     b.section("nbt_reset (Reboot: UDS 11 01 to the head unit's own diagnostic server)")
     b.must(b.cc("-O2", "-Wall", "-Wextra", "nbt_reset.c", "-lsocket", "-o", o("nbt_reset")), w / "src/hmi/reboot")

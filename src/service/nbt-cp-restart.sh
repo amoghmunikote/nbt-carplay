@@ -3,9 +3,9 @@
 # "Restart service" (no argument) or a picture mode change ($1 = new mode flag: split800 | anamorph).
 # First a diagnostic snapshot (car 2026-11-09: rarely "connected" but the picture does not come; sometimes the media tab
 # has no sound after switching between media and radio) into $P/snapshots, the newest 5 are kept.
-P=/var/opt/hmi/data/rw/NbtAndroidAutoRT
-R=/fs/ram3/nbt-aa-native
-# boot.sh from this script's own slot (NbtAndroidAutoRT/slot-a or slot-b, 2026-12-06), as the plugin runs it
+P=/var/opt/hmi/data/rw/NbtAppleCarplayRT
+R=/fs/ram3/nbt-cp-native
+# boot.sh from this script's own slot (NbtAppleCarplayRT/slot-a or slot-b, 2026-12-06), as the plugin runs it
 case $0 in */*) SLOT=${0%/*} ;; *) SLOT=`pwd` ;; esac
 cd $P || exit 1
 D=$P/snapshots
@@ -13,10 +13,10 @@ mkdir -p $D
 S=$D/restart-`date +%d%H%M%S`.txt
 {
   echo "=== `date` restart ${1:-service}"
-  echo '--- aa state'; cat /fs/ram3/nbt-aa-state
-  ls -l /fs/ram3/nbt-aa-hidden /fs/ram3/nbt-aa-request /fs/ram3/nbt-aa-leave
-  echo '--- plugin log'; tail -80 /fs/ram3/nbt-aa-plugin.log
-  echo '--- boot log'; tail -40 /fs/ram3/nbt-aa-boot.log
+  echo '--- aa state'; cat /fs/ram3/nbt-cp-state
+  ls -l /fs/ram3/nbt-cp-hidden /fs/ram3/nbt-cp-request /fs/ram3/nbt-cp-leave
+  echo '--- plugin log'; tail -80 /fs/ram3/nbt-cp-plugin.log
+  echo '--- boot log'; tail -40 /fs/ram3/nbt-cp-boot.log
   echo '--- states'; tail -30 $P/logs/states.txt
   # the session logs of this boot: boot.sh rotates logs/ right after this snapshot (car 2026-11-10: the reason for a
   # drop-out before the restart was lost that way); in RAM, or in $P/logs with persistent logging (2026-12-07)

@@ -11,7 +11,7 @@ What it does:
   3. writes the programs to build/qnx-build-<time>/programs/ and creates the plugin's text/image files
   4. optionally compares the result with an installer payload (byte by byte, also with symbols stripped)
   5. makes the installer payload (installer/make_payload.py)
-  6. with --install: installs the payload on the car and reboots the head unit (installer/nbt_aa_installer.py; the
+  6. with --install: installs the payload on the car and reboots the head unit (installer/nbt_cp_installer.py; the
      root password comes from local/password.txt, checked at the start, so the rest runs unattended)
   7. with --emulator <folder>: starts the BMW NBT Emulator (github.com/DAviS0d/BMW-NBT-Emulator) with the plugin in
      its image, to test the menus without a car (scripts/emulator.py)
@@ -51,7 +51,7 @@ MBEDTLS_URL = ("https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-%s
 MBEDTLS_DISABLED = ["MBEDTLS_AESNI_C", "MBEDTLS_HAVE_ASM", "MBEDTLS_PADLOCK_C"]
 # payload binaries built here (installer/payload/<name>)
 PROGRAMS = {"native_service": "slot", "accessory_window": "slot", "nbt_knob": "slot", "nbt_cluster": "slot",
-            "libNbtAndroidAuto.so": "plugin", "libNbtAndroidAutoMain.so": "slot", "nbt_reset": "slot", 
+            "libNbtAppleCarplay.so": "plugin", "libNbtAppleCarplayMain.so": "slot", "nbt_reset": "slot", 
             "nbt_decoder": "slot", 
             "nbt_carplay": "slot", "libnbt_a2i_shim.so": "slot"}
 
@@ -170,8 +170,8 @@ def main():
 
 def installer():
     sys.path.insert(0, str(ROOT / "installer"))
-    import nbt_aa_installer
-    return nbt_aa_installer
+    import nbt_cp_installer
+    return nbt_cp_installer
 
 
 def car_login(host):
@@ -239,9 +239,9 @@ def build(compare, jobs=None):
         if name not in built:
             print("not built:", name)
     resources = out / "plugin-resources"
-    subprocess.run([sys.executable, str(ROOT / "src/hmi/make_aa_entry_resources.py"), str(resources)], check=True)
-    shutil.copy(ROOT / "src/service/nbt-aa-boot.sh", programs / "boot.sh")
-    shutil.copy(ROOT / "src/service/nbt-aa-restart.sh", programs / "restart.sh")
+    subprocess.run([sys.executable, str(ROOT / "src/hmi/make_cp_entry_resources.py"), str(resources)], check=True)
+    shutil.copy(ROOT / "src/service/nbt-cp-boot.sh", programs / "boot.sh")
+    shutil.copy(ROOT / "src/service/nbt-cp-restart.sh", programs / "restart.sh")
     print("programs:", programs)
     print("plugin XML/manifest/texts:", resources)
     return out

@@ -508,12 +508,12 @@ static void format(struct bp* list, int type, const char* audio_type, unsigned l
 
 /* The car's own icon in CarPlay (user 2026-12-03): oemIconVisible, oemIconLabel and oemIcons
  * (PNG data, its size, prerendered) in /info, the keys ChairPlay (GPL-3.0) sends, written here again. Pressing it, the
- * iPhone sends requestUI (enhancedRequestCarUI is declared): nbt_knob does the car's action (/fs/ram3/nbt-aa-oem; MENU,
+ * iPhone sends requestUI (enhancedRequestCarUI is declared): nbt_knob does the car's action (/fs/ram3/nbt-cp-oem; MENU,
  * or favourite 8 with "BMW to favourite 8"). The label: the package file carplay.oem-label, else "BMW". The picture,
  * the first there is: carplay.oem-icon.png in the package (a PNG of at most 192 x 192 and 200 KB); the car's own logo
  * (oem_icon_car: the NBT's iPod logo, read from the head unit at each start; no picture is shipped); a plain round
  * one drawn here. Not car-tested. */
-#define OEM_DIR "/var/opt/hmi/data/rw/NbtAndroidAutoRT/"
+#define OEM_DIR "/var/opt/hmi/data/rw/NbtAppleCarplayRT/"
 
 /* Wired media formats (2026-12-13). The main output on input_multich_0 (f3) plays 16-bit 44.1 kHz, and with both rates
  * offered the iPhone sent music at 44.1 kHz mostly, but at times at 48 kHz (a user's log, 2026-12-12: media switched
@@ -790,10 +790,10 @@ static struct bp* info_plist(void)
          * leaves it. The package file
          * carplay.no-car-btid leaves it out. 2026-12-03, not car-tested. */
         char own[24];
-        const int use = tel_mode() && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/carplay.no-car-btid", F_OK) != 0;
+        const int use = tel_mode() && access("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.no-car-btid", F_OK) != 0;
         int n = use ? file_read("/fs/ram3/nbt-bt-own-addr", own, sizeof(own) - 1) : 0;
         if (use && n < 17)   /* not read yet this boot (car 2026-12-03: /info can come first): the one kept before */
-            n = file_read("/var/opt/hmi/data/rw/NbtAndroidAutoRT/bt-own-addr", own, sizeof(own) - 1);
+            n = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/bt-own-addr", own, sizeof(own) - 1);
         if (n >= 17) {
             own[17] = 0;
             if (strcmp(own, BT_ID)) {
@@ -1323,7 +1323,7 @@ void airplay_request_ui(const char* url)
 {
     struct bp* p = bp_dict();
     char how[16] = {0};
-    const int show = file_read("/var/opt/hmi/data/rw/NbtAndroidAutoRT/carplay.ui-command", how, sizeof(how) - 1) > 0 &&
+    const int show = file_read("/var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.ui-command", how, sizeof(how) - 1) > 0 &&
                      !strncmp(how, "showUI", 6);
     if (show)
         bp_set(p, "uuid", bp_str(MAIN_UUID));
@@ -1335,13 +1335,13 @@ void airplay_request_ui(const char* url)
 
 /* Night mode (user 2026-12-06: "Color scheme" in Advanced, color-scheme in the package: "day" / "night"; none =
  * Automatic, by the headlights: the HMI plugin writes CDS controls.headlights to
- * /fs/ram3/nbt-aa-headlights as '{"headlights":N}', 0 = day). The iPhone is told with the command setNightMode
+ * /fs/ram3/nbt-cp-headlights as '{"headlights":N}', 0 = day). The iPhone is told with the command setNightMode
  * {params: {nightMode: bool}} on the event connection, once it is up and whenever the value changes (checked once a
  * second, airplay_night_poll from nbt_carplay's watch thread), as ChairPlay (GPL-3.0, upstream AirPlaySession
  * setNightMode: a pending value sent when the event channel is ready) does; /info declares the automatic UI and map
  * appearance it needs (the display's uiAppearance* / mapAppearance* keys). Not car-tested here. */
-#define COLOR_SCHEME_FILE "/var/opt/hmi/data/rw/NbtAndroidAutoRT/color-scheme"
-#define HEADLIGHTS_FILE "/fs/ram3/nbt-aa-headlights"
+#define COLOR_SCHEME_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/color-scheme"
+#define HEADLIGHTS_FILE "/fs/ram3/nbt-cp-headlights"
 static int g_night_told = -1;   /* what the iPhone was told on this event connection; -1 nothing yet */
 
 /* 1 night, 0 day, -1 unknown (Automatic without the headlights' value: the iPhone keeps its own) */
@@ -1717,7 +1717,7 @@ static void teardown(struct session* s, const struct bp* d)
     }
 }
 
-/* modesChanged: who owns the screen and the sound; the speech state (Siri) for nbt_knob (nbt-aa-voice) */
+/* modesChanged: who owns the screen and the sound; the speech state (Siri) for nbt_knob (nbt-cp-voice) */
 static void handle_command(struct session* s, const struct bp* body)
 {
     const char* type = bp_text(body, "type");
@@ -1734,9 +1734,9 @@ static void handle_command(struct session* s, const struct bp* body)
                 if (bp_num_or(states->items[i], "appStateID", -1) == 1) {
                     const long long mode = bp_num_or(states->items[i], "speechMode", -1);
                     if (mode == 1 || mode == 2)
-                        flag_set("/fs/ram3/nbt-aa-voice", 0);
+                        flag_set("/fs/ram3/nbt-cp-voice", 0);
                     else
-                        flag_clear("/fs/ram3/nbt-aa-voice");
+                        flag_clear("/fs/ram3/nbt-cp-voice");
                 }
     } else if (!strcmp(type, "disableBluetooth") && params) {
         /* the iPhone's own Bluetooth address: nbt_knob turns the NBT's Bluetooth audio off for it while the file
@@ -1745,11 +1745,11 @@ static void handle_command(struct session* s, const struct bp* body)
         char text[40];
         if (id && strlen(id) == 17) {
             snprintf(text, sizeof(text), "%s\n", id);
-            flag_set("/fs/ram3/nbt-aa-bt-off", text);
+            flag_set("/fs/ram3/nbt-cp-bt-off", text);
         }
     } else if (!strcmp(type, "requestUI")) {   /* the car's icon pressed (oem_icon): the car's action, nbt_knob */
         const char* url = params ? bp_text(params, "url") : 0;
-        flag_set("/fs/ram3/nbt-aa-oem", "carplay\n");
+        flag_set("/fs/ram3/nbt-cp-oem", "carplay\n");
         say("airplay: the iPhone asks for the car's own screen (requestUI%s%s): the car's icon", url ? " " : "",
             url ? url : "");
     } else if (!strcmp(type, "requestViewArea") && params) {
@@ -1882,7 +1882,7 @@ static void session_end(struct session* s)
     net_close(s->ntp_s);
     net_close(s->keepalive_s);
     net_close(s->s);
-    flag_clear("/fs/ram3/nbt-aa-voice");
+    flag_clear("/fs/ram3/nbt-cp-voice");
 }
 
 static void* session_thread(void* arg)

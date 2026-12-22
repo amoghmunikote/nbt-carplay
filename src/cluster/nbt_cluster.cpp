@@ -12,14 +12,14 @@
 //   21B [inst][colour 0..19]         colour of the following items
 //   220 [inst]                       remove all items
 //   227 [0x35][i32 value][i8 2]      distance bar
-// Display logic (user, 2026-11-08, revised): bottom = the CURRENT step (AA step 0) as the big arrow, its distance as the
-// bar (full from 1 km on, empty at the maneuver; no number). Top line = the FOLLOWING step (AA step 1): its street in
+// Display logic (user, 2026-11-08, revised): bottom = the CURRENT step (CarPlay step 0) as the big arrow, its distance as the
+// bar (full from 1 km on, empty at the maneuver; no number). Top line = the FOLLOWING step (CarPlay step 1): its street in
 // 0x1A (the phone sends no distance for it, so 0x1B/0x1C stay empty).
 // The iDrive navigation has priority: a HUDTerminal result that matches none of our own recent commands means the NBT
 // draws a route itself; then nothing is sent until 20 s after its last activity.
-// Reads /fs/ram3/nbt-aa-native/nav.state (written by the AA session from the phone's navigation status).
+// Reads /fs/ram3/nbt-cp-native/nav.state (written by the CarPlay session from the phone's navigation status).
 // usage: nbt_cluster [--seconds N]      Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI library).
-// HUD mode (--topframe-hud; nbt-aa-boot.sh passes it unless the package file hud-off exists): the guidance goes into the
+// HUD mode (--topframe-hud; nbt-cp-boot.sh passes it unless the package file hud-off exists): the guidance goes into the
 // head-up display's own elements, with the instance numbers measured on a 6WA extended with HUD (car 2026-11-30: TopFrame
 // 1, 1.GuidingIcon 4, ComingStreet 0x0C, Distance 0x10, Unit 0x0D); the cluster itself is not drawn into and no cluster
 // kind is detected.
@@ -61,7 +61,7 @@ bool g_6wa = false;
 // (a left turn: stem x 60, y 73 -> 36, arm to x 39, head tip x 33, top y 29): the 6WA cluster arrow (box x 48..124,
 // y 37..107, centre ~86,72) is scaled by g_hudScale around that centre onto the HUD centre g_hudCx/g_hudCy.
 // From Tobias-vdp-mlm's patch in discussion 38, not yet run in a car, so off unless asked for: --6wa-hud turns it on
-// (nbt-aa-boot.sh: when $P/hud-6wa exists), --hud S,CX,CY also sets the geometry (the file's one line, if any).
+// (nbt-cp-boot.sh: when $P/hud-6wa exists), --hud S,CX,CY also sets the geometry (the file's one line, if any).
 const unsigned k6waHudA = 0x07, k6waHudB = 0x08;
 bool g_hud = false;
 double g_hudScale = 0.63, g_hudCx = 60, g_hudCy = 51;
@@ -74,8 +74,8 @@ const uint8_t kColour = 0x02;                        // white in the palette tes
 const uint8_t kLaneGrey = 0x0e;                      // grey in the palette test (lanes not to take)
 const uint8_t kLaneLine = 0x03;                      // lane outlines
 const uint8_t kLine = 0x06;                          // outline width (219): 0x16 was far too thick (car 2026-11-08)
-const char* const kNav = "/fs/ram3/nbt-aa-native/nav.state";
-const char* const kAaState = "/fs/ram3/nbt-aa-state";
+const char* const kNav = "/fs/ram3/nbt-cp-native/nav.state";
+const char* const kCpState = "/fs/ram3/nbt-cp-state";
 
 nbt::most::Client g_most;
 
@@ -300,7 +300,7 @@ bool readNav(Nav& n) {
     return true;
 }
 bool aaRunning() {
-    FILE* f = fopen(kAaState, "r");
+    FILE* f = fopen(kCpState, "r");
     if (!f) return false;
     char buf[160]; size_t n = fread(buf, 1, sizeof(buf) - 1, f); fclose(f); buf[n] = 0;
     return strstr(buf, "state=running") != 0;

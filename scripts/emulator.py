@@ -4,19 +4,19 @@ menus and pages without a car. Started by build_all.py --emulator <folder>.
 The emulator boots the original NBT firmware image in QEMU, with nothing on disk and no network, so nothing can be
 installed into it the usual way. Instead this builds a copy of its native-profile image with the plugin inside:
 
-  - the plugin's six files go into the image under /boot/aa/NbtAndroidAuto: the loader and the manifest
+  - the plugin's six files go into the image under /boot/aa/NbtAppleCarplay: the loader and the manifest
     (installer/payload/plugin/), the real plugin, its XML and its texts and images (installer/payload/slot/);
   - the startup script copies them as the installer does on the car, right before HmiMain3D starts (its RAM disk):
-    the loader and the manifest to /var/opt/hmi/data/rw/Plugins/NbtAndroidAuto, the others to slot a
-    (NbtAndroidAutoRT/slot-a, with the payload's version in its version file; the slot file says a), and creates
+    the loader and the manifest to /var/opt/hmi/data/rw/Plugins/NbtAppleCarplay, the others to slot a
+    (NbtAppleCarplayRT/slot-a, with the payload's version in its version file; the slot file says a), and creates
     /fs/ram3;
   - NBT_EMULATOR_SETUP (environment): shell commands run right after that, to test the slots (a second slot, a mark,
-    the slot file) and the stick (/fs/usb0/disable_aacp.txt), e.g.
-      /boot/bin/cp -r /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-b;
-  - the plugin's log (/fs/ram3/nbt-aa-plugin.log) is a link to the serial port: each line is in the run's
+    the slot file) and the stick (/fs/usb0/disable_carplay.txt), e.g.
+      /boot/bin/cp -r /var/opt/hmi/data/rw/NbtAppleCarplayRT/slot-a /var/opt/hmi/data/rw/NbtAppleCarplayRT/slot-b;
+  - the plugin's log (/fs/ram3/nbt-cp-plugin.log) is a link to the serial port: each line is in the run's
     serial_com1.log as the plugin writes it (emulator 2026-12-07; the plugin opens the file for each line);
   - 45 s after the HMI start it copies /fs/ram3's listing, the slot info and the HMI's trace file into
-    serial_com1.log (NBT_AA_PLUGIN_LOG_BEGIN / NBT_OTF_DUMP_BEGIN);
+    serial_com1.log (NBT_CP_PLUGIN_LOG_BEGIN / NBT_OTF_DUMP_BEGIN);
   - nbt_hmi_start (scripts/emulator/hmi_start.c) gives iDrive's start the CPU the emulator takes from it: a thread
     of HmiMain3D spins there (a data item it waits with is missing) and kept the start from running, so the plugin
     was created about 94 s after HmiMain3D started; with it about 10 s (emulator 2026-12-07);
@@ -37,9 +37,9 @@ The emulator plays the car's parts our programs talk to (user 2026-12-06: emulat
     emulator's MOST server;
   - the iDrive controller sends its keys on MOST as the car's does (scripts/emulator/ccs_controller.py), so iDrive
     and nbt_knob both get them; the viewer's actions also take "press:back" / "release:back" (a held key);
-  - a CarPlay session: /fs/ram3/nbt-aa-state as native_service writes it when a phone is connected (EMULATED_PHONE),
+  - a CarPlay session: /fs/ram3/nbt-cp-state as native_service writes it when a phone is connected (EMULATED_PHONE),
     every 2 s as native_service does (the plugin takes the file only while it is fresh);
-  - the session's stages: /fs/ram3/nbt-aa-step as native_service and nbt_carplay write it while the
+  - the session's stages: /fs/ram3/nbt-cp-step as native_service and nbt_carplay write it while the
     session is set up (EMULATED_STEPS, one every STEP_PACE seconds from 36 s after the HMI start, then "ready"), so the
     page shows them before "Device connected"; NBT_EMULATOR_STEPS=carplay|all|none chooses the list
     (default: the emulated phone's);
@@ -64,14 +64,14 @@ from pathlib import Path
 NATIVE_IFS = "work/bridge-v2/ifs/walthread_keyboard_dma_v2_native.ifs"
 RUNNER = "work/graphics-port/hmi-runner"
 # the plugin's files in the payload (installer/payload/<folder>/<name>), as the installer places them: the loader and
-# the manifest in Plugins/NbtAndroidAuto, the rest in a slot (user 2026-12-06)
-PLUGIN_FILES = ("libNbtAndroidAuto.so", "NbtAndroidAuto.manifest")
-SLOT_FILES = ("libNbtAndroidAutoMain.so", "NbtAndroidAuto.xml", "NbtAndroidAuto_ALL_Texts.zip",
-              "NbtAndroidAuto_ALL_Images.zip")
+# the manifest in Plugins/NbtAppleCarplay, the rest in a slot (user 2026-12-06)
+PLUGIN_FILES = ("libNbtAppleCarplay.so", "NbtAppleCarplay.manifest")
+SLOT_FILES = ("libNbtAppleCarplayMain.so", "NbtAppleCarplay.xml", "NbtAppleCarplay_ALL_Texts.zip",
+              "NbtAppleCarplay_ALL_Images.zip")
 FILES = tuple(("slot", name) for name in SLOT_FILES) + tuple(("plugin", name) for name in PLUGIN_FILES)
-IMAGE_DIR = "/boot/aa/NbtAndroidAuto"
-PLUGIN_DIR = "/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto"
-RT_DIR = "/var/opt/hmi/data/rw/NbtAndroidAutoRT"
+IMAGE_DIR = "/boot/aa/NbtAppleCarplay"
+PLUGIN_DIR = "/var/opt/hmi/data/rw/Plugins/NbtAppleCarplay"
+RT_DIR = "/var/opt/hmi/data/rw/NbtAppleCarplayRT"
 ANCHOR = b"echo HMI_ORIGINAL_RUN_TEST;"   # in the startup-script record that starts HmiMain3D
 ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = "work/bridge-v2"
@@ -83,7 +83,7 @@ GUEST = {"nbt_hmi_start": ("scripts/emulator/hmi_start.c", "/boot/aa/nbt_hmi_sta
          "nbt_reset": ("src/hmi/reboot/nbt_reset.c", "/boot/aa/nbt_reset", ["-lsocket"]),
          "sh_wrapper": ("scripts/emulator/sh_wrapper.c", "/boot/aa/sh_wrapper", ["-static"])}
 KNOB = "/boot/aa/nbt_knob"
-EMULATED_PHONE = "carplay"                # the session nbt-aa-state says runs: carplay or none
+EMULATED_PHONE = "carplay"                # the session nbt-cp-state says runs: carplay or none
 # the session's stages as the programs write them (src/service/nbt_native_service.c, src/carplay/*.c),
 # in their order; "ready" last
 EMULATED_STEPS = {
@@ -132,12 +132,12 @@ def install_commands(services=False, guest=(), version="emulator build"):
         # and then ignores show requests ("CarPlay not running", emulator 2026-12-06): rewritten as often here,
         # at priority 13 too (at 10 the loop stopped once HmiMain3D was busy, emulator 2026-12-06). The shells that
         # wait to start them too: at 10 they woke only after about 94 s (emulator 2026-12-07)
-        state = ("/boot/bin/on -p 13 /boot/bin/sh -c 'while :; do { %s} > /fs/ram3/nbt-aa-state.tmp; "
-                 "/boot/bin/mv -f /fs/ram3/nbt-aa-state.tmp /fs/ram3/nbt-aa-state; /boot/bin/sleep 2; done' & " %
+        state = ("/boot/bin/on -p 13 /boot/bin/sh -c 'while :; do { %s} > /fs/ram3/nbt-cp-state.tmp; "
+                 "/boot/bin/mv -f /fs/ram3/nbt-cp-state.tmp /fs/ram3/nbt-cp-state; /boot/bin/sleep 2; done' & " %
                  "".join("echo %s; " % line for line in
                          (("state=running", "phone=1", "session=1") if EMULATED_PHONE != "none" else
                           ("state=waiting_for_phone", "phone=0", "session=0")) + ("reboot=0", "kind=%s" % EMULATED_PHONE)))
-        extra = ("/boot/bin/rm -f /fs/ram3/nbt-aa-state; %s"
+        extra = ("/boot/bin/rm -f /fs/ram3/nbt-cp-state; %s"
                  "/boot/bin/on -p 13 /boot/bin/sh -c '/boot/bin/sleep 30; cd %s; "
                  "NBT_DSI_LIB=%s NBT_PTT_ASSISTANT=1 %s' & "
                  "/boot/bin/on -p 13 /boot/bin/sh -c '/boot/bin/sleep 260; echo NBT_OTF_DUMP3_BEGIN; "
@@ -146,7 +146,7 @@ def install_commands(services=False, guest=(), version="emulator build"):
         if emulated_steps():
             # the stages, one every STEP_PACE s (a "ready" in the middle of "all" holds 4 times as long)
             extra += ("/boot/bin/on -p 13 /boot/bin/sh -c '/boot/bin/sleep 36; while read s; do echo \"$s\" > "
-                      "/fs/ram3/nbt-aa-step.tmp; /boot/bin/mv -f /fs/ram3/nbt-aa-step.tmp /fs/ram3/nbt-aa-step; "
+                      "/fs/ram3/nbt-cp-step.tmp; /boot/bin/mv -f /fs/ram3/nbt-cp-step.tmp /fs/ram3/nbt-cp-step; "
                       "echo NBT_STEP $s; if [ \"$s\" = ready ]; then /boot/bin/sleep %d; else /boot/bin/sleep %d; fi; "
                       "done < %s' & " % (4 * STEP_PACE, STEP_PACE, STEPS_FILE))
     if "fake_diag" in guest:
@@ -159,18 +159,18 @@ def install_commands(services=False, guest=(), version="emulator build"):
         extra = "/boot/bin/on -p 30 %s & %s" % (GUEST["nbt_hmi_start"][1], extra)
     # the car's /bin/sh, through which the plugin starts nbt_reset
     extra = "/boot/bin/ln -sP %s /bin/sh; %s" % (GUEST["sh_wrapper"][1] if "sh_wrapper" in guest else "/boot/bin/sh", extra)
-    return ("echo NBT_AA_PLUGIN_INSTALL; /boot/bin/mkdir -p %s %s /fs/sda1/ram3; "
+    return ("echo NBT_CP_PLUGIN_INSTALL; /boot/bin/mkdir -p %s %s /fs/sda1/ram3; "
             # the plugin's log straight to the serial log, line by line
-            "/boot/bin/ln -sP /fs/sda1/ram3 /fs/ram3; /boot/bin/ln -sP /dev/ser1 /fs/ram3/nbt-aa-plugin.log; "
+            "/boot/bin/ln -sP /fs/sda1/ram3 /fs/ram3; /boot/bin/ln -sP /dev/ser1 /fs/ram3/nbt-cp-plugin.log; "
             # the output of the programs the plugin starts (nbt_reset's log), alike
             "/boot/bin/ln -sP /dev/ser1 /fs/ram3/nbt-reboot.log; "
             "/boot/bin/cp %s %s/; "
             "echo '%s' > %s/version; echo a > %s/slot; /boot/bin/cp %s %s/; %s"
             "/boot/bin/ls -l %s %s; "
             # the HMI's warnings only reach BMWOTFagent's trace file: into the serial log once the HMI is up
-            "/boot/bin/on -p 13 /boot/bin/sh -c '/boot/bin/sleep 45; echo NBT_AA_PLUGIN_LOG_BEGIN; "
+            "/boot/bin/on -p 13 /boot/bin/sh -c '/boot/bin/sleep 45; echo NBT_CP_PLUGIN_LOG_BEGIN; "
             "/boot/bin/ls -l /fs/ram3; "
-            "/boot/bin/cat /fs/ram3/nbt-aa-slot-info; echo NBT_AA_PLUGIN_LOG_END; "
+            "/boot/bin/cat /fs/ram3/nbt-cp-slot-info; echo NBT_CP_PLUGIN_LOG_END; "
             "echo NBT_OTF_DUMP_BEGIN; /boot/bin/cat /dev/shmem/nbt_otf_agent.bin; echo; echo NBT_OTF_DUMP_END' & %s"
             % (PLUGIN_DIR, slot, " ".join("%s/%s" % (IMAGE_DIR, n) for n in SLOT_FILES), slot,
                version.replace("'", ""), slot, RT_DIR,
@@ -191,7 +191,7 @@ def patch_startup(data, services=False, guest=(), version="emulator build", over
             raise SystemExit("emulator: invalid QNX startup-script record")
         record = data[offset:offset + size]
         if ANCHOR in record:
-            if record.count(ANCHOR) != 1 or b"NBT_AA_PLUGIN_INSTALL" in record:
+            if record.count(ANCHOR) != 1 or b"NBT_CP_PLUGIN_INSTALL" in record:
                 raise SystemExit("emulator: unexpected HMI start record (image already has the plugin?)")
             record = record.replace(ANCHOR, install_commands(services, guest, version, overlay) + ANCHOR)
             if services:
@@ -281,7 +281,7 @@ def build_image(emulator, payload, folder, knob=None, extra=None, guest=None):
     script = folder / "startupscript.bin"
     script.write_bytes(patch_startup(data[entry["absolute_offset"]:entry["absolute_offset"] + entry["size"]],
                                      knob is not None, tuple(guest or ()), payload_version(payload)))
-    output = folder / "native_aa.ifs"
+    output = folder / "native_cp.ifs"
     output.unlink(missing_ok=True)
     add = {"%s/%s" % (IMAGE_DIR.lstrip("/"), name): payload / where / name for where, name in FILES}
     replace = {"proc/boot/.startupscript": script}
