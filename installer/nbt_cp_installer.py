@@ -28,7 +28,6 @@ Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install paramiko). The r
 import argparse
 import getpass
 import hashlib
-import io
 import json
 import locale
 import os

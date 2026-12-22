@@ -24,8 +24,6 @@ Test without a reset: `nbt_reset -n` (only connects). It needs `libsocket.so.3`,
 `ssh host "..."` does not find (no login profile); there, prefix the HMI's library path:
 `LD_LIBRARY_PATH=/lib:/opt/sys/lib:/boot/lib:/opt/hmi/lib nbt_reset -n`. The plugin passes the HMI's environment.
 
-In the emulator a fake server plays `NbtDiagHuHighApp` (`scripts/emulator/fake_diag.c`).
-
 ## From a PC: `scripts/nbt_reset.py`
 
 The same reset from a laptop on the ENET cable, through the car's gateway (from the laptop the gateway is the way in),

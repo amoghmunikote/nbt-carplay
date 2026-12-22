@@ -13,19 +13,15 @@ What it does:
   5. makes the installer payload (installer/make_payload.py)
   6. with --install: installs the payload on the car and reboots the head unit (installer/nbt_cp_installer.py; the
      root password comes from local/password.txt, checked at the start, so the rest runs unattended)
-  7. with --emulator <folder>: starts the BMW NBT Emulator (github.com/DAviS0d/BMW-NBT-Emulator) with the plugin in
-     its image, to test the menus without a car (scripts/emulator.py)
 
 Requirements: Python 3.8+; --install also paramiko 3.x. On Linux / macOS git on PATH (on Windows the build fetches
 its own git, MinGit).
 Examples:
   python scripts/build_all.py --install
-  python scripts/build_all.py --emulator D:\\BMW-NBT-Emulator
   python scripts/build_all.py --compare installer/payload
 """
 import argparse
 import hashlib
-import os
 import re
 import shutil
 import subprocess
@@ -36,7 +32,6 @@ import urllib.request
 from pathlib import Path
 
 import build_qnx
-import emulator
 import local_setup
 from carplay_deps import add_carplay_deps
 from ffmpeg_qnx import add_ffmpeg
@@ -133,11 +128,6 @@ def main():
     parser.add_argument("--force", action="store_true", help="--install: write every file, also the unchanged ones")
     parser.add_argument("--dry-run", action="store_true",
                         help="--install: send only the commands that read and print the others; no reboot")
-    parser.add_argument("--emulator", type=Path, nargs="?", const=os.environ.get("NBT_EMULATOR"),
-                        help="then start the BMW NBT Emulator in this folder (default: NBT_EMULATOR) with the plugin, "
-                             "to test the menus (scripts/emulator.py)")
-    parser.add_argument("--phone", choices=emulator.PHONES,
-                        help="--emulator: the phone session it plays (default carplay; none = no phone connected)")
     args = parser.parse_args()
     started = time.monotonic()
 
@@ -145,10 +135,6 @@ def main():
         raise SystemExit("the private files folder is called local now (it was .local): ren .local local")
     if not local_setup.checklist():
         raise SystemExit("missing files in local (above): nothing built")
-    if "--emulator" in sys.argv[1:] and not args.emulator:
-        raise SystemExit("--emulator: give the emulator's folder, or set NBT_EMULATOR to it")
-    if args.emulator:
-        emulator.check(args.emulator.resolve())
     car = car_login(args.car) if args.install else None
     local_setup.use_mingit()
     # before the build: +CLEAN / +DIRTY describe the sources it starts from
@@ -161,9 +147,6 @@ def main():
                    check=True)
     if car:
         install_on_car(*car, force=args.force, dry_run=args.dry_run, slot=args.slot)
-    if args.emulator:
-        emulator.deploy(args.emulator, ROOT / "installer/payload", local_setup.LOCAL / "emulator",
-                        phone=args.phone)
     print("done in", build_qnx.duration(time.monotonic() - started))
     return 0
 
