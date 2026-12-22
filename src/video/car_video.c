@@ -1,6 +1,8 @@
 // nbt_decoder: the car's video interface: open, stream, window, present
 #include "decoder.h"
 
+static void car_release(int streamed);
+
 /* ---- car: video and window ---- */
 
 int car_open(void)
@@ -111,7 +113,7 @@ void window_set(int show)
  * (kdCreateStreamNV, buffers in our memory) and, as it looks, does not end with the process: car, unplug the iPhone,
  * restart the service, plug it in: the next nbt_decoder's stream (same id) showed garbage and the head unit went
  * down. streamed: VideoStreamCreate worked. */
-void car_release(int streamed)
+static void car_release(int streamed)
 {
     void* nv = g_car.nv;
     int r1 = 0, r2 = 0, r3 = 0;
@@ -155,10 +157,10 @@ void car_close(void)
     car_release(1);
 }
 
-unsigned long g_turn;
+static unsigned long g_turn;
 
 /* --hw: show a surface the car decoded (no copy) */
-void car_present_surface(const struct picture* p, int repeat)
+static void car_present_surface(const struct picture* p, int repeat)
 {
     uint8_t params[64];
     memset(params, 0, sizeof(params));

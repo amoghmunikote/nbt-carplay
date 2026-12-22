@@ -15,11 +15,11 @@ long long g_tripNextGet = 0;
 
 unsigned be16(const uint8_t* p) { return (unsigned)p[0] << 8 | p[1]; }
 
-void setTrip(int& v, int x) { if (v != x) { v = x; g_tripDirty = true; } }
+static void setTrip(int& v, int x) { if (v != x) { v = x; g_tripDirty = true; } }
 
 // the cluster's "no value" as -1 ("--" on the box): JayJay3071/nbt-android-auto#146 showed 65533 km and 409.3 L/100km,
 // each 3 below its field's top (km 16 bit, hours and averages 12 bit: nbt_key.cpp); nbt_decoder only refused 4095
-int kombiVal(unsigned v, unsigned noValue) { return v >= noValue ? -1 : (int)v; }
+static int kombiVal(unsigned v, unsigned noValue) { return v >= noValue ? -1 : (int)v; }
 
 void onTripStatus(const nbt::most::View& m, void*) {
     if (m.src != 0x0101 || m.op != 0xC) return;

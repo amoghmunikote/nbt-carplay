@@ -3,13 +3,64 @@
 
 namespace knob {
 
-uint8_t g_btUserAddr[6];              // under g_btMx: the driver's choice seen on 54/00 (MOST thread), to be kept
+// --- CarPlay: the NBT's Bluetooth audio off for the iPhone while CarPlay runs (2026-11-27) ---
+// After a call over the NBT's Bluetooth the iPhone may play music to the NBT's Bluetooth audio (A2DP) instead of
+// CarPlay. The iPhone asks for it itself: its AirPlay command disableBluetooth {deviceID: its Bluetooth address}.
+// iDrive's device configuration, "Audio" unticked / ticked (car trace 2026-11-27, most-bt.txt): HMI -> 204C FBlock 54
+// (Bluetooth, Connectivity's "BTDCustomerSelection") inst 00 fkt C13 op 6 StartResultAck {handle hi, lo, address (6),
+// selection}: 01 Audio off, 03 on (telephone + audio); 204C answers ResultAck (D) {handle}, and the phone reconnects
+// (its telephone too, a few seconds). It is iDrive's own setting, kept by Connectivity. A selection the phone already
+// has is not answered at all (car 2026-11-27: Audio on while it was on); so once 204C has been heard since the start,
+// three unanswered (or refused) requests count as "already so". Before that (at a start the FBlock may not be up)
+// Audio on is tried every 5 s until it is answered or 204C is heard; Audio off gives up after a minute.
+// nbt_carplay writes kBtOff (the address) on disableBluetooth, native_service removes it when the session ends. While
+// it exists, Audio is off for that address; when it goes, Audio is on again at once. kBtRestore (flash) keeps the
+// address while Audio may be off: written only when nbt_knob turns it off (not when it holds that address already),
+// removed when it is on again. Left over at a start (the NBT went down during a session): Audio on at once; a CarPlay
+// session that comes later turns it off again.
+// NBT_BT_AUDIO=0 off; NBT_BT_SEL_OFF / NBT_BT_SEL_ON (hex) the two selections.
+// "Maintain Bluetooth" unticked (the CarPlay-only call mode, g_telMode, 2026-12-03, not car-tested): the selection
+// during the session is 00 (telephone and audio unticked) instead of 01, so the car builds no Bluetooth call for the
+// iPhone and its calls come only over CarPlay (the ring and call paths). Afterwards the phone's own selection comes
+// back as above. Car 2026-12-03: 204C takes 00 ("done"), but the iPhone stays connected. So the phone is also
+// disconnected while the session runs, the way iDrive's own device menu does it (HmiMain3D, read 2026-12-03: its
+// Bluetooth proxy registers BTDConnectAs as 54/00 fkt C11 and BTDDisconnectAs as C12, next to BTDCustomerSelection
+// C13, which is the selection above and car-proven; both take StartResultAck {handle (2), address (6), profiles (1,
+// 0..7)}, iDrive passes 1, 2 or 3; 01 telephone, 02 audio as in the selection; 204C answers ResultAck {handle,
+// address, profiles}): after the selection 00, BTDDisconnectAs 03; after the phone's own selection is back,
+// BTDConnectAs with its telephone / audio bits. CAR-INPUT(bt-sel-00-reconnect): whether the iPhone then stays
+// disconnected (or connects again by itself) and comes back afterwards.
+// The selection to go back to (2026-12-02, not car-tested; from a reader's notes on the decompiled Connectivity, not
+// ours): the phone's own, not always 03. 204C's device list (54/00 fkt C10) carries each device's FunctionalSupport,
+// a word at its address + 10, big-endian (their car logs), whose bits are the selection's: 01 telephone, 02 audio,
+// 04 data services, 10 additional telephone. The last list 204C sent (to anyone) is kept; when Audio goes off, the
+// phone's bits from it (if it is there and they make sense) are kept with the address in kBtRestore and set again
+// afterwards; else NBT_BT_SEL_ON, as before. Every list is logged (length, the phone's record) to check the offset:
+// CAR-INPUT(bt-device-list-offset).
+// The driver's own choice (user 2026-12-04: after the CarPlay-only mode and a switch to "Maintain Bluetooth", the
+// car's Bluetooth no longer connected to the iPhone at a start, also after connecting it by hand; the device list
+// then said selection 01 for it). Our changes reach iDrive's own settings, which iDrive saves when it goes to sleep,
+// usually during a CarPlay session (and our "Reboot", a hard reset, saves nothing changed since the last sleep), and
+// the selection taken back from the device list could be one of ours left over. Now:
+//   - kBtUser (flash) keeps the selection the driver chose for the CarPlay phone: the HMI's own BTDCustomerSelection
+//     request on 54/00 (iDrive's device menu; ours never go there), or 03 (telephone + audio) when nbt_knob first
+//     changes that phone and none was seen. Every give-back is to that selection.
+//   - at every start, both modes: that selection is set again (the CarPlay-only mode after 1 min, as the leftover;
+//     "Maintain Bluetooth" after 20 s, after the car's own connecting), unless a phone is the car's telephone by then;
+//   - after every give-back (a session's end, a start's): the phone connected (BTDConnectAs, its telephone / audio
+//     bits) when no phone is the car's telephone 5 s later (btEnsureIfNeeded; until now only in the CarPlay-only mode,
+//     right after the give-back). A CarPlay session that comes drops it again as before.
+static const char* const kBtUser = NBT_SET_BT_USER;
 
-unsigned g_btUserSel = 0;
+static uint8_t g_btUserAddr[6];              // under g_btMx: the driver's choice seen on 54/00 (MOST thread), to be kept
 
-bool g_btUserNew = false;
+static unsigned g_btUserSel = 0;
 
-long long g_btEnsureAt = 0, g_btEnsureAskMs = 0;   // main thread: btEnsureIfNeeded
+static bool g_btUserNew = false;
+
+static long long g_btEnsureAt = 0, g_btEnsureAskMs = 0;   // main thread: btEnsureIfNeeded
+
+static const char* const kBtOff = NBT_RAM_BT_OFF;
 
 bool g_btAudio = true;
 
@@ -17,6 +68,8 @@ unsigned g_btSelOff = 0x01, g_btSelOn = 0x03;
 
 // the CarPlay-only call mode for this boot: /fs/ram3/nbt-cp-bt-mode "off" (boot.sh, from "Maintain Bluetooth")
 bool g_telMode = false;
+
+static const char* const kBtMode = NBT_RAM_BT_MODE;
 
 bool telModeOff() {
     char b[8] = "";
@@ -27,27 +80,27 @@ bool telModeOff() {
     return !strncmp(b, "off", 3);
 }
 
-pthread_mutex_t g_btMx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_btMx = PTHREAD_MUTEX_INITIALIZER;
 
 // The Bluetooth unit's MOST address is not fixed (car 2026-12-03, a trace: 204B on one boot, 204C on others; the other
 // head unit devices shift too). It was 204C here, so on a 204B boot every request went nowhere and every answer was
 // dropped ("204C not heard yet"), and the iPhone stayed connected. Now learned from the traffic: a message on 54/00 with
 // a server answer (status or result, op C / D; not an error, which any device without 54 may send) comes from the unit, also when it answers iDrive. Until then
 // 204C; nothing heard 5 s after the start: one Get of BD_Address to 2040..205F (read only), the one that answers is it.
-volatile unsigned g_btUnit = 0x204C;
+static volatile unsigned g_btUnit = 0x204C;
 
-volatile bool g_btUnitKnown = false;
+static volatile bool g_btUnitKnown = false;
 
-unsigned g_btHandle = 0;              // under g_btMx: our pending request (0 = none)
+static unsigned g_btHandle = 0;              // under g_btMx: our pending request (0 = none)
 
-int g_btResult = 0;                   // under g_btMx: 1 done, -1 refused, 0 waiting
+static int g_btResult = 0;                   // under g_btMx: 1 done, -1 refused, 0 waiting
 
-bool g_btUnitSeen = false;            // under g_btMx: 204C has sent something since the start
+static bool g_btUnitSeen = false;            // under g_btMx: 204C has sent something since the start
 
 // main thread
-bool g_btOff = false;                 // Audio is off for g_btOffAddr (done, or taken as already so)
+static bool g_btOff = false;                 // Audio is off for g_btOffAddr (done, or taken as already so)
 
-uint8_t g_btOffAddr[6];
+static uint8_t g_btOffAddr[6];
 
 bool g_btOn = false;                  // Audio on is still to be done for g_btOnAddr
 
@@ -65,56 +118,67 @@ long long g_btOnHoldUntil = 0, g_btHoldAskMs = 0;
 
 uint8_t g_btOnAddr[6];
 
-uint8_t g_btReqAddr[6];
+static uint8_t g_btReqAddr[6];
 
-unsigned g_btReqSel = 0;
+static unsigned g_btReqSel = 0;
 
-bool g_btReqOff = false;              // the request turns Audio off (not on)
+static bool g_btReqOff = false;              // the request turns Audio off (not on)
 
 unsigned g_btOffSel = 0, g_btOnSel = 0;   // the phone's own selection, to go back to (0 = not known: g_btSelOn)
 
-std::vector<uint8_t> g_btList;        // under g_btMx: 204C's last device list (C10)
+static std::vector<uint8_t> g_btList;        // under g_btMx: 204C's last device list (C10)
 
-int g_btFails = 0;
+static int g_btFails = 0;
 
-long long g_btSentMs = 0, g_btNextMs = 0;
+static long long g_btSentMs = 0, g_btNextMs = 0;
 
 // BTDConnectAs (C11) / BTDDisconnectAs (C12), "Maintain Bluetooth" unticked only (see above): one request at a time,
 // three tries 3 s apart, then given up (logged)
-unsigned g_btCdHandle = 0;            // under g_btMx: our pending request (0 = none)
+static unsigned g_btCdHandle = 0;            // under g_btMx: our pending request (0 = none)
 
-int g_btCdResult = 0;                 // under g_btMx: 1 done, -1 refused, 0 waiting
+static int g_btCdResult = 0;                 // under g_btMx: 1 done, -1 refused, 0 waiting
 
-bool g_btCdWant = false;              // main thread: a request still to be done
+static bool g_btCdWant = false;              // main thread: a request still to be done
 
-unsigned g_btCdFkt = 0, g_btCdMask = 0;
+static unsigned g_btCdFkt = 0, g_btCdMask = 0;
 
-uint8_t g_btCdAddr[6];
+static uint8_t g_btCdAddr[6];
 
-int g_btCdTries = 0;
+static int g_btCdTries = 0;
 
-long long g_btCdSentMs = 0, g_btCdNextMs = 0;
+static long long g_btCdSentMs = 0, g_btCdNextMs = 0;
 
 // Car 2026-12-03, right after a boot: 204C answered nothing for over a minute ("204C not heard yet"), and the
 // disconnect, queued only once the selection 00 was answered (or after a minute without), was not sent while CarPlay
 // started: the iPhone stayed connected. Now the disconnect goes out with the selection 00 (g_btDiscDone: answered for
 // this session), and is tried every 5 s until 204C answers, 3 minutes at most.
-bool g_btDiscDone = false;
+static bool g_btDiscDone = false;
 
-bool g_btOwnSeen = false;             // under g_btMx
+// The car's own Bluetooth address (54/00 fkt 201 BD_Address, a property of 204C: HmiMain3D's Bluetooth proxy registers
+// CBD_Address there, read 2026-12-03), "Maintain Bluetooth" unticked only: written to kBtOwn for nbt_carplay, which
+// adds it to /info's bluetoothIDs. Car 2026-12-03: the iPhone stayed connected to the car's Bluetooth; it only knew
+// the CarPlay link's address as this CarPlay car's, so to the iPhone the car's own Bluetooth was another device.
+static const char* const kBtOwn = NBT_RAM_BT_OWN_ADDR;
 
-int g_btOwnAsks = 0;
+// the same, kept in the package (car 2026-12-03: some boots the iPhone left the car's Bluetooth, some not; CarPlay's
+// /info can come before 204C answers, so the address is kept from the first answer on and boot.sh-independent:
+// nbt_carplay reads the RAM file, else this one). Rewritten only when it differs.
+static const char* const kBtOwnKept = NBT_SET_BT_OWN_ADDR;
 
-long long g_btOwnNextMs = 0;
+static bool g_btOwnSeen = false;             // under g_btMx
 
-unsigned btNextHandle() {
+static int g_btOwnAsks = 0;
+
+static long long g_btOwnNextMs = 0;
+
+static unsigned btNextHandle() {
     static unsigned handle = 0x0100;
     handle = (handle + 1) & 0xFFFF;
     if (handle < 0x0100) handle = 0x0100;                         // keep clear of the HMI's small handles
     return handle;
 }
 
-bool parseBtAddr(const char* t, uint8_t a[6]) {
+static bool parseBtAddr(const char* t, uint8_t a[6]) {
     unsigned v[6];
     if (sscanf(t, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != 6) return false;
     for (int i = 0; i < 6; ++i) { if (v[i] > 0xFF) return false; a[i] = (uint8_t)v[i]; }
@@ -122,7 +186,7 @@ bool parseBtAddr(const char* t, uint8_t a[6]) {
 }
 
 // a selection that makes sense for a phone: something ticked, only the known bits, not both telephones
-unsigned btSaneSel(unsigned sel) {
+static unsigned btSaneSel(unsigned sel) {
     sel &= 0xFF;
     if (!sel || (sel & ~0x17u) || ((sel & 0x01) && (sel & 0x10))) return 0;
     return sel;
@@ -157,7 +221,7 @@ bool readBtUser(uint8_t a[6], unsigned* sel) {
     return true;
 }
 
-void writeBtUser(const uint8_t a[6], unsigned sel, const char* why) {
+static void writeBtUser(const uint8_t a[6], unsigned sel, const char* why) {
     uint8_t kept[6];
     unsigned keptSel = 0;
     if (readBtUser(kept, &keptSel) && !memcmp(kept, a, 6) && keptSel == (sel & 0x17)) return;   // no flash write
@@ -170,7 +234,7 @@ void writeBtUser(const uint8_t a[6], unsigned sel, const char* why) {
 }
 
 // the selection to give the phone back: the driver's (kBtUser), else 03; kBtUser written then
-unsigned btUserSelFor(const uint8_t a[6]) {
+static unsigned btUserSelFor(const uint8_t a[6]) {
     uint8_t u[6];
     unsigned sel = 0;
     if (readBtUser(u, &sel) && !memcmp(u, a, 6)) return sel;
@@ -179,7 +243,7 @@ unsigned btUserSelFor(const uint8_t a[6]) {
 }
 
 // the phone's selection from 204C's last device list (0: no list, not in it, or not sensible)
-unsigned btListSel(const uint8_t a[6]) {
+static unsigned btListSel(const uint8_t a[6]) {
     unsigned sel = 0;
     pthread_mutex_lock(&g_btMx);
     const std::vector<uint8_t> l = g_btList;
@@ -198,7 +262,7 @@ unsigned btListSel(const uint8_t a[6]) {
     return 0;
 }
 
-void btSend(nbt::most::Client& most, const uint8_t a[6], unsigned sel, bool off) {
+static void btSend(nbt::most::Client& most, const uint8_t a[6], unsigned sel, bool off) {
     const unsigned handle = btNextHandle();
     nbt::most::Msg m;
     m.txType = 0; m.varTag = 1; m.varVal = 0;
@@ -310,7 +374,7 @@ void btOwnIfNeeded(nbt::most::Client& most) {
 }
 
 // queue BTDConnectAs (connect true) / BTDDisconnectAs for `a` with the profile bits `mask` (01 telephone, 02 audio)
-void btCdQueue(const uint8_t a[6], bool connect, unsigned mask) {
+static void btCdQueue(const uint8_t a[6], bool connect, unsigned mask) {
     g_btCdWant = true;
     g_btCdFkt = connect ? 0xC11 : 0xC12;
     g_btCdMask = mask & 0x07;
@@ -363,7 +427,7 @@ void btCdIfNeeded(nbt::most::Client& most) {
            handle, ok ? "sent" : "FAILED");
 }
 
-void btWriteMarker(const uint8_t a[6], unsigned sel) {
+static void btWriteMarker(const uint8_t a[6], unsigned sel) {
     uint8_t kept[6];
     unsigned keptSel = 0;
     if (readBtAddr(kBtRestore, kept, &keptSel) && !memcmp(kept, a, 6) && keptSel == sel) return;   // no flash write
@@ -375,7 +439,7 @@ void btWriteMarker(const uint8_t a[6], unsigned sel) {
 }
 
 // the request is over (done, or taken as already so)
-void btDone() {
+static void btDone() {
     if (g_telMode) {   // Maintain Bluetooth unticked: disconnected during the session (connected after it: below)
         if (g_btReqOff) {
             if (!g_btDiscDone && !(g_btCdWant && g_btCdFkt == 0xC12)) btCdQueue(g_btReqAddr, false, 0x03);

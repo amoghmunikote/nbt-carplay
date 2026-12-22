@@ -13,13 +13,13 @@ namespace knob {
 // telephone (its own call path, iDrive's call screen); all zero or no such instance (error) = the call is only over
 // CarPlay; no answer within 1.5 s = not known, nothing done. Another phone as the car's telephone while the iPhone is
 // only on CarPlay counts as "a phone" too: then nothing is done for the iPhone's call (not handled).
-volatile int g_telConn[3] = { -1, -1, -1 };   // per instance 1, 2: -1 no answer yet, -2 error (no such instance), else
+static volatile int g_telConn[3] = { -1, -1, -1 };   // per instance 1, 2: -1 no answer yet, -2 error (no such instance), else
 
-long long g_telAskMs = 0;
+static long long g_telAskMs = 0;
 
-bool g_telNotifyAsk = true;
+static bool g_telNotifyAsk = true;
 
-unsigned g_telNotifyUnit = 0;
+static unsigned g_telNotifyUnit = 0;
 
 // a phone is the car's telephone: any instance non-zero; *known once both instances have answered (or erred)
 bool carPhoneConnected(bool* known) {
@@ -28,7 +28,7 @@ bool carPhoneConnected(bool* known) {
 }
 
 // the telephone unit's address, learned as the Bluetooth unit's (g_btUnit): 204E until a server message on 50/xx
-volatile unsigned g_telUnit = 0x204E;
+static volatile unsigned g_telUnit = 0x204E;
 
 void onTelephone(const nbt::most::View& m, void*) {
     if ((m.op == 0xC || m.op == 0xD) && m.src >= 0x2000 && m.src <= 0x2FFF && m.src != g_telUnit) {
@@ -85,7 +85,7 @@ void telAsk(nbt::most::Client& most) {
 }
 
 // 1 only over CarPlay, 0 a phone is connected to the car's telephone, -1 not known (yet)
-int telCpOnly() {
+static int telCpOnly() {
     const int a = g_telConn[1], b = g_telConn[2];
     if (a > 0 || b > 0) return 0;
     const bool late = nowMs() - g_telAskMs >= 1500;
@@ -101,15 +101,15 @@ int telCpOnly() {
 // was none), unless the driver chose another source meanwhile. Car sources left for the call (Bluetooth audio, USB, ...)
 // are paused by iDrive itself on the switch, as on any source change (a guess, not checked); the phone is not paused for
 // our switch back (onSource's "left" pause).
-bool g_callSwitched = false;            // we switched to CarPlay's source for the call
+static bool g_callSwitched = false;            // we switched to CarPlay's source for the call
 
-int g_sourceBeforeCall = -1;            // the source then (-2 none)
+static int g_sourceBeforeCall = -1;            // the source then (-2 none)
 
-bool g_phoneSeen = false;               // kPhoneCall seen at the last check
+static bool g_phoneSeen = false;               // kPhoneCall seen at the last check
 
-long long g_callSourceNext = 0;
+static long long g_callSourceNext = 0;
 
-long long g_phoneSinceMs = 0;           // when kPhoneCall came
+static long long g_phoneSinceMs = 0;           // when kPhoneCall came
 
 // The CarPlay-only call mode (car 2026-12-03, user: an outgoing call showed the telephone volume briefly, then the
 // entertainment volume again): our own 093 / 090 are not the car's call (no nbt-cp-car-call), so the iPhone's call counted

@@ -3,6 +3,26 @@
 
 namespace knob {
 
+// --- Siri over CarPlay: natp's noise-reduced microphone (2026-12-02, not car-tested) ---
+// From a reader's notes on the decompiled NBT (not ours): handsfreed's DSI interface DSCPSpeechHandsfreeAudio
+// (Nuance_ATP_Audio_Service 1.0) request 3 AddAmxAudioScenario(string) / 4 RemoveAmxAudioScenario(string), answers
+// 0x80000003 / 0x80000004 {u32 result, 0 = OK}; with "AmxServerRecognition" natp captures the microphones and puts
+// them out noise reduced (no echo cancelling) on /output_mono_MIC_Prepro, 44.1 kHz mono. Through the official
+// interface, nothing replaced. nbt_carplay writes kSiriMicWant while Siri's microphone (not a call's) is open; we add
+// the scenario and write kSiriMicOk when handsfreed accepts it; nbt_carplay then captures MIC_Prepro instead of the
+// raw microphones. CAR-INPUT(handsfreed-scenarios): whether handsfreed takes and answers these requests (Siri's and
+// the CarPlay-only call mode's AmxHandsfree_NAD) is not known from this car.
+// Never while a telephone connection is in 100E's table: the capture bus serves one reader, natp's
+// call would lose its microphone, and the scenario also writes input_stereo_4 channel 2, which the car's own ring
+// player needs; one appearing removes it at once. The list (2026-12-03, from the knowledge base shared with us, their
+// car tables; before: 090, 093, 160, 048, 065): Bluetooth ring 093 / second phone 163, Bluetooth call 090 / 160,
+// eCall 015, telematics 048 / 065, A4A / voice interaction 1e0 / 1e6 / 1ec. Also never while the iPhone reports a call
+// (kPhoneCall: from ringing / dialling on), and removed as soon as it does, before 093 / 090 appear. Not car-tested.
+// NBT_SIRI_PREPRO=0 off.
+static const char* const kSiriMicWant = NBT_RAM_SIRI_MIC_WANT;
+
+static const char* const kSiriScenario = "AmxServerRecognition";
+
 bool g_siriPrepro = true;
 
 volatile bool g_bmwMicBusy = false;   // MOST thread writes: a telephone connection in the table
@@ -19,19 +39,19 @@ bool isBmwMicConnection(unsigned id) {   // a telephone, eCall, telematics or vo
 
 nbt::DsiClient g_hf;
 
-pthread_mutex_t g_hfMx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_hfMx = PTHREAD_MUTEX_INITIALIZER;
 
-volatile int g_hfAdd = -2;            // the add's answer: -2 none asked, -1 waiting, else handsfreed's result
+static volatile int g_hfAdd = -2;            // the add's answer: -2 none asked, -1 waiting, else handsfreed's result
 
-bool g_hfActive = false;              // main thread: we added the scenario (or asked to)
+static bool g_hfActive = false;              // main thread: we added the scenario (or asked to)
 
-long long g_hfSentMs = 0, g_hfNextMs = 0;
+static long long g_hfSentMs = 0, g_hfNextMs = 0;
 
 volatile int g_nadAdd = -2;           // the NAD scenario's add answer: -2 none asked, -1 waiting, else the result
 
-HfAsked g_hfAsked[8];
+static HfAsked g_hfAsked[8];
 
-int g_hfAskedN = 0;                   // under g_hfMx
+static int g_hfAskedN = 0;                   // under g_hfMx
 
 void onHfAttached(nbt::DsiClient*, void*) { printf("[Siri] handsfreed (DSCPSpeechHandsfreeAudio) attached\n"); }
 
@@ -75,9 +95,9 @@ bool hfSendScenario(uint32_t req, const char* scenario, bool nad, const char* wh
     return ok;
 }
 
-bool hfSend(uint32_t req, const char* why) { return hfSendScenario(req, kSiriScenario, false, why); }
+static bool hfSend(uint32_t req, const char* why) { return hfSendScenario(req, kSiriScenario, false, why); }
 
-void hfRemove(const char* why) {
+static void hfRemove(const char* why) {
     unlink(kSiriMicOk);
     if (g_hfActive) hfSend(4, why);
     g_hfActive = false;

@@ -232,17 +232,13 @@ void sub_mixer(int w, int h, int buf_w, int out_h);
 void vol_base(int muted, int type);
 void display_pause(void);
 void display_resume(void);
-void car_release(int streamed);
 int car_stream_with(int w, int h, uint32_t decoder, uint32_t surfaces, const struct rect* source, const struct rect* destination, int out_h);
 int car_stream(int w, int h);
 void window_set(int show);
-void car_release(int streamed);
 extern volatile int g_sub_live, g_sub_failed;
 extern pthread_t g_display;
 extern int g_display_started;
 void car_close(void);
-extern unsigned long g_turn;
-void car_present_surface(const struct picture* p, int repeat);
 void car_present(const struct picture* p, int repeat);
 
 /* ---- trip computer box (2026-11-23; shown per "Show info overlay" in iDrive) ----
@@ -326,16 +322,9 @@ extern struct g_panel_t g_panel;
 #define I_OIL "\x0b"
 #define I_BATTERY "\x0c"
 int panel_glyph(unsigned char c);
-int panel_width(const char* t);
-void panel_text_at(const char* t, int x, int top, int align);
 int panel_read(const char* path, char* buf, size_t size);
-int kombi_value(const char* text, const char* key, int* out);
-int cds_value(const char* text, const char* name, const char* key, double* out);
-void panel_dot(double cx, double cy, double r, int level);
-void panel_pages(char v[12][40], const int top[4], int L, int R);
 void panel_compose(void);
 extern uint8_t g_corner[PANEL_W * PANEL_H_MAX], g_inner[PANEL_W * PANEL_H_MAX];
-int shape_samples(int col, int row, double inset);
 void corner_mask(void);
 
 /* the box as libnmsdk's subpicture, composited by our own stream's video mixer (see the comment above) */
@@ -416,8 +405,6 @@ struct g_lay_t {
     int left;    /* the trip box on the left (decoder.altoverlay), else on the right */
 };
 extern struct g_lay_t g_lay;
-void sub_ycrcb(double r, double g, double b, uint8_t out[3]);
-void sub_box(void);
 
 /* The stream's video mixer, as libnmsdk's OnVideoConfigure creates it: NVVAVideoMixerCreate(device, 0, width,
  * height, 0, 0), the last argument the most layers over the video (min(n, 4), mixer byte 0x6c), and
@@ -430,13 +417,10 @@ void sub_box(void);
 enum { NV_DEVICE_AT = 0x1e0, CVIDEO_MIXER_AT = 0x60 };
 typedef void* (*nvva_mixer_create_fn)(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 typedef void (*nvva_destroy_fn)(void*);
-extern int g_sub_mixer;
-int panel_possible(int w, int out_h);
 void sub_mixer(int w, int h, int buf_w, int out_h);
 extern char g_panel_size[16];
 void panel_geometry(void);
 void panel_reset_for_reconfigure(void);
-void sub_palette_make(uint8_t palette[48]);
 void panel_open(void);
 void sub_put(int x, int y, int w, int h, const uint8_t* src);
 void sub_commit(void);
@@ -469,48 +453,22 @@ enum { VOL_TEXT_TOP = 40 };   /* the name's glyph box (its capitals from about 5
 enum { VOL_RADIUS = PANEL_RADIUS, VOL_ALPHA = 12 };   /* corners as the box's; the panel's opacity (of 15) */
 /* dismissed: faded out in VOL_FADE_STEPS uploads over VOL_FADE_MS (user 2026-11-27) */
 enum { VOL_FADE_MS = 300, VOL_FADE_STEPS = 6 };
-extern uint8_t g_vol_faded[VOL_W * VOL_H];
 extern uint8_t g_vol_px[VOL_W * VOL_H];
-extern uint8_t g_vol_text[VOL_W * VOL_H];
-void vol_text(const char* t, int x, int top);
 int vol_x(void);
 int vol_y(void);
-double seg_dist2(double px, double py, double ax, double ay, double bx, double by);
-int vol_speaker(double x, double y, int muted);
-int vol_cover(int col, int row, double inset);
-extern uint8_t g_vol_base[VOL_W * VOL_H];
-extern int g_vol_base_muted, g_vol_base_type;
 void vol_base(int muted, int type);
-void vol_draw(int level, int max, int muted, int type);
 void vol_policy(long long now);
 extern uint8_t g_fps_px[FPS_W * FPS_H];
-int round_cover(int col, int row, int w, int h, double r0, double inset);
-void fps_draw(int value, int w, int h);
 int fps_x(void);
 int fps_y(void);
 void fps_policy(long long now);
-int side_of(const char* path);
-void layout_poll(void);
-void settings_poll(long long now);
 void panel_policy(void);
-int camera_coming(long long now);
 void display_pause(void);
 void display_resume(void);
-void* display_thread(void* arg);
 void post_picture(int w, int h);
-int session_running(long long now);
-int debug_interaction(long long now);
-int car_value(const char* path);
-int camera_coming(long long now);
-void window_policy_locked(void);
 void window_policy(void);
-void window_policy_locked(void);
 void stats_maybe(void);
-void hw_give_up(const char* why);
-int hw_row(VdpVideoSurface handle);
-VdpStatus hw_failed(VdpStatus status);
 VdpStatus hw_render(VdpDecoder decoder, VdpVideoSurface target, VdpPictureInfo const* info, uint32_t count, VdpBitstreamBuffer const* buffers);
-void hw_release(void* opaque, uint8_t* data);
 int hw_get_buffer(AVCodecContext* avctx, AVFrame* frame, int flags);
 
 /* Reconfigure the already-open hardware INvVideo stream in-place for a new coded resolution (e.g. CarPlay 1280x480
@@ -521,25 +479,12 @@ int hw_get_buffer(AVCodecContext* avctx, AVFrame* frame, int flags);
  * the 8-bit KD frame sequence counter at CVideo + 0x15c (used by OnVideoRenderFrame's _NVVAOffsetAcquireRelease), so
  * we preserve it around VideoConfigure to avoid "buffer increment mismatch" in nvkdserver. */
 enum { CVIDEO_SEQ_AT = 0x15c };
-int car_reconfigure_hw(int w, int h, int pic_w, int pic_h);
 enum AVPixelFormat hw_get_format(AVCodecContext* avctx, const enum AVPixelFormat* formats);
-int decoder_open(void);
 void decoder_reset(void);
-void to_nv12(const AVFrame* f, struct picture* p);
-void picture_out(const AVFrame* f);
 void decode(uint8_t* data, size_t size);
-void picture_out(const AVFrame* f);
 
 /* ---- Annex B -> access units ---- */
 
 enum { INPUT_SIZE = 1 << 20, AU_SIZE = 1 << 20 };
-extern uint8_t g_input[INPUT_SIZE];
-extern uint8_t g_au[AU_SIZE + AV_INPUT_BUFFER_PADDING_SIZE];
-extern size_t g_au_len;
-extern int g_au_slices;
-void nal_unit(const uint8_t* nal, size_t len);
 int read_session(int fd);
-int run(void);
-int kd_main(int argc, const char* const* argv);
-int usage(void);
 #endif

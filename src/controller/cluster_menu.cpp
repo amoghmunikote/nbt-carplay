@@ -4,17 +4,26 @@
 namespace knob {
 
 namespace kl {
+static void position(nbt::most::Client& most);
+
+static const char* const kFavFirst = NBT_SET_FAVOURITES_FIRST;
+
+static const char* const kRt = "/var/opt/hmi/data/rw/NbtAppleCarplayRT/";
+
+static const char* const kKindName[] = { "none", "recent calls", "favourites", "incoming call", "dialling", "call",
+                                  "call ended", "track", "overlay menu" };
+
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 
-Event g_q[32];
+static Event g_q[32];
 
-int g_qn = 0;
+static int g_qn = 0;
 
-long long g_hmiMs = 0;      // the HMI's last list or close to the cluster (a notification to us)
+static long long g_hmiMs = 0;      // the HMI's last list or close to the cluster (a notification to us)
 
 uint16_t g_hmiDev = 0;      // ... and the device it came from
 
-bool g_hmiHeard = false;    // any FBlock CA message from the HMI: the subscription works
+static bool g_hmiHeard = false;    // any FBlock CA message from the HMI: the subscription works
 
 void event(int ev, int arg) {
     pthread_mutex_lock(&g_mx);
@@ -35,23 +44,23 @@ void onKombi(const nbt::most::View& m, void*) {
     pthread_mutex_unlock(&g_mx);
 }
 
-List g_cur;
+static List g_cur;
 
-uint8_t g_nextId = 0x80;
+static uint8_t g_nextId = 0x80;
 
-int g_signal = 0;
+static int g_signal = 0;
 
-long long g_subscribeAt = 0;    // the next notification request (until the HMI answers)
+static long long g_subscribeAt = 0;    // the next notification request (until the HMI answers)
 
-int g_subscribeTries = 0;
+static int g_subscribeTries = 0;
 
-Call g_call;
+static Call g_call;
 
-long long g_callPollMs = 0, g_titlePollMs = 0;
+static long long g_callPollMs = 0, g_titlePollMs = 0;
 
-std::string g_title;
+static std::string g_title;
 
-bool readText(const char* path, std::string& out) {
+static bool readText(const char* path, std::string& out) {
     out.clear();
     FILE* f = fopen(path, "r");
     if (!f) return false;
@@ -62,7 +71,7 @@ bool readText(const char* path, std::string& out) {
     return true;
 }
 
-std::vector<std::string> split(const std::string& s, char c) {
+static std::vector<std::string> split(const std::string& s, char c) {
     std::vector<std::string> v;
     size_t a = 0;
     for (;;) {
@@ -73,11 +82,11 @@ std::vector<std::string> split(const std::string& s, char c) {
     }
 }
 
-void touchFile(const char* path, const char* text) {
+static void touchFile(const char* path, const char* text) {
     if (FILE* f = fopen(path, "w")) { if (text) fputs(text, f); fclose(f); }
 }
 
-std::string rt(const char* name) { return std::string(kRt) + name; }
+static std::string rt(const char* name) { return std::string(kRt) + name; }
 
 void send(nbt::most::Client& most, uint16_t fkt, const std::vector<uint8_t>& d, uint32_t tx) {
     nbt::most::Msg m;
@@ -87,7 +96,7 @@ void send(nbt::most::Client& most, uint16_t fkt, const std::vector<uint8_t>& d, 
     most.send(m);
 }
 
-uint8_t newId() {
+static uint8_t newId() {
     const uint8_t id = g_nextId;
     g_nextId = g_nextId >= 0xFE ? 0x80 : (uint8_t)(g_nextId + 1);
     return id;
@@ -110,7 +119,7 @@ void show(nbt::most::Client& most, const char* why) {
            c.active ? ", marked" : "");
 }
 
-void position(nbt::most::Client& most) {
+static void position(nbt::most::Client& most) {
     send(most, kombi::kPosition, kombi::position(g_cur.id, (unsigned)g_cur.rows.size(), g_cur.active, g_cur.focus), 0);
 }
 
@@ -124,7 +133,7 @@ void close(nbt::most::Client& most, const char* why) {
     g_cur.kind = kNone;
 }
 
-void begin(Kind k, const kombi::Info& info, int timeoutMs) {
+static void begin(Kind k, const kombi::Info& info, int timeoutMs) {
     g_cur.kind = k;
     g_cur.rows.clear();
     g_cur.act.clear();
@@ -134,11 +143,11 @@ void begin(Kind k, const kombi::Info& info, int timeoutMs) {
     g_cur.againAt = g_cur.lateAt = 0;
 }
 
-void add(const kombi::Row& r, const std::string& act) { g_cur.rows.push_back(r); g_cur.act.push_back(act); }
+static void add(const kombi::Row& r, const std::string& act) { g_cur.rows.push_back(r); g_cur.act.push_back(act); }
 
-void addText(const std::string& t, const std::string& act) { add(kombi::textRow(t, !act.empty()), act); }
+static void addText(const std::string& t, const std::string& act) { add(kombi::textRow(t, !act.empty()), act); }
 
-void extend() {
+static void extend() {
     if (g_cur.until)
         g_cur.until = nowMs() + (g_cur.kind == kEnded ? kEndedMs : g_cur.kind == kMedia ? kMediaMs : kTimeoutMs);
 }
@@ -153,7 +162,7 @@ kombi::Info phone(kombi::Info i) {
 }
 
 // --- phone ---
-void phoneList(bool favs) {
+static void phoneList(bool favs) {
     const char* const path = favs ? NBT_RAM_FAVOURITES : NBT_RAM_RECENTS;
     std::string s;
     const bool have = readText(path, s);
@@ -176,12 +185,12 @@ void phoneList(bool favs) {
     g_cur.focus = 1;
 }
 
-std::string callName() {
+static std::string callName() {
     if (!g_call.name.empty()) return g_call.name;
     return g_call.number.empty() ? "Unknown number" : g_call.number;
 }
 
-void ringList() {
+static void ringList() {
     begin(kRing, phone(kombi::callInfo(2)), 0);
     addText(callName(), "");
     addText("Accept", "accept");
@@ -189,7 +198,7 @@ void ringList() {
     g_cur.focus = 2;
 }
 
-void dialList() {
+static void dialList() {
     begin(kDial, phone(kombi::callInfo(3)), 0);
     addText(callName(), "");
     addText("Dialling number\xe2\x80\xa6", "");
@@ -197,7 +206,7 @@ void dialList() {
     g_cur.focus = 3;
 }
 
-void callList() {
+static void callList() {
     begin(kCall, phone(kombi::callInfo(3)), kTimeoutMs);
     if (!g_call.name.empty()) addText(g_call.name, "");
     if (!g_call.number.empty() || g_call.name.empty()) addText(g_call.number.empty() ? callName() : g_call.number, "");
@@ -205,14 +214,14 @@ void callList() {
     g_cur.focus = (unsigned)g_cur.rows.size();
 }
 
-void endedList() {
+static void endedList() {
     begin(kEnded, phone(kombi::callInfo(1)), kEndedMs);
     addText(callName(), "");
     addText("Call ended", "");
 }
 
 // a command for the iPhone (nbt_carplay, cp_iap2.c)
-void command(const std::string& c) {
+static void command(const std::string& c) {
     touchFile(NBT_RAM_CMD_NEW, (c + "\n").c_str());
     rename(NBT_RAM_CMD_NEW, NBT_RAM_CMD);
     printf("[Cluster] to the iPhone: %s\n", c.c_str());
@@ -220,9 +229,9 @@ void command(const std::string& c) {
 
 // --- track ---
 // the track playing: nbt_carplay's file (title, artist, queue position)
-const char* nowFile() { return NBT_RAM_NOWPLAYING; }
+static const char* nowFile() { return NBT_RAM_NOWPLAYING; }
 
-std::string nowTitle() {
+static std::string nowTitle() {
     std::string s;
     readText(nowFile(), s);
     return split(s, '\n')[0];
@@ -231,16 +240,16 @@ std::string nowTitle() {
 // the title as the track list shows it: "|| " before it while paused (user 2026-12-04; the cluster's font has no
 // play / pause signs, car 2026-12-04: ASCII is safe), nothing while playing; /fs/ram3/nbt-cp-media (2 playing,
 // 3 paused) comes from the phone. A change of either redraws the list (step).
-std::string shownTitle() { return (mediaState() == 3 ? "|| " : "") + nowTitle(); }
+static std::string shownTitle() { return (mediaState() == 3 ? "|| " : "") + nowTitle(); }
 
 // a track list can be shown: a session runs
-bool trackList() {
+static bool trackList() {
     return sessionRunning() && carPlaySession();
 }
 
 // the track list: the cluster draws symbol 01 (top) as next, 02 (bottom) as previous (car 2026-12-03, user); 10 s
 // (user: a track change can take a while over the network)
-void mediaList(unsigned focus) {
+static void mediaList(unsigned focus) {
     g_title = shownTitle();
     begin(kMedia, kombi::skipListInfo(), kMediaMs);
     add(kombi::symbolRow(1, 2), "next");
@@ -249,7 +258,7 @@ void mediaList(unsigned focus) {
     g_cur.focus = focus;
 }
 
-void mediaKey(unsigned key, const char* what) {
+static void mediaKey(unsigned key, const char* what) {
     if (!key) return;
     wheelKeyLine(key, 1, what);
     wheelKeyLine(key, 0, what);
@@ -257,7 +266,7 @@ void mediaKey(unsigned key, const char* what) {
 
 // --- overlay menu ---
 // the overlay's mode now: 0 Trip (small, page 1), 1 Vehicle (small, page 2), 2 Hidden, 3 Large (nbt_decoder's files)
-int overlayMode() {
+static int overlayMode() {
     if (access(NBT_RAM_PANEL_OFF, F_OK) == 0) return 2;
     std::string s;
     if (readText(rt("decoder.panelsize").c_str(), s) && !s.compare(0, 4, "full")) return 3;
@@ -266,7 +275,7 @@ int overlayMode() {
 
 // switches the overlay and keeps it for the next session: panel-at-start ("Show info overlay"), decoder.panelsize
 // ("Use large info overlay"), decoder.panelpage2 (the small box starts on its second page, nbt_decoder)
-void overlaySet(int mode) {
+static void overlaySet(int mode) {
     static const char* const names[] = { "Trip", "Vehicle", "Hidden", "Large" };
     if (mode == 2) {
         touchFile(NBT_RAM_PANEL_OFF, 0);
@@ -289,7 +298,7 @@ void overlaySet(int mode) {
     printf("[Cluster] overlay: %s (kept for the next session)\n", names[mode]);
 }
 
-void menuList(unsigned focus) {
+static void menuList(unsigned focus) {
     begin(kMenu, kombi::stationListInfo(), kTimeoutMs);
     std::string avg = "Start average";   // the texts: user 2026-12-03
     if (access(NBT_RAM_AVGSPEED, F_OK) == 0) {
@@ -314,7 +323,7 @@ void menuList(unsigned focus) {
 // --- the steering wheel ---
 bool callNow() { return g_call.st >= 1 && g_call.st <= 5; }
 
-bool moveFocus(int dir) {
+static bool moveFocus(int dir) {
     for (int i = (int)g_cur.focus - 1 + dir; i >= 0 && i < (int)g_cur.rows.size(); i += dir)
         if (!g_cur.act[i].empty()) { g_cur.focus = (unsigned)i + 1; return true; }
     return false;
@@ -360,7 +369,7 @@ void act(nbt::most::Client& most, const std::string& a) {
 // the focus. With none open (or "Call ended"): the track list with the focus on the arrow of that direction (up:
 // next, the top row; down: previous, the bottom one), no skip (user 2026-12-04: a turn is a glance at the title; a
 // push on the arrow skips). Without a track list (trackList): the skip at once.
-void onTurn(nbt::most::Client& most, int dir) {
+static void onTurn(nbt::most::Client& most, int dir) {
     if (g_cur.kind != kNone && g_cur.kind != kEnded) {
         if (moveFocus(dir)) position(most);
         extend();
@@ -376,7 +385,7 @@ void onTurn(nbt::most::Client& most, int dir) {
     mediaKey(dir > 0 ? g_wheelDown : g_wheelUp, dir > 0 ? "WHEEL_DOWN" : "WHEEL_UP");
 }
 
-void onPush(nbt::most::Client& most) {
+static void onPush(nbt::most::Client& most) {
     if (g_cur.kind != kNone && g_cur.focus && !g_cur.act[g_cur.focus - 1].empty()) {
         const std::string a = g_cur.act[g_cur.focus - 1];
         extend();
@@ -393,7 +402,7 @@ void onPush(nbt::most::Client& most) {
     mediaKey(g_wheelPush, "WHEEL_PUSH");
 }
 
-void onLong(nbt::most::Client& most) {
+static void onLong(nbt::most::Client& most) {
     if (g_cur.kind == kRecents || g_cur.kind == kFavs) { phoneList(g_cur.kind == kRecents); show(most, "long push"); return; }
     if (g_cur.kind == kRing || g_cur.kind == kDial) return;
     if (g_cur.kind == kMenu) { close(most, "long push"); return; }
@@ -402,7 +411,7 @@ void onLong(nbt::most::Client& most) {
     show(most, "long push");
 }
 
-void onPhone(nbt::most::Client& most) {
+static void onPhone(nbt::most::Client& most) {
     if ((g_cur.kind == kRecents || g_cur.kind == kFavs) && g_cur.focus && !g_cur.act[g_cur.focus - 1].empty()) {
         act(most, g_cur.act[g_cur.focus - 1]);
         return;
@@ -414,7 +423,7 @@ void onPhone(nbt::most::Client& most) {
 }
 
 // the iPhone's call (nbt_carplay's /fs/ram3/nbt-cp-call: "status direction", number, name), CarPlay-only call mode
-void callPoll(nbt::most::Client& most) {
+static void callPoll(nbt::most::Client& most) {
     std::string s;
     Call c;
     c.st = c.dir = 0;
@@ -445,7 +454,7 @@ void callPoll(nbt::most::Client& most) {
     }
 }
 
-void subscribe(nbt::most::Client& most, bool set) {
+static void subscribe(nbt::most::Client& most, bool set) {
     const uint16_t me = (uint16_t)most.deviceId();
     for (unsigned dev = 0x2020; dev <= 0x202F; ++dev) {
         if (!set && g_hmiDev && dev != g_hmiDev) continue;

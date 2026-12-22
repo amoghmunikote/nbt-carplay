@@ -3,19 +3,53 @@
 
 namespace knob {
 
+static bool amSend(uint32_t req, const TelFocus& f, bool withReg, const char* what);
+
+// --- the CarPlay-only call mode: the car's own ring / call connections (2026-12-03, not car-tested) ---
+// "Maintain Bluetooth" unticked (g_telMode): nbt_carplay plays the iPhone's calls the car's own way,
+// after the knowledge base shared with us (its sections 3, 4 and 7, car-proven there). nbt_carplay opens the streams;
+// the audio manager's focus (and, for the call, natp's scenario) is ours to ask for, over DSI:
+//   DMMAudioManagement / AudioManagement 1.0; every request's payload the pair {u32 source, u32 sink} (little endian):
+//   ring (0x80, 0x01) -> connection 093, call (0x15, 0x01) -> 090. Up: the info ids 0x80000000..0x80000007 registered
+//   with a fresh registration id, request 5 RegisterResponses, 2 RequestFocus, wait info 0x80000003 StartAudio (3 s),
+//   4 MakeAudible, wait 0x80000004 SetAudible (3 s); 0x80000007 ErrorAudio = failed. Down: 3 ReleaseFocus, wait
+//   0x80000006 StopAudio (1.5 s, logged only), 8 UnregisterResponses.
+// CAR-INPUT(am-registration): how the registration id goes with a message is not in the knowledge base. Taken here
+// as the DSI stream's last argument (DsiClient::sendStream; 0 everywhere else); NBT_AM_REG=payload appends it to the
+// pair instead, NBT_AM_REG=none leaves it out (plain setNotification, pair only). Every answer is logged (the client
+// is not quiet).
+// nbt_carplay -> us: kTelWant, one line "<ring | scenario | call> <counter>", rewritten every second while it wants it
+// (the counter not moving for 3 s = nbt_carplay is gone: released as for no line). Us -> nbt_carplay: kTelHave, one
+// line "<what> <waiting | ok | failed> <the want's counter>" or "none <counter>". After a failure nothing is asked
+// again until the line changes.
+// Our own 093 / 090 (from our focus request until the connection leaves the table after our release) are no call of
+// the car's own: not in callState (/fs/ram3/nbt-cp-car-call), not "interrupting".
+static const char* const kTelWant = NBT_RAM_TEL_WANT;
+
 nbt::DsiClient g_am;
 
-pthread_mutex_t g_amMx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_amMx = PTHREAD_MUTEX_INITIALIZER;
 
 int g_amReg = AM_REG_HEADER;
 
-uint32_t g_amRegNext = 0x4e42;          // registration ids, each up a fresh one
+static uint32_t g_amRegNext = 0x4e42;          // registration ids, each up a fresh one
 
 TelFocus g_telRing = { "ring", 0x80, 0x01, 0, 0, 0, false, false, 0, 0, 0, 0, 0, 0 };
 
 TelFocus g_telCall = { "call", 0x15, 0x01, 0, 0, 0, false, false, 0, 0, 0, 0, 0, 0 };
 
-uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+// Safety (the knowledge base's section 7, each rule from a car session there; 2026-12-03, not car-tested here):
+// - a client that dies keeps its focus (the radio stays muted until something releases it): before every focus /
+//   scenario request kTelHeld lists what is held or asked for ("focus 0x80", "focus 0x15", "scenario
+//   AmxHandsfree_NAD"); at the next start whatever it lists is released / removed (any client may release a focus), then
+//   the file goes. RAM: a reboot takes everything down anyway.
+// - the foreign guard: a telephone connection of someone else in 100E's table (the list of isBmwMicConnection, our own
+//   093 / 090 excepted: see TelFocus::ours) = everything down at once, nothing up while it lasts; kTelForeign holds its
+//   id for nbt_carplay (its plan goes down too), kTelHave says "blocked".
+// - the kill switch NBT_CP_TEL=0 (main: g_telMode).
+static const char* const kTelHeld = NBT_RAM_TEL_HELD;
 
 volatile unsigned g_telForeign = 0;     // MOST thread: the first foreign telephone connection in the table (0 none)
 
@@ -40,7 +74,7 @@ void onAmData(nbt::DsiClient*, uint32_t type, uint32_t id, uint32_t seq, const u
 }
 
 // one AudioManagement request with the pair (main thread, as the Siri requests; every send under g_amMx)
-bool amSend(uint32_t req, const TelFocus& f, bool withReg, const char* what) {
+static bool amSend(uint32_t req, const TelFocus& f, bool withReg, const char* what) {
     std::vector<uint8_t> p;
     nbt::DsiClient::putU32(p, f.source);
     nbt::DsiClient::putU32(p, f.sink);
@@ -54,14 +88,14 @@ bool amSend(uint32_t req, const TelFocus& f, bool withReg, const char* what) {
     return ok;
 }
 
-bool g_nadHeld = false;                 // natp's call scenario: added, or asked and not answered (removed on the way down)
+static bool g_nadHeld = false;                 // natp's call scenario: added, or asked and not answered (removed on the way down)
 
 // main thread: a ring / call path is asked for or held (telIfNeeded), and when that was last so
 bool g_telBusy = false;
 
 long long g_telBusyMs = 0;
 
-void telHeldWrite() {
+static void telHeldWrite() {
     const bool ring = g_telRing.step != 0, call = g_telCall.step != 0;
     if (!ring && !call && !g_nadHeld) { unlink(kTelHeld); return; }
     if (FILE* f = fopen(kTelHeld, "w")) {
@@ -73,9 +107,9 @@ void telHeldWrite() {
 }
 
 // at the start: what a nbt_knob before us left held (kTelHeld), released once the DSI clients are attached
-int g_telCleanup = 0;                   // 1 focus 0x80, 2 focus 0x15, 4 scenario
+static int g_telCleanup = 0;                   // 1 focus 0x80, 2 focus 0x15, 4 scenario
 
-long long g_telCleanupSince = 0;
+static long long g_telCleanupSince = 0;
 
 void telCleanupLoad() {
     char line[64];
@@ -93,7 +127,7 @@ void telCleanupLoad() {
 }
 
 // true while it is still to be done (nothing new is asked meanwhile)
-bool telCleanupStep() {
+static bool telCleanupStep() {
     if (!g_telCleanup) return false;
     if (g_telCleanup & 3 && g_am.attached()) {
         if (g_telCleanup & 1) amSend(3, g_telRing, false, "ReleaseFocus (left over)");
@@ -114,9 +148,9 @@ bool telCleanupStep() {
 
 // the answer carries the counter of the want it answers (g_telWantN), so nbt_carplay never takes an answer left over
 // from an earlier request (a "call ok" of the last call) for one to its new request
-unsigned long g_telWantN = 0;
+static unsigned long g_telWantN = 0;
 
-void telHave(const char* line) {
+static void telHave(const char* line) {
     static char last[32] = "";
     static unsigned long lastN = ~0ul;
     if (!strcmp(last, line) && lastN == g_telWantN) return;
@@ -127,7 +161,7 @@ void telHave(const char* line) {
 }
 
 // up: registrations, RegisterResponses, RequestFocus (the rest in telFocusStep). False: not even sent.
-bool telFocusUp(TelFocus& f) {
+static bool telFocusUp(TelFocus& f) {
     f.regId = ++g_amRegNext;
     f.startAudio = f.setAudible = f.stopAudio = f.error = 0;
     f.goneMs = 0;
@@ -155,7 +189,7 @@ bool telFocusUp(TelFocus& f) {
     return true;
 }
 
-void telFocusDown(TelFocus& f, const char* why) {
+static void telFocusDown(TelFocus& f, const char* why) {
     if (f.step == 0 || f.step == 4) return;
     printf("[Tel] %s down (%s)\n", f.name, why);
     amSend(3, f, false, "ReleaseFocus");
@@ -164,7 +198,7 @@ void telFocusDown(TelFocus& f, const char* why) {
 }
 
 // main thread: one focus's progress; returns 1 when it came up now, -1 when it failed now, 0 otherwise
-int telFocusStep(TelFocus& f) {
+static int telFocusStep(TelFocus& f) {
     const long long now = nowMs();
     if (f.step == 4) {   // releasing: StopAudio or 1.5 s (logged only), then UnregisterResponses
         if (f.stopAudio || now - f.at >= 1500) {
@@ -198,7 +232,7 @@ int telFocusStep(TelFocus& f) {
 }
 
 // what nbt_carplay wants now: "ring", "scenario", "call" or "" (none, or it stopped refreshing it)
-std::string telWant() {
+static std::string telWant() {
     static std::string last;
     static unsigned long counter = ~0ul;
     static long long movedMs = 0;
@@ -231,19 +265,19 @@ std::string telWant() {
     return what;
 }
 
-bool g_telFailed = false;               // the last want failed: nothing again until it changes
+static bool g_telFailed = false;               // the last want failed: nothing again until it changes
 
-std::string g_telLast;
+static std::string g_telLast;
 
 // natp's call scenario (the knowledge base's section 4): AddAmxAudioScenario("AmxHandsfree_NAD"), answered 0 within
 // 5 s = added; not AmxHandsfreeRefCh_NAD (its echo reference is the external amplifier's return, flat without that
 // connection: no echo cancelling). Removed after the call focus is down, only if the add was answered 0 or never
 // answered (then it may be set).
-bool g_nadOk = false;                   // answered 0
+static bool g_nadOk = false;                   // answered 0
 
-long long g_nadAskedMs = 0;
+static long long g_nadAskedMs = 0;
 
-void nadRemove(const char* why) {
+static void nadRemove(const char* why) {
     if (!g_nadHeld) return;
     hfSendScenario(4, kNadScenario, true, why);
     g_nadHeld = g_nadOk = false;

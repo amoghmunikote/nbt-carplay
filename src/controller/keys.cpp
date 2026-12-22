@@ -14,37 +14,37 @@ namespace knob {
 //   (car 2026-11-28) and was dropped: still open.
 // For a remembered key nbt_knob writes /fs/ram3/nbt-cp-tuikey; the plugin then puts the page back to normal view and
 // answers with /fs/ram3/nbt-cp-rekey, on which the same key is sent to iDrive (within 3 s), which acts on it as usual.
-uint8_t g_rekeyBit = 0;          // under g_backMx: the hard key's sensor bit (MENU 01, BACK 02)
+static uint8_t g_rekeyBit = 0;          // under g_backMx: the hard key's sensor bit (MENU 01, BACK 02)
 
-const char* g_rekeyName = "";
+static const char* g_rekeyName = "";
 
-long long g_rekeyAt = 0;
+static long long g_rekeyAt = 0;
 
-bool g_rekeyReady = false;       // under g_backMx: the plugin answered (normal view), the key can go
+static bool g_rekeyReady = false;       // under g_backMx: the plugin answered (normal view), the key can go
 
 // MENU (2026-11-28, second try): the full screen page keeps it from iDrive too, and iDrive acts on MENU on the press.
 // The first try sent MENU again while the driver still held it, and iDrive did nothing (guess: a second press while
 // its MENU is still down counts for nothing; BACK, which iDrive acts on at the release, worked the same way). So the
 // MENU for iDrive goes only after the driver's MENU is released (or 3 s after the press, if no release comes).
-bool g_menuHeld = false;         // under g_backMx
+static bool g_menuHeld = false;         // under g_backMx
 
 unsigned g_backLongMs = 700;
 
-bool g_backHeld = false;         // under g_backMx: the driver's BACK is down on the CarPlay page, not sent yet
+static bool g_backHeld = false;         // under g_backMx: the driver's BACK is down on the CarPlay page, not sent yet
 
-bool g_backLong = false;         // ... and held long enough: it is iDrive's
+static bool g_backLong = false;         // ... and held long enough: it is iDrive's
 
-long long g_backDownMs = 0;
+static long long g_backDownMs = 0;
 
 // "Hold BACK to show" (user 2026-11-28; unticked: hold-back-off in the package, looked at on every press): BACK held
 // NBT_BACK_LONG_MS while the picture is not on screen brings CarPlay to the front (show request). iDrive
 // acts on BACK only on the release, so the long press is seen first; by then the full screen hold page has the
 // controller.
-bool g_backOutHeld = false;      // under g_backMx: BACK down with the picture not on screen
+static bool g_backOutHeld = false;      // under g_backMx: BACK down with the picture not on screen
 
-long long g_backOutDownMs = 0;
+static long long g_backOutDownMs = 0;
 
-void leaveForIdrive(uint8_t bit, const char* name) {   // with g_backMx held
+static void leaveForIdrive(uint8_t bit, const char* name) {   // with g_backMx held
     g_rekeyBit = bit; g_rekeyName = name; g_rekeyAt = nowMs();
     int fd = open(NBT_RAM_LEAVE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) close(fd);
@@ -134,7 +134,7 @@ void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what) {
 }
 
 // our own key coming back (see g_e5): from our own device, or within 1 s of sendHmiKey the very key it sent
-bool ownKey(const nbt::car::CcsEvent& ev) {
+static bool ownKey(const nbt::car::CcsEvent& ev) {
     if (g_e5.valid && g_selfDev && g_e5.src == g_selfDev) return true;
     return nowMs() < g_ownC20Until && !strcmp(ev.what, g_ownKey);
 }

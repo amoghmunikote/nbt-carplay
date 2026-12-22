@@ -12,7 +12,7 @@ void onE5Periodic(const nbt::most::View& m, void*) {
     pthread_mutex_unlock(&g_backMx);
 }
 
-nbt::most::Msg favMsg(uint16_t src, uint16_t dst, unsigned button, uint8_t v) {
+static nbt::most::Msg favMsg(uint16_t src, uint16_t dst, unsigned button, uint8_t v) {
     nbt::most::Msg m;
     m.txType = 0; m.varTag = 1; m.varVal = 0;      // vehicle-tested
     m.dst = dst; m.src = src; m.fblock = 0x15; m.inst = 0x0C; m.fkt = 0xC02; m.opType = 0xC; m.hdrTag = 0xFFFFu;
@@ -57,13 +57,21 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     requestSource(most, g_auxSource);
 }
 
-bool g_sessionUp = false;               // the last state seen (sessionRunning)
+// --- "Restore audio source" (Advanced, user 2026-11-29): when a session ends, the source it started on comes back ---
+// The main source when a session starts (from 100E's table: radio, Bluetooth, AUX, ... or none) is kept; when that
+// session ends while CarPlay's source still plays, nbt_knob switches back to it (053, as to f6), or
+// removes CarPlay's source (054) when there was none. A session that drops for less than 5 s and comes back (USB
+// reconnect) is the same session. Not when the session started on CarPlay's source already, nor when the driver
+// chose another source meanwhile. On by default; unticked: restore-source-off in the package (the plugin's checkbox).
+static const char* const kRestoreSourceOff = NBT_SET_RESTORE_SOURCE_OFF;
 
-long long g_sessionDownMs = -100000;    // when it went down (0 while up)
+static bool g_sessionUp = false;               // the last state seen (sessionRunning)
 
-int g_sourceAtStart = -1;               // the main source when the session started (-1 unknown / nothing to restore)
+static long long g_sessionDownMs = -100000;    // when it went down (0 while up)
 
-long long g_restoreNextCheck = 0;
+static int g_sourceAtStart = -1;               // the main source when the session started (-1 unknown / nothing to restore)
+
+static long long g_restoreNextCheck = 0;
 
 void restoreSourceIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();

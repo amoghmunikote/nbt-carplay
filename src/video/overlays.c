@@ -2,7 +2,7 @@
 #include "decoder.h"
 
 /* the first word of a small file: "left" / "right" -> 0 / 1; -1 neither or no file */
-int side_of(const char* path)
+static int side_of(const char* path)
 {
     char b[16] = "";
     const int fd = open(path, O_RDONLY);
@@ -16,7 +16,7 @@ int side_of(const char* path)
 
 /* once a second (settings_poll): the overlays' layout (g_lay) from the driving side and
  * "Alternative overlay position"; on a change, what is in the picture moves at once */
-void layout_poll(void)
+static void layout_poll(void)
 {
     const int side = side_of(NBT_RAM_DRIVE_SIDE);
     const int right = side == 1;
@@ -54,7 +54,7 @@ void layout_poll(void)
 
 /* once a second: the settings iDrive's menu changes while we run (cp_entry_plugin): the box's size, the volume popup,
  * the frame rate overlay, the overlays' places; a few access() / small reads, nothing else */
-void settings_poll(long long now)
+static void settings_poll(long long now)
 {
     layout_poll();
     char size[16] = "";

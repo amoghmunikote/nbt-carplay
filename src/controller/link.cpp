@@ -9,7 +9,7 @@ void onSignal(int) { g_stop = 1; }
 
 const char* g_fifo = NBT_RAM_NATIVE_INPUT_FIFO;
 
-int g_fd = -1;
+static int g_fd = -1;
 
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 
@@ -61,7 +61,7 @@ int g_ctrlProto = 0;      // 1: C10 turns, C20 keys; 2: C46 turns, C47 / C4F key
 // the CarPlay picture is on screen AND a phone session runs (NAV's audio action)
 bool aaActive() { return access(NBT_RAM_HIDDEN, F_OK) != 0 && sessionRunning(); }
 
-void onC20(const nbt::most::View& m, void*) {
+static void onC20(const nbt::most::View& m, void*) {
     if (m.len < 7) return;
     pthread_mutex_lock(&g_backMx);
     if (g_selfDev && m.dst == g_selfDev) {   // the answer to our Get: only its counter

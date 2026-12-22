@@ -3,21 +3,36 @@
 
 namespace knob {
 
-long long g_muteKeyAt = -100000;
+// Volume (car trace 2026-11-27, nbt_knob --trace: knob right / left, mute, steering wheel + / -). The audio master
+// 100F sends the HMI FBlock 20/00 fkt C08 Status, 5 bytes, once per step, also on mute (level 0) and unmute:
+//   01 00 LL 00 64   [0] 01 (always in the trace: the entertainment volume, assumed), [1..2] the level, [3..4] 100
+//                    (its maximum), big endian; e.g. 0x25 .. 0x32 for 8 steps up
+// (C30 to 2011 carries the raw step, 0x16 .. 0x1d.) The keys, for reference: knob 15/0C C01 (02 01 right, 01 01 left,
+// 00 00 released), mute 15/0C C04 (01 pressed, 00 released), wheel 15/02 401 (00 00 02 01 up, 00 00 01 01 down).
+// During a call (car 2026-12-01, a call over CarPlay with the call connection 090) the keys set the telephone volume:
+//   01 00 3d 19 64   [3] 19 instead of 00, [4] the maximum (100) alone: read as 16 bits it was 0x1964 = 6500, so the
+//                    popup showed "Entertainment" almost empty. So: the level [1..2], the kind [3] (00 entertainment,
+//                    19 seen only in calls: the telephone), the maximum [4].
+// Each C08 -> one line in /fs/ram3/nbt-cp-volume for nbt_decoder's volume popup: "<n> <level> <max> <muted> <type>"
+// (n counts up; type 1 entertainment, 2 telephone, 0x100 + the kind byte for others). Muted: the level 0 within 1 s after the mute key, until a level above 0 (level 0 from turning down is
+// not muted). Not in a --trace copy.
+static const char* const kVolumeFile = NBT_RAM_VOLUME;
 
-long long g_volKeyAt = -100000;
+static long long g_muteKeyAt = -100000;
 
-long long g_volKnobHeldAt = -100000;
+static long long g_volKeyAt = -100000;
 
-long long g_volWheelHeldAt = -100000;
+static long long g_volKnobHeldAt = -100000;
 
-long long g_telVolAt = -100000;
+static long long g_volWheelHeldAt = -100000;
 
-bool g_volKnobHeld = false;
+static long long g_telVolAt = -100000;
 
-bool g_volWheelHeld = false;
+static bool g_volKnobHeld = false;
 
-bool g_muted = false;
+static bool g_volWheelHeld = false;
+
+static bool g_muted = false;
 
 // Steering wheel volume +/- (15/02 401: 00 00 02 01 up, 00 00 01 01 down, 00 00 00 00 released)
 void onWheelVolume(const nbt::most::View& m) {
@@ -42,7 +57,7 @@ void onWheelVolume(const nbt::most::View& m) {
 // The radio panel's other keys (2026-12-13, discussion 40: its next / previous buttons do nothing with CarPlay): which
 // 15/0C function they send is not known yet, so every other function is logged with its bytes, the first 20 messages
 // of each (C02 is the favourite keypad, above).
-void logPanelKey(const nbt::most::View& m) {
+static void logPanelKey(const nbt::most::View& m) {
     static unsigned fkts[16], counts[16];
     static int n = 0;
     int i = 0;
@@ -58,7 +73,7 @@ void logPanelKey(const nbt::most::View& m) {
     printf("[Panel] 15/0C fkt %03X, %u bytes:%s\n", (unsigned)m.fkt, (unsigned)m.len, hex);
 }
 
-void panelSkip(const nbt::most::View& m) {
+static void panelSkip(const nbt::most::View& m) {
     static int last = 0;
     const int dir = panel::skip(m.data, m.len, last);
     if (!dir) return;

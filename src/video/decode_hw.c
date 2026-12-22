@@ -5,7 +5,7 @@
 
 /* decoding by the car does not work out after all: note it for native_service (no --hw for the next sessions) and
  * end, the session ends with us (switching to the CPU in the middle of a stream would need a new car stream) */
-void hw_give_up(const char* why)
+static void hw_give_up(const char* why)
 {
     say("hw: %s, giving up: decoder.hwfail written, the next session decodes on the CPU", why);
     const int fd = open("decoder.hwfail", O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -19,13 +19,13 @@ void hw_give_up(const char* why)
 }
 
 /* a reference picture's row in the reference table: its handle, once the car has a surface for it */
-int hw_row(VdpVideoSurface handle)
+static int hw_row(VdpVideoSurface handle)
 {
     return handle >= 1 && handle <= HW_HANDLES && g_hw.surf[handle] ? (int)handle : -1;
 }
 
 /* a picture the car did not decode; gives up when it never worked or keeps failing */
-VdpStatus hw_failed(VdpStatus status)
+static VdpStatus hw_failed(VdpStatus status)
 {
     ++g_hw.errors;
     ++g_hw.in_a_row;
@@ -91,7 +91,7 @@ VdpStatus hw_render(VdpDecoder decoder, VdpVideoSurface target, VdpPictureInfo c
     return VDP_STATUS_OK;
 }
 
-void hw_release(void* opaque, uint8_t* data)
+static void hw_release(void* opaque, uint8_t* data)
 {
     (void)data;
     g_hw.in_use[(intptr_t)opaque] = 0;
@@ -115,7 +115,7 @@ int hw_get_buffer(AVCodecContext* avctx, AVFrame* frame, int flags)
     return AVERROR(ENOMEM);
 }
 
-int car_reconfigure_hw(int w, int h, int pic_w, int pic_h)
+static int car_reconfigure_hw(int w, int h, int pic_w, int pic_h)
 {
     const int rows = shown_rows(pic_h);
     const struct rect source = {0, 0, (uint32_t)pic_w, (uint32_t)rows};

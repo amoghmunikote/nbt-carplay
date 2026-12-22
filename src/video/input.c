@@ -1,17 +1,17 @@
 // nbt_decoder: the Annex B stream from the FIFO, cut into access units
 #include "decoder.h"
 
-uint8_t g_input[INPUT_SIZE];
+static uint8_t g_input[INPUT_SIZE];
 
-uint8_t g_au[AU_SIZE + AV_INPUT_BUFFER_PADDING_SIZE];
+static uint8_t g_au[AU_SIZE + AV_INPUT_BUFFER_PADDING_SIZE];
 
-size_t g_au_len;
+static size_t g_au_len;
 
-int g_au_slices;
+static int g_au_slices;
 
 /* a NAL unit with its start code; a new access unit starts with AUD, SPS, PPS, SEI or types 14-18 after a slice, or
  * with a slice whose first_mb_in_slice is 0 (its first bit is 1) */
-void nal_unit(const uint8_t* nal, size_t len)
+static void nal_unit(const uint8_t* nal, size_t len)
 {
     const size_t head = nal[2] == 1 ? 3 : 4;
     if (len <= head)

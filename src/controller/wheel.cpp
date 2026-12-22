@@ -11,19 +11,19 @@ unsigned wheelKey(const char* name, unsigned dflt) {
 
 unsigned g_wheelUp = 87, g_wheelDown = 88, g_wheelPush = 85;
 
-bool g_wheelPushDown = false;     // under g_backMx (callback thread and main loop)
+static bool g_wheelPushDown = false;     // under g_backMx (callback thread and main loop)
 
-bool g_wheelPushLong = false;     // this press was long (handled), its release does nothing
+static bool g_wheelPushLong = false;     // this press was long (handled), its release does nothing
 
-long long g_wheelPushDownMs = 0;
+static long long g_wheelPushDownMs = 0;
 
 int g_pushLongMs = 700;
 
-uint16_t g_wheelLastFkt = 0;
+static uint16_t g_wheelLastFkt = 0;
 
-uint8_t g_wheelLastVal = 0;
+static uint8_t g_wheelLastVal = 0;
 
-long long g_wheelLastMs = 0;
+static long long g_wheelLastMs = 0;
 
 void wheelKeyLine(unsigned key, int down, const char* what) {
     char line[48];
@@ -45,18 +45,18 @@ bool wheelAllowed(const char* what) {
     return false;
 }
 
-long long g_listUntil = 0;      // roller for iDrive's phone list until then
+static long long g_listUntil = 0;      // roller for iDrive's phone list until then
 
 unsigned g_listHoldMs = 4000;
 
-bool g_phoneDown = false;
+static bool g_phoneDown = false;
 
 // the iPhone's call is only over CarPlay: no phone connected to the car's telephone (callSourceIfNeeded keeps it)
 volatile bool g_cpOnly = false;
 
 // PHONE pressed for the cluster's phone list: the list opens on the release (car 2026-12-03: opened on the press, it
 // came ~100 ms before the HMI's "Connect telephone", sent on the release, and the cluster showed the HMI's)
-bool g_phoneListPressed = false;
+static bool g_phoneListPressed = false;
 
 void onWheel(const nbt::most::View& m, void*) {
     if (m.fkt == 0x512) { onVoiceButton(m); return; }                    // voice button (PTTButton1)

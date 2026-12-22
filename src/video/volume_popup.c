@@ -1,14 +1,14 @@
 // nbt_decoder: the volume popup
 #include "decoder.h"
 
-uint8_t g_vol_faded[VOL_W * VOL_H];
+static uint8_t g_vol_faded[VOL_W * VOL_H];
 
 uint8_t g_vol_px[VOL_W * VOL_H];
 
-uint8_t g_vol_text[VOL_W * VOL_H];   /* the name's coverage */
+static uint8_t g_vol_text[VOL_W * VOL_H];   /* the name's coverage */
 
 /* the name into g_vol_text: bold = each glyph twice, the second 1 px to the right */
-void vol_text(const char* t, int x, int top)
+static void vol_text(const char* t, int x, int top)
 {
     memset(g_vol_text, 0, sizeof(g_vol_text));
     for (; *t; ++t) {
@@ -49,7 +49,7 @@ int vol_y(void)
 }
 
 /* squared distance of the point from the segment a-b */
-double seg_dist2(double px, double py, double ax, double ay, double bx, double by)
+static double seg_dist2(double px, double py, double ax, double ay, double bx, double by)
 {
     const double dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
     double t = l > 0 ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
@@ -59,7 +59,7 @@ double seg_dist2(double px, double py, double ax, double ay, double bx, double b
 }
 
 /* the speaker: a magnet (a small box) and a cone, 2 px outlines, as the stock icon; muted: a slash across */
-int vol_speaker(double x, double y, int muted)
+static int vol_speaker(double x, double y, int muted)
 {
     static const double pts[][2] = {{1.5, 8.5}, {7.5, 8.5}, {19.5, 1.5}, {19.5, 24.5}, {7.5, 17.5}, {1.5, 17.5}};
     const int n = (int)(sizeof(pts) / sizeof(pts[0]));
@@ -76,7 +76,7 @@ int vol_speaker(double x, double y, int muted)
 
 /* rounded corners, as the box's (shape_samples): coverage of the pixel (of 16, 4 x 4 samples) by the shape, or by
  * the same shape inset px inside it */
-int vol_cover(int col, int row, double inset)
+static int vol_cover(int col, int row, double inset)
 {
     int in = 0;
     const double r = VOL_RADIUS - inset;
@@ -94,9 +94,9 @@ int vol_cover(int col, int row, double inset)
 
 /* the popup without its fill (alpha << 4 | index): only when the speaker or the name changes; the corners, outline,
  * speaker and name take some 20 ms on the car's processor, too long for every step (user 2026-11-27: laggy) */
-uint8_t g_vol_base[VOL_W * VOL_H];
+static uint8_t g_vol_base[VOL_W * VOL_H];
 
-int g_vol_base_muted = -1, g_vol_base_type = -1;
+static int g_vol_base_muted = -1, g_vol_base_type = -1;
 
 void vol_base(int muted, int type)
 {
@@ -142,7 +142,7 @@ void vol_base(int muted, int type)
 
 /* the popup for level / max into g_vol_px: the base, then the fill (cream, its top and bottom rows and its end
  * paler; the end fades in, dithered) */
-void vol_draw(int level, int max, int muted, int type)
+static void vol_draw(int level, int max, int muted, int type)
 {
     static const unsigned char bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
     if (muted != g_vol_base_muted || type != g_vol_base_type)

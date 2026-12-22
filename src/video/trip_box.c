@@ -8,7 +8,7 @@ int panel_glyph(unsigned char c)
     return c >= 32 && c <= 126 ? c - 32 : c == 0xb0 ? 95 : c >= 1 && c <= 12 ? 95 + c : '?' - 32;
 }
 
-int panel_width(const char* t)
+static int panel_width(const char* t)
 {
     int w = 0;
     for (; *t; ++t)
@@ -17,7 +17,7 @@ int panel_width(const char* t)
 }
 
 /* align: 0 left at x, 1 centred on x, 2 right at x */
-void panel_text_at(const char* t, int x, int top, int align)
+static void panel_text_at(const char* t, int x, int top, int align)
 {
     x -= align == 1 ? panel_width(t) / 2 : align == 2 ? panel_width(t) : 0;
     for (; *t; ++t) {
@@ -56,7 +56,7 @@ int panel_read(const char* path, char* buf, size_t size)
 }
 
 /* "key=value" line of nbt_knob's file */
-int kombi_value(const char* text, const char* key, int* out)
+static int kombi_value(const char* text, const char* key, int* out)
 {
     char k[24];
     snprintf(k, sizeof(k), "%s=", key);
@@ -67,7 +67,7 @@ int kombi_value(const char* text, const char* key, int* out)
 }
 
 /* a number after "key": on the CDS line that starts with name */
-int cds_value(const char* text, const char* name, const char* key, double* out)
+static int cds_value(const char* text, const char* name, const char* key, double* out)
 {
     const size_t n = strlen(name);
     for (const char* line = text; line && *line; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : 0) {
@@ -85,7 +85,7 @@ int cds_value(const char* text, const char* name, const char* key, double* out)
 }
 
 /* a filled circle (4 x 4 samples per pixel) in the drawing, level = brightness in percent of the text's */
-void panel_dot(double cx, double cy, double r, int level)
+static void panel_dot(double cx, double cy, double r, int level)
 {
     for (int y = (int)(cy - r) - 1; y <= (int)(cy + r) + 1; ++y)
         for (int x = (int)(cx - r) - 1; x <= (int)(cx + r) + 1; ++x) {
@@ -107,7 +107,7 @@ void panel_dot(double cx, double cy, double r, int level)
 /* paged box: the page's four lines (two values: one left, one right).
  * v = start, duration, distance, average consumption, average speed, range, tank, instantaneous consumption, outside,
  * coolant, oil, battery */
-void panel_pages(char v[12][40], const int top[4], int L, int R)
+static void panel_pages(char v[12][40], const int top[4], int L, int R)
 {
     static const signed char page[2][4][2] = {
         {{0, 1}, {2, -1}, {3, -1}, {4, -1}},    /* Trip */
@@ -363,7 +363,7 @@ void panel_compose(void)
  * the 1 px outline (user 2026-11-23); 4 x 4 samples per pixel */
 uint8_t g_corner[PANEL_W * PANEL_H_MAX], g_inner[PANEL_W * PANEL_H_MAX];
 
-int shape_samples(int col, int row, double inset)
+static int shape_samples(int col, int row, double inset)
 {
     int in = 0;
     const double r = PANEL_RADIUS - inset;

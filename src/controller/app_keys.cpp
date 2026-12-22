@@ -19,17 +19,36 @@ bool telCallNow() { return g_telMode && access(kPhoneCall, F_OK) == 0; }
 
 bool telModeOn() { return g_telMode; }
 
-RedirectState g_rd = {false, "", 0, 0, 0, 0, false};   // under g_scrMx
+// The controller's TEL key, or the PHONE key without a call, in the
+// CarPlay-only call mode with CarPlay running (user 2026-12-03): CarPlay's Phone app instead of iDrive's Telephone
+// menu, which has no phone here. nbt_carplay asks the iPhone for it (/fs/ram3/nbt-cp-ui, cp_tel.c); iDrive still
+// jumps to its Telephone menu, and the plugin takes it off again (nbt-cp-phone-back): CarPlay in front "5", BACK as
+// soon as our page loses the focus (iDrive's history goes straight back to CarPlay); hidden "3", MENU, then the show
+// request. Not car-tested.
+// The buttons that open CarPlay's apps (see onKnob). With a session the key opens the phone's own app at once:
+//   - TEL the Phone app (/fs/ram3/nbt-cp-ui, cp_tel.c), NAV and MEDIA / RADIO by the keys 65538 / 65537, which
+//     nbt_carplay turns into requestUI maps: / nowplaying: (cp_input.c; carplay.nav-url / carplay.media-url replace them).
+// iDrive's RADIO / MEDIA may switch the car's source away from CarPlay: it is then switched back (sourceBackIfNeeded).
+// iDrive gets its own copy of the key and jumps to its own screen (emulator 2026-12-06: 0.06 .. 0.21 s for all three;
+// NAV in the car ~1.3 s, 2026-11-18). That jump is undone with BACK, so it does not stay in iDrive's history:
+//   - our page on screen: the plugin sends BACK as soon as our page loses the focus (kRedirect, at most 3 s old);
+//   - our page not on screen: redirectIfNeeded (main thread) waits up to 0.4 s for iDrive's screen to change (its
+//     HMIControl GraphicalContext, see g_scr), then BACK (back to where the driver was) and the show request; no change
+//     by then (a slow jump, or no screen information): the show request at once, and a later jump is the first case.
+// Replaces the 1.2 s wait (TEL with our page hidden) and the 4 s re-take of the focus (NAV). Not car-tested.
+static const char* const kRedirect = NBT_RAM_REDIRECT;   // "<key> front|hidden": for the plugin
 
-pthread_mutex_t g_scrMx = PTHREAD_MUTEX_INITIALIZER;
+static RedirectState g_rd = {false, "", 0, 0, 0, 0, false};   // under g_scrMx
+
+static pthread_mutex_t g_scrMx = PTHREAD_MUTEX_INITIALIZER;
 
 // iDrive's current screen: HmiMain3D's HMIControl (FBlock CF) GraphicalContext (200) status {u8 0, u8, u16 state, ...}
 // (emulator: main menu 858, our page 65535). One notification registration
 // and one Get once the link is up and HMIControl's address is known (the MOST server's registry: the entry for FBlock CF
 // on our device, else the first). Under g_scrMx.
-unsigned g_scrAddr = 0, g_scrInst = 0, g_scr = 0, g_scrChanges = 0;
+static unsigned g_scrAddr = 0, g_scrInst = 0, g_scr = 0, g_scrChanges = 0;
 
-bool g_scrAsk = true, g_scrKnown = false;
+static bool g_scrAsk = true, g_scrKnown = false;
 
 void onScrInfo(uint32_t id, const uint8_t* p, uint32_t len, void*) {
     if (id != 0xC0000001u || len < 4) return;

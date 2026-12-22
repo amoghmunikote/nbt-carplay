@@ -1,6 +1,8 @@
 // nbt_decoder: decoding access units with FFmpeg
 #include "decoder.h"
 
+static void picture_out(const AVFrame* f);
+
 /* ---- decoding ---- */
 
 void stats_maybe(void)
@@ -29,7 +31,7 @@ void stats_maybe(void)
     pthread_mutex_unlock(&g_box.lock);
 }
 
-int decoder_open(void)
+static int decoder_open(void)
 {
     avcodec_register_all();
     AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_H264);
@@ -79,7 +81,7 @@ void decoder_reset(void)
 }
 
 /* I420 -> NV12 into the picture being written */
-void to_nv12(const AVFrame* f, struct picture* p)
+static void to_nv12(const AVFrame* f, struct picture* p)
 {
     const int h = shown_rows(f->height);
     for (int row = 0; row < h; ++row)
@@ -130,7 +132,7 @@ void decode(uint8_t* data, size_t size)
 }
 
 /* a decoded picture to the display thread */
-void picture_out(const AVFrame* f)
+static void picture_out(const AVFrame* f)
 {
     if (g_opt.bench)
         return;

@@ -10,7 +10,7 @@
 uint8_t g_fps_px[FPS_W * FPS_H];
 
 /* coverage (of 16, 4 x 4 samples) of a w x h rectangle with corners of radius r, inset px inside it */
-int round_cover(int col, int row, int w, int h, double r0, double inset)
+static int round_cover(int col, int row, int w, int h, double r0, double inset)
 {
     int in = 0;
     const double r = r0 - inset;
@@ -26,7 +26,7 @@ int round_cover(int col, int row, int w, int h, double r0, double inset)
     return in;
 }
 
-void fps_draw(int value, int w, int h)
+static void fps_draw(int value, int w, int h)
 {
     char text[32];
     if (w > 0 && h > 0)

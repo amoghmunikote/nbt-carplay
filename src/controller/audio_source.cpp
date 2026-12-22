@@ -3,6 +3,8 @@
 
 namespace knob {
 
+static bool requestSourceNow(nbt::most::Client& most, unsigned source);
+
 // --- pause / resume CarPlay when the audio source leaves / returns to AUX (see the header) ---
 bool g_auxPause = true, g_auxResume = true;
 
@@ -78,13 +80,19 @@ unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn) {
     return most.send(m) ? handle : 0;
 }
 
-pthread_mutex_t g_outWantMx = PTHREAD_MUTEX_INITIALIZER;
+// asks the source master 100E to switch to `source` (ConnectionMaster 053, see the header). Our own source f3 (since
+// 2026-12-06) shares io-amp input_multich_0 with Music Collection (HDD) / CD / USB, so the sound writer only opens
+// input_multich_0 while f3 is active or kOutWant exists. Asking for f3 touches kOutWant and waits for kOutOpen (at most
+// 3 s) before sending 053, then clears kOutWant once C03 confirms f3 (or leaves f3 / times out).
+static const char* const kOutOpen = NBT_RAM_OUT_OPEN;
 
-long long g_auxPendingSince = 0;
+static pthread_mutex_t g_outWantMx = PTHREAD_MUTEX_INITIALIZER;
 
-long long g_outWantSince = 0;
+static long long g_auxPendingSince = 0;
 
-void clearOutWant() {
+static long long g_outWantSince = 0;
+
+static void clearOutWant() {
     pthread_mutex_lock(&g_outWantMx);
     const bool had = g_auxPendingSince != 0 || g_outWantSince != 0;
     g_auxPendingSince = 0;
@@ -136,7 +144,7 @@ void auxPendingIfNeeded(nbt::most::Client& most) {
     if (expireWant) unlink(kOutWant);
 }
 
-bool requestSourceNow(nbt::most::Client& most, unsigned source) {
+static bool requestSourceNow(nbt::most::Client& most, unsigned source) {
     g_ourSourceRequestMs = nowMs();
     if (source == g_auxSource && g_lastSource != (int)g_auxSource) g_sourceBeforeOurSwitch = g_lastSource;
     const unsigned handle = connectionCmd(most, 0x053, source);
@@ -144,15 +152,19 @@ bool requestSourceNow(nbt::most::Client& most, unsigned source) {
     return handle != 0;
 }
 
+static const char* const kPromptReq = NBT_RAM_PROMPT;
+
 unsigned g_promptConn = 0xB8;      // NBT_PROMPT_CONN (0 = off)
 
 bool g_promptBuilt = false;        // our b8 is up or requested
 
-unsigned g_promptHandle = 0;       // handle of our b8 build
+static unsigned g_promptHandle = 0;       // handle of our b8 build
 
-long long g_promptNext = 0;
+static long long g_promptNext = 0;
 
-bool g_voiceMute = false;
+static const char* const kMicOpen = NBT_RAM_MIC_OPEN;
+
+static bool g_voiceMute = false;
 
 void promptRouteIfNeeded(nbt::most::Client& most) {
     if (!g_promptConn) return;
@@ -196,7 +208,7 @@ void onSourceResult(const nbt::most::View& m, void*) {
 
 // from onSource: CarPlay's source muted / playing again / gone; other = the first connection in the table that is
 // not a main source, -1 none
-void voiceSourceState(int auxState, int other, const nbt::most::View& m) {
+static void voiceSourceState(int auxState, int other, const nbt::most::View& m) {
     pthread_mutex_lock(&g_voiceMx);
     if (auxState == g_auxState) { pthread_mutex_unlock(&g_voiceMx); return; }
     printf("[Voice] CarPlay source %02X: %s", g_auxSource,
@@ -214,13 +226,26 @@ void voiceSourceState(int auxState, int other, const nbt::most::View& m) {
     pthread_mutex_unlock(&g_voiceMx);
 }
 
-bool isMainSource(unsigned id) {
+// Main audio sources: the connection IDs of category 01 in HmiMain3D's connection table (0x9877344, car 2026-11-18).
+// The C03 table can list more than one connection: an interrupting one (traffic news, a prompt, the browser b8) sits
+// next to the main source and mutes it. The source is the first main-source entry; none = -2 (car 2026-11-18: CD/DVD
+// without a disc leaves the table empty, "00 00", so CarPlay music had no connection while nbt_knob still
+// believed in F6 and NAV only toggled play / pause).
+static const uint16_t kMainSources[] = {
+    0x001, 0x068, 0x062, 0x018, 0x020, 0x024, 0x027, 0x028, 0x086, 0x01b, 0x050, 0x053, 0x04d, 0x080, 0x07d,
+    0x077, 0x09a, 0x09d, 0x0a0, 0x0b4, 0x0bb, 0x0be, 0x123, 0x0c1, 0x122, 0x1b0, 0x1b3, 0x088, 0x0c7, 0x150,
+    0x153, 0x156, 0x159, 0x0ea, 0x0fc, 0x0ed, 0x0fd, 0x0f0, 0x0fe, 0x0f3, 0x0f6, 0x0f9, 0x1d0, 0x1d3, 0x1d6,
+    0x0df, 0x100, 0x109, 0x110, 0x119, 0x124, 0x127, 0x12a, 0x12d, 0x200, 0x209, 0x20f, 0x212, 0x10c, 0x11c,
+    0x20c, 0x2a0, 0x2a3, 0x166, 0x169, 0x16c, 0x16f, 0x071, 0x220, 0x221
+};
+
+static bool isMainSource(unsigned id) {
     for (size_t i = 0; i < sizeof(kMainSources) / sizeof(kMainSources[0]); ++i)
         if (kMainSources[i] == id) return true;
     return false;
 }
 
-int g_prevMain = -1;            // the last real main source (for "AUX chosen", which must look past an empty table)
+static int g_prevMain = -1;            // the last real main source (for "AUX chosen", which must look past an empty table)
 
 void onSource(const nbt::most::View& m, void*) {
     if (m.fkt != 0xC03 || m.len < 2) return;

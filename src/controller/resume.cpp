@@ -3,6 +3,11 @@
 
 namespace knob {
 
+// "Listen to audio" in the menu (HMI plugin, 2026-11-27): /fs/ram3/nbt-cp-listen -> the source to the phone's /
+// CarPlay's and the phone's music playing (no pause: unlike NAV, the item only ever starts it). The plugin ticks the
+// item from kSourceFile and kAuxSourceFile.
+static const char* const kListen = NBT_RAM_LISTEN;
+
 void listenIfNeeded(nbt::most::Client& most) {
     if (unlink(kListen) != 0) return;
     if (!sessionRunning()) { printf("[Knob] listen: no session\n"); return; }
@@ -32,9 +37,16 @@ void sourceBackIfNeeded() {
         if (FILE* f = fopen(kListen, "w")) fclose(f);
 }
 
-bool g_wasVisible = false;
+// "Resume playback when coming back" (Settings, below "Listen to", ticked unless resume-back-off; user 2026-12-08):
+// when leaving CarPlay (nbt-cp-hidden created), remember whether the phone was playing on our audio
+// source; when coming back (nbt-cp-hidden removed), if it was playing when we left and is no longer playing (for
+// example because the driver listened to FM Radio / HDD while in iDrive), switch the car's audio source back to ours
+// and resume playback. Not while a call is up, and never resumes a manual pause if the audio source never left ours.
+static const char* const kResumeBackOff = NBT_SET_RESUME_BACK_OFF;
 
-bool g_playingWhenLeft = false;
+static bool g_wasVisible = false;
+
+static bool g_playingWhenLeft = false;
 
 void resumeBackIfNeeded(nbt::most::Client& most) {
     const bool running = sessionRunning();
@@ -85,7 +97,7 @@ void resumeBackIfNeeded(nbt::most::Client& most) {
 }
 
 // "Open when connected": 0 never, 1 at startup (the default), 2 always
-int openMode() {
+static int openMode() {
     char b[16] = {0};
     if (FILE* f = fopen(kOpenOnConnect, "r")) {
         if (!fgets(b, sizeof(b), f)) b[0] = 0;

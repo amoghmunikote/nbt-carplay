@@ -1,7 +1,7 @@
 // nbt_decoder: options, the input loop and start-up (the header comment is in decoder.h)
 #include "decoder.h"
 
-int run(void)
+static int run(void)
 {
     if (!g_opt.bench && car_open() != 0)
         return 2;
@@ -65,14 +65,14 @@ int run(void)
     return 0;
 }
 
-int kd_main(int argc, const char* const* argv)
+static int kd_main(int argc, const char* const* argv)
 {
     (void)argc;
     (void)argv;
     _exit(run());
 }
 
-int usage(void)
+static int usage(void)
 {
     fprintf(stderr, "usage: nbt_decoder --input FIFO [--ready FILE] [--size WxH] [--fps 30|60] [--rows N] [--hw] [--hw-scale]\n"
                     "       nbt_decoder --bench FILE\n");

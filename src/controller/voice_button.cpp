@@ -21,13 +21,13 @@ bool g_callActive = false, g_callPaused = false;   // under g_voiceMx
 
 bool isCallConnection(unsigned id) { return id == 0x090 || id == 0x093; }
 
-bool g_voiceHeld = false;
+static bool g_voiceHeld = false;
 
-long long g_voiceDownMs = 0;
+static long long g_voiceDownMs = 0;
 
 bool g_voicePaused = false, g_voiceMuted = false;
 
-long long g_voicePausedMs = 0;
+static long long g_voicePausedMs = 0;
 
 int g_auxState = -1;            // CarPlay's source in the 100E table: 0 playing, 4 muted, -1 not in it
 

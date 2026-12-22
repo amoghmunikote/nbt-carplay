@@ -30,7 +30,7 @@ void display_resume(void)
     pthread_mutex_unlock(&g_box.lock);
 }
 
-void* display_thread(void* arg)
+static void* display_thread(void* arg)
 {
     (void)arg;
     int have = 0;

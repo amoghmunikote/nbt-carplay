@@ -1,9 +1,13 @@
 // nbt_decoder: when the picture is shown
 #include "decoder.h"
 
+static void window_policy_locked(void);
+
+static int camera_coming(long long now);
+
 /* ---- window policy ---- */
 
-int session_running(long long now)
+static int session_running(long long now)
 {
     if (now - g_win.state_read >= 500) {
         g_win.state_read = now;
@@ -39,7 +43,7 @@ int session_running(long long now)
 /* "Debug interaction" in iDrive's Advanced settings (user 2026-11-28): decoder.debuginteraction in the package keeps
  * the picture hidden (the session, sound and input go on), so what iDrive does on our pages can be seen. Looked at
  * once a second. */
-int debug_interaction(long long now)
+static int debug_interaction(long long now)
 {
     static long long at;
     static int on;
@@ -54,7 +58,7 @@ int debug_interaction(long long now)
 }
 
 /* first number in the file ('{"gear":2}'), -1 if none */
-int car_value(const char* path)
+static int car_value(const char* path)
 {
     char text[64];
     const int fd = open(path, O_RDONLY);
@@ -72,7 +76,7 @@ int car_value(const char* path)
 /* 2: reverse just engaged (for 1 s), 1: parking assistant on, 0: neither.
  * Our picture has to stop at once: the window server needs about 0.25 s of silence from our stream before the
  * camera's stream starts, otherwise it asserts when the camera closes and the head unit resets (DECODER.md). */
-int camera_coming(long long now)
+static int camera_coming(long long now)
 {
     static long long read_at, reverse_until;
     static int gear = -1, pdc = -1;
@@ -96,7 +100,7 @@ void window_policy(void)
     window_policy_locked();
 }
 
-void window_policy_locked(void)
+static void window_policy_locked(void)
 {
     const long long now = now_ms();
     const int camera = camera_coming(now);   /* 2: reverse just engaged, 1: parking assistant on */

@@ -8,7 +8,7 @@ struct g_lay_t g_lay = {0, CP_NAVBAR_W, 0};
  * writes [R, G, B, 0xff] into memory, while NVVAOutputSurfacePutBitsIndexed reads each 32-bit entry as 0xAARRGGBB
  * ([B, G, R, A] in little-endian), so these colours appear with red and blue swapped: the near-greys alike, the volume
  * bar's cream (VOL_CREAM) as a pale blue. Left so (what the driver knows). */
-void sub_ycrcb(double r, double g, double b, uint8_t out[3])
+static void sub_ycrcb(double r, double g, double b, uint8_t out[3])
 {
     const double k = 1 + 0.391 / 2.018 + 0.813 / 1.596;
     const double l = (g + 0.391 * b / 2.018 + 0.813 * r / 1.596) / k;
@@ -42,7 +42,7 @@ void sub_ycrcb(double r, double g, double b, uint8_t out[3])
  * between background and text colour: s = 0..1 along that line, palette entries 1..9 = 9 steps of it (panel_open).
  * Byte per pixel: NVVAOutputSurfacePutBitsIndexed with format 1 (as OnSubPictureFrame calls it) builds its table as
  * alpha << 4 | index, alpha 0-15 (libnmsdk 2014). decoder.panelflip: bit 0 rows reversed, bit 1 columns (default 0). */
-void sub_box(void)
+static void sub_box(void)
 {
     const double bga = g_bg_a / 255.0, ola = (1 + bga) / 2;
     const int W = g_panel.w, H = g_panel.h;
@@ -69,9 +69,9 @@ void sub_box(void)
     }
 }
 
-int g_sub_mixer;   /* the stream has our mixer with a layer */
+static int g_sub_mixer;   /* the stream has our mixer with a layer */
 
-int panel_possible(int w, int out_h)
+static int panel_possible(int w, int out_h)
 {
     return g_opt.width >= PANEL_X + PANEL_W && w == g_opt.width && out_h == g_opt.height;
 }
@@ -145,7 +145,7 @@ void panel_reset_for_reconfigure(void)
 }
 
 /* the whole palette (see SUB_BOX_FIRST; panel_open's): g_vol_rgb, the box's line, entry 0 black */
-void sub_palette_make(uint8_t palette[48])
+static void sub_palette_make(uint8_t palette[48])
 {
     const unsigned luma = (299 * g_bg_r + 587 * g_bg_g + 114 * g_bg_b) / 1000;
     const double fg = luma > 128 ? 0 : 255, n = SUB_BOX_STEPS - 1;
