@@ -110,4 +110,46 @@ inline Info stationListInfo() { Info i = { 0x01, 0, 0, 0x03, 0x01, 0x03 }; retur
 inline Info skipListInfo() { Info i = { 0x03, 0, 0, 0x04, 0x04, 0x03 }; return i; }
 inline Info closedInfo(uint16_t signal) { Info i = { 0, 0, signal, 0, 0, 0 }; return i; }
 
+// A content message of the HMI's (content() above) with every `from` in a row's text replaced by `to` (both ASCII)
+// and the list id by `id`. True if a text had it; false also for a message that does not parse, out then unused.
+// texts, if given, gets the rows' texts as they came (ASCII, others '?'), for the log.
+inline bool renamed(const uint8_t* d, size_t n, uint8_t id, const char* from, const char* to,
+                    std::vector<uint8_t>& out, std::string* texts = 0) {
+    if (n < 3) return false;
+    out.assign(d, d + 3);
+    bool found = false;
+    size_t i = 3;
+    while (i + 3 <= n) {
+        const bool end = d[i] == 0xFF && d[i + 1] == 0xFF;
+        if (end) {                                   // the end row: the id, then fixed bytes
+            const size_t at = out.size();
+            out.insert(out.end(), d + i, d + n);
+            out[at + 2] = id;
+            return found;
+        }
+        if (i + 7 > n) return false;                 // tag, id, content type, two formats, the text's 00
+        out.insert(out.end(), d + i, d + i + 7);
+        out[out.size() - 5] = id;
+        i += 7;
+        std::string t;
+        for (; i + 2 <= n && (d[i] || d[i + 1]); i += 2) t += d[i] || d[i + 1] >= 0x80 ? '?' : (char)d[i + 1];
+        if (i + 3 > n) return false;                 // the text's end and the symbol
+        if (texts) { if (!texts->empty()) *texts += " | "; *texts += t; }
+        const size_t hit = t.find(from);
+        if (hit == std::string::npos) {
+            out.insert(out.end(), d + i - 2 * t.size(), d + i);
+        } else {
+            found = true;
+            const std::string r = t.substr(0, hit) + to + t.substr(hit + std::string(from).size());
+            const std::string bytes(reinterpret_cast<const char*>(d + i - 2 * t.size()), 2 * t.size());
+            out.insert(out.end(), bytes.begin(), bytes.begin() + 2 * hit);       // what was before stays as sent
+            for (size_t k = hit; k < r.size() - (t.size() - hit - std::string(from).size()); ++k) put16(out, (uint8_t)r[k]);
+            out.insert(out.end(), bytes.begin() + 2 * (hit + std::string(from).size()), bytes.end());
+        }
+        out.insert(out.end(), d + i, d + i + 3);     // 00 00, the symbol
+        i += 3;
+    }
+    return false;
+}
+
 }  // namespace kombi

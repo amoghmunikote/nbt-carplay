@@ -23,6 +23,41 @@ uint16_t g_hmiDev = 0;      // ... and the device it came from
 
 static bool g_hmiHeard = false;    // any FBlock CA message from the HMI: the subscription works
 
+// The HMI's lists name our source "Online Entertainment" (its row for audio source f3, which CarPlay plays as; the
+// cluster and the HUD show these lists). With a CarPlay session such a list is sent again from us, renamed, right after
+// the HMI's own (step). Under g_mx.
+static const char* const kHmiName = "Online Entertainment";
+static const char* const kOurName = "Apple CarPlay";
+static struct {
+    uint8_t hmiId;                             // the HMI's list id
+    std::vector<uint8_t> content, pos, info;   // its three messages, content already renamed
+    bool send;                                 // all three there, not yet sent
+} g_ren;
+static int g_hmiLogged = 0;
+
+// one of the HMI's three list messages (g_mx held): keep those of a list that names our source
+static void renameTake(const nbt::most::View& m) {
+    if (m.fkt == kombi::kContent) {
+        std::string texts;
+        std::vector<uint8_t> out;
+        const bool ours = kombi::renamed(m.data, m.len, 0, kHmiName, kOurName, out, &texts);
+        if (!texts.empty() && g_hmiLogged < 60) {   // what the HMI calls things, for a car log
+            ++g_hmiLogged;
+            printf("[Cluster] the HMI's list: %s\n", texts.c_str());
+        }
+        g_ren.content.clear();
+        g_ren.pos.clear();
+        g_ren.info.clear();
+        g_ren.send = false;
+        if (ours && m.len > 5) { g_ren.content = out; g_ren.hmiId = m.data[5]; }   // [00 00 00][tag u16][id]
+        return;
+    }
+    if (g_ren.content.empty() || !m.len || m.data[0] != g_ren.hmiId) return;
+    std::vector<uint8_t>& to = m.fkt == kombi::kPosition ? g_ren.pos : g_ren.info;
+    to.assign(m.data, m.data + m.len);
+    g_ren.send = !g_ren.pos.empty() && !g_ren.info.empty();
+}
+
 void event(int ev, int arg) {
     pthread_mutex_lock(&g_mx);
     if (g_qn < 32) { g_q[g_qn].ev = ev; g_q[g_qn].arg = arg; ++g_qn; }
@@ -34,6 +69,7 @@ void onKombi(const nbt::most::View& m, void*) {
     pthread_mutex_lock(&g_mx);
     g_hmiHeard = true;
     g_hmiDev = m.src;
+    if (m.fkt == kombi::kContent || m.fkt == kombi::kPosition || m.fkt == kombi::kInfo) renameTake(m);
     pthread_mutex_unlock(&g_mx);
     if (m.fkt != kombi::kInfo && m.fkt != kombi::kContent) return;
     pthread_mutex_lock(&g_mx);
@@ -381,6 +417,24 @@ static void subscribe(nbt::most::Client& most, bool set) {
     printf("[Cluster] notification %s for the HMI's cluster lists (FBlock CA)\n", set ? "set" : "cleared");
 }
 
+// the HMI's list that names our source, again from us with our name (a new list id, set in all three)
+static void renameSend(nbt::most::Client& most) {
+    std::vector<uint8_t> content, pos, info;
+    pthread_mutex_lock(&g_mx);
+    const bool due = g_ren.send && nowMs() - g_hmiMs >= kHmiAfterMs && nowMs() - g_hmiMs < 1000;   // never a stale one
+    if (due) { content = g_ren.content; pos = g_ren.pos; info = g_ren.info; g_ren.send = false; }
+    pthread_mutex_unlock(&g_mx);
+    if (!due || !sessionRunning() || !carPlaySession()) return;
+    const uint8_t id = newId();
+    std::vector<uint8_t> out;
+    kombi::renamed(&content[0], content.size(), id, kHmiName, kOurName, out);   // the new id (nothing left to rename)
+    pos[0] = info[0] = id;
+    send(most, kombi::kContent, out, 1);
+    send(most, kombi::kPosition, pos, 0);
+    send(most, kombi::kInfo, info, 0);
+    printf("[Cluster] the HMI's list again with \"%s\", list %02X\n", kOurName, id);
+}
+
 void step(nbt::most::Client& most) {
     if (most.state() != nbt::most::kUp) { g_subscribeAt = 0; g_subscribeTries = 0; return; }
     Event q[32];
@@ -416,7 +470,7 @@ void step(nbt::most::Client& most) {
         else if (q[i].ev == kLong) onLong(most);
         else if (q[i].ev == kPhone && phoneMode) onPhone(most);
     }
-    if (g_cur.kind == kNone) return;
+    if (g_cur.kind == kNone) { renameSend(most); return; }   // with a list of ours up, ours goes over the HMI's
     if (!sessionRunning()) { close(most, "no session"); return; }
     if ((g_cur.kind == kRing && g_call.st != 2) || (g_cur.kind == kDial && !(g_call.st == 1 || g_call.st == 3))) {
         close(most, "call state");
