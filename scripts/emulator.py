@@ -39,9 +39,9 @@ The emulator plays the car's parts our programs talk to (user 2026-12-06: emulat
     and nbt_knob both get them; the viewer's actions also take "press:back" / "release:back" (a held key);
   - a CarPlay session: /fs/ram3/nbt-aa-state as native_service writes it when a phone is connected (EMULATED_PHONE),
     every 2 s as native_service does (the plugin takes the file only while it is fresh);
-  - the session's stages: /fs/ram3/nbt-aa-step as native_service, nbt_carplay and oneplus_native write it while the
+  - the session's stages: /fs/ram3/nbt-aa-step as native_service and nbt_carplay write it while the
     session is set up (EMULATED_STEPS, one every STEP_PACE seconds from 36 s after the HMI start, then "ready"), so the
-    page shows them before "Device connected"; NBT_EMULATOR_STEPS=carplay|wireless|android|all|none chooses the list
+    page shows them before "Device connected"; NBT_EMULATOR_STEPS=carplay|wireless|all|none chooses the list
     (default: the emulated phone's);
   - iDrive's own trace (HmiMain3D's OTF output, filtered by the emulator's libnbt_otf_quiet.so) unfiltered
     (libnbt_otf_platform_debug.so, also in its image), copied into serial_com1.log again 260 s after the HMI start.
@@ -63,7 +63,7 @@ Emulator 2026-12-06: nbt_knob's start at boot brings the page up about 1 s after
 get to the main menu.
 
 Standalone, with the plugin files already in installer/payload (plugin/ and slot/):
-  python scripts/emulator.py <emulator folder> [--phone carplay|android|none] [--no-overlay]
+  python scripts/emulator.py <emulator folder> [--phone carplay|none] [--no-overlay]
 (--phone: the session it plays, CarPlay by default; none = native_service running without a phone)
 """
 import importlib.util
@@ -111,9 +111,9 @@ GUEST = {"nbt_hmi_start": ("scripts/emulator/hmi_start.c", "/boot/aa/nbt_hmi_sta
          "nbt_notice": ("scripts/emulator/notice_emu.c", "/boot/aa/nbt_notice",
                         ["-I" + str(ROOT / "src/android_auto/decoder")])}
 KNOB = "/boot/aa/nbt_knob"
-EMULATED_PHONE = "carplay"                # the session nbt-aa-state says runs: carplay, android or none
-# the session's stages as the programs write them (src/android_auto/nbt_native_service.c, src/carplay/*.c,
-# src/android_auto/aa_video_capture.cpp, patches/nbt-aad-session-steps.patch), in their order; "ready" last
+EMULATED_PHONE = "carplay"                # the session nbt-aa-state says runs: carplay or none
+# the session's stages as the programs write them (src/android_auto/nbt_native_service.c, src/carplay/*.c),
+# in their order; "ready" last
 EMULATED_STEPS = {
     "carplay": ["iPhone found: starting the picture decoder", "CarPlay: starting",
                 "CarPlay: waiting for the iPhone on USB", "CarPlay: switching the iPhone to CarPlay mode",
@@ -126,11 +126,7 @@ EMULATED_STEPS = {
                  "Wireless: waiting for the iPhone over Bluetooth", "Wireless: iPhone on Bluetooth",
                  "CarPlay: iAP2 link", "CarPlay: identification and authentication",
                  "Wireless: iPhone joining the Wi-Fi", "CarPlay: iPhone connected", "CarPlay: AirPlay pairing",
-                 "CarPlay: setting up the screen", "CarPlay: waiting for the picture", "ready"],
-    "android": ["Android phone found: switching to Android Auto", "Android Auto: starting the picture decoder",
-                "Android Auto: connecting", "Android Auto: version exchange", "Android Auto: TLS handshake",
-                "Android Auto: service discovery", "Android Auto: opening the channels",
-                "Android Auto: waiting for the picture", "ready"]}
+                 "CarPlay: setting up the screen", "CarPlay: waiting for the picture", "ready"]}
 STEP_PACE = 2                             # seconds per stage
 STEPS_FILE = "/boot/aa/emulated-steps.txt"
 
@@ -140,7 +136,7 @@ def emulated_steps():
     which = os.environ.get("NBT_EMULATOR_STEPS", "").strip() or ("none" if EMULATED_PHONE == "none" else
                                                                  EMULATED_PHONE)
     if which == "all":
-        return EMULATED_STEPS["carplay"] + EMULATED_STEPS["wireless"] + EMULATED_STEPS["android"]
+        return EMULATED_STEPS["carplay"] + EMULATED_STEPS["wireless"]
     return EMULATED_STEPS.get(which, [])
 HMI_TRACE = (b"/boot/lib/libnbt_otf_quiet.so", b"/boot/lib/libnbt_otf_platform_debug.so")   # preload swapped
 DSI_LIB = "/boot/lib/libsys_dsi_colibry.so.3"   # the emulator's DSI library (the car's is in /opt/sys/lib)
@@ -168,7 +164,7 @@ def install_commands(services=False, guest=(), version="emulator build", overlay
         # 12 (-p1=12) and keeps the CPU busy, so at the default 10 a program got no CPU after its first 0.2 s
         # (emulator 2026-12-06)
         # native_service rewrites it every 2 s while it runs; the plugin takes an older one (8 s) as "service down"
-        # and then ignores show requests ("Android Auto not running", emulator 2026-12-06): rewritten as often here,
+        # and then ignores show requests ("CarPlay not running", emulator 2026-12-06): rewritten as often here,
         # at priority 13 too (at 10 the loop stopped once HmiMain3D was busy, emulator 2026-12-06). The shells that
         # wait to start them too: at 10 they woke only after about 94 s (emulator 2026-12-07)
         state = ("/boot/bin/on -p 13 /boot/bin/sh -c 'while :; do { %s} > /fs/ram3/nbt-aa-state.tmp; "
@@ -361,7 +357,7 @@ def build_overlay(emulator, folder):
 
 def build_knob(folder):
     """nbt_knob for the car's QNX (the project's toolchain, as scripts/build_qnx.py builds it, with the MOST client
-    nbt_key and nbt_hwvideo use); returns its path."""
+    nbt_key uses); returns its path."""
     sys.path.insert(0, str(ROOT / "scripts"))
     import build_qnx
     build_qnx.use_toolchain()
@@ -484,7 +480,7 @@ def start(emulator, image, renderer=None):
           % (runner / "runs" / "run-*" / "serial_com1.log"))
 
 
-PHONES = ("carplay", "android", "none")
+PHONES = ("carplay", "none")
 
 
 def deploy(emulator, payload, folder, phone=None, overlay=True):
@@ -538,6 +534,6 @@ if __name__ == "__main__":
         phone = arguments[2]   # the session the emulator plays (none: no phone connected)
         del arguments[1:]
     if len(arguments) != 1:
-        raise SystemExit("usage: python scripts/emulator.py <emulator folder> [--phone carplay|android|none] "
+        raise SystemExit("usage: python scripts/emulator.py <emulator folder> [--phone carplay|none] "
                          "[--no-overlay]")
     deploy(arguments[0], ROOT / "installer/payload", ROOT / "local/emulator", phone, "--no-overlay" not in sys.argv)

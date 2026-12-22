@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NBT Android Auto installer.
+"""NBT CarPlay installer.
 
-Writes the Android Auto package (service + iDrive's "CarPlay / Android Auto" page, opened by holding BACK) to a BMW NBT head unit over
+Writes the CarPlay package (service + iDrive's "CarPlay" page, opened by holding BACK) to a BMW NBT head unit over
 SSH. The user only enters the head unit's IP address and the root password; nothing is stored on the computer.
 
 What it changes on the head unit (and nothing else):
-  /var/opt/hmi/data/rw/NbtAndroidAutoRT/        settings, vid.dpi, logs/, snapshots/, the slot file, and the
+  /var/opt/hmi/data/rw/NbtAndroidAutoRT/        settings, logs/, snapshots/, the slot file, and the
                                                 two slots slot-a/ and slot-b/: each a complete version (the real
-                                                plugin, its XML and texts, boot.sh, the programs, the certificates)
+                                                plugin, its XML and texts, boot.sh, the programs)
   /var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/  the loader libNbtAndroidAuto.so and the manifest: iDrive loads the
                                                 loader, which loads the plugin of a slot (src/idrive/aa_loader.c)
 Slots (user 2026-12-06): an install goes into one slot, by default the one not running, so the running version stays
@@ -48,7 +48,7 @@ try:
 except ImportError:  # shown nicely by the GUI / CLI below
     paramiko = None
 
-APP_NAME = 'NBT Android Auto Installer'
+APP_NAME = 'NBT CarPlay Installer'
 DEFAULT_HOST = '169.254.199.99'
 RT_DIR = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 PLUGIN_DIR = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
@@ -237,12 +237,12 @@ T = {
     'reboot': ('Head Unit neu starten', 'Reboot head unit'),
     'intro': ('Laptop per Ethernet (ENET) mit dem Auto verbinden, Zuendung an, IP und root-Passwort eingeben.',
               'Connect the laptop to the car via Ethernet (ENET), ignition on, enter IP and root password.'),
-    'confirm_uninstall': ('Android Auto wirklich vom NBT entfernen?', 'Really remove Android Auto from the NBT?'),
+    'confirm_uninstall': ('CarPlay wirklich vom NBT entfernen?', 'Really remove CarPlay from the NBT?'),
     'confirm_reboot': ('Head Unit wirklich neu starten?', 'Really reboot the head unit?'),
     'done_install': ('Fertig. Jetzt das iDrive neu starten (Knopf "Head Unit neu starten" oder Ein/Aus-Knopf ca. 30 s '
-                     'halten). Danach: BACK gedrueckt halten oeffnet CarPlay / Android Auto.',
+                     'halten). Danach: BACK gedrueckt halten oeffnet CarPlay.',
                      'Done. Now restart iDrive (the "Reboot head unit" button, or hold the power button for about '
-                     '30 s). Then: hold BACK to open CarPlay / Android Auto.'),
+                     '30 s). Then: hold BACK to open CarPlay.'),
     'done_uninstall': ('Entfernt. Nach dem naechsten iDrive-Neustart ist alles weg.',
                        'Removed. Everything is gone after the next iDrive restart.'),
     'busy': ('Bitte warten ...', 'Please wait ...'),
@@ -437,7 +437,6 @@ def preflight(nbt, log, root):
         raise InstallError('This is not a QNX head unit (uname: %s).' % ' '.join(info))
     checks = [
         ("test -d '%s/var/opt/hmi/data/rw'" % root, 'HMI data directory /var/opt/hmi/data/rw', True),
-        ("test -x '%s/opt/mm/bin/NmeCmdLine'" % root, 'Cinemo NmeCmdLine (video decoder)', True),
         ("test -f '%s/opt/mm/lib/cinemo/cinemo_classes.xml'" % root, 'Cinemo configuration', True),
         ("test -f '%s/opt/sys/lib/libsys_dsi_colibry.so.3'" % root, 'DSI library (iDrive controller)', False),
         ("test -e '%s/dev/DisplayManager:0'" % root, 'DisplayManager', False),
@@ -564,8 +563,6 @@ def install(nbt, log, root='', force=False, slot=None):
     # the running slot: this install and the reboot after it are no crash (as nbt_reset does before its reset)
     if not root:
         nbt.run("rm -f '%s/%s'" % (SLOT_LINK, SLOT_MARK), check=False)
-    dpi = root + RT_DIR + '/vid.dpi'
-    nbt.run("test -f '%s' || echo 100 > '%s'" % (dpi, dpi))
     nbt.run("rm -f '%s/disabled'" % (root + RT_DIR))
     # the car's gateway address, stored until 2026-12-07 for nbt_reset: it now talks to the head unit's own diagnostic
     # server (src/idrive/reboot/hsfz.h)
@@ -582,7 +579,7 @@ def uninstall(nbt, log, root=''):
         raise InstallError('HMI data directory not found.')
     nbt.run("test -d '%s' && touch '%s/disabled'" % (root + RT_DIR, root + RT_DIR), check=False)
     if not root:
-        log('  stopping the Android Auto service')
+        log('  stopping the CarPlay service')
         nbt.run('slay -f -Q -s TERM native_service', check=False)
         nbt.run('slay -f -Q -s TERM nbt_cluster', check=False)     # hides its cluster graphics on exit
         time.sleep(3)

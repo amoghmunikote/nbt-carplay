@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- "CarPlay / Android Auto": applicationType "CarSharing" (user 2026-12-06: no menu entry anywhere, and ConnectedDrive
+<!-- "CarPlay": applicationType "CarSharing" (user 2026-12-06: no menu entry anywhere, and ConnectedDrive
      left alone; the page is opened by a long BACK and "Open when connected"). Application 16 in
      HmiMain3D's hmigen_generationrules.pbg, whose main-menu row only exists with car sharing coded, so no row of iDrive's
      leads to our page. Earlier the same day "TerminalUI" (application 7, as OnlineServices, the ConnectedDrive menu,
@@ -15,7 +15,7 @@
      2026-12-06: no focus events any more) (user 2026-12-04: the menu page 10 and the status page 14 are gone; Connect
      automatically and Listen to ... are on page 40, reached with OPTION). -->
 <pluginApps>
-  <pluginApp applicationType="CarSharing" applicationWeight="200" text="CarPlay / Android Auto">
+  <pluginApp applicationType="CarSharing" applicationWeight="200" text="CarPlay">
     <entryButton id="1" action="2" model="3"/>
     <actions>
       <hmiAction id="2" target="13"/>
@@ -45,7 +45,7 @@
       <raAction id="1018"/>
       <raAction id="1019"/>
       <!-- "Prefer rounded corners" (Advanced, 2026-12-03): off by default (square corners), flag carplay.rounded, read
-           by nbt_carplay at each connection (CarPlay only: Android Auto has no such request here) -->
+           by nbt_carplay at each connection -->
       <raAction id="736"/>
       <!-- "Maintain Bluetooth" (Advanced, 2026-12-03): off by default (user 2026-12-03), flag maintain-bt-on when ticked,
            read by boot.sh at the next boot (unticked: the CarPlay-only call mode, no natp shim) -->
@@ -57,13 +57,13 @@
            flag favourites-first, read by nbt_knob at each press (Maintain Bluetooth off: the steering wheel's PHONE key
            shows the iPhone's favourites first in the cluster, else its recent calls) -->
       <raAction id="739"/>
-      <!-- "NAV to CarPlay / Android Auto" (Advanced, 2026-12-03): off by default, flag nav-to-phone, read by nbt_knob at
+      <!-- "NAV to CarPlay" (Advanced, 2026-12-03): off by default, flag nav-to-phone, read by nbt_knob at
            each NAV press (the picture to the front, the phone's navigation opened); its text by the phone (model 760) -->
       <raAction id="740"/>
       <!-- "BMW to favourite 8" (Advanced, 2026-12-03): off by default, flag bmw-to-fav8, read by nbt_knob at each press
-           of the car's icon in CarPlay / Android Auto (favourite button 8 instead of MENU) -->
+           of the car's icon in CarPlay (favourite button 8 instead of MENU) -->
       <raAction id="741"/>
-      <!-- "Redirect these buttons to CarPlay / Android Auto" (Advanced, 2026-12-06): its row opens page 50 with MEDIA
+      <!-- "Redirect these buttons to CarPlay" (Advanced, 2026-12-06): its row opens page 50 with MEDIA
            (996, flag media-to-phone), TEL (738, tel-to-carplay) and NAV (740, nav-to-phone); nbt_knob at each press -->
       <hmiAction id="992" target="50"/>
       <raAction id="996"/>
@@ -71,7 +71,7 @@
            nbt_knob at each session start (the phone plays when the car's source is already its own) -->
       <raAction id="903"/>
       <!-- "Resume playback when coming back" (Settings, user 2026-12-08): on by default, flag resume-back-off when
-           unticked, used by nbt_knob when returning to CarPlay / Android Auto if it was playing when we left it -->
+           unticked, used by nbt_knob when returning to CarPlay if it was playing when we left it -->
       <raAction id="1108"/>
       <!-- "Hold voice button for Siri / Google Assistant" (Advanced, 2026-12-06): on by default, flag voice-off when
            unticked, used by nbt_knob at each long press; its text by the phone (model 908) -->
@@ -91,10 +91,6 @@
            when ticked, read live by aa_media_out and cp_audio (unticked: navigation prompts mix over CarPlay / Android
            Auto music and duck it to 25%; ticked: prompts always route over b8, muting music too) -->
       <raAction id="1115"/>
-      <!-- "Android Auto DPI" (Advanced, user 2026-12-08): a gauge as Audio gain's; the plugin writes
-           interface-dpi in the package (none for boot.sh's DPI) and the row's text, and during an Android Auto session
-           has native_service connect the phone again -->
-      <raAction id="1105"/>
       <hmiAction id="962" target="48"/>
       <raAction id="968"/>
       <raAction id="969"/>
@@ -144,7 +140,7 @@
       <textIdModel id="754" textId="53" preinst="false"/>
       <textIdModel id="755" textId="54" preinst="false"/>
       <textIdModel id="756" textId="55" preinst="false"/>
-      <!-- "Listen to audio" / "Listen to CarPlay" / "Listen to Android Auto": by the phone's kind (plugin) -->
+      <!-- "Listen to CarPlay" / "Listen to Apple CarPlay": by whether an iPhone is connected (plugin) -->
       <textIdModel id="757" textId="59" preinst="false"/>
       <!-- the full-screen page's status line: the status texts with leading spaces (ids 70.., make_aa_entry_resources.py
            HOLD_STATUS; user 2026-12-04: iDrive covers the line's start there) -->
@@ -156,7 +152,7 @@
       <!-- and under those (user 2026-12-06): "Hold BACK to go to" / "previous screen in iDrive.", padded alike -->
       <textIdModel id="988" textId="109" preinst="false"/>
       <textIdModel id="990" textId="110" preinst="false"/>
-      <!-- the page titles: "CarPlay / Android Auto" / "Apple CarPlay" / "Android Auto" by the phone (plugin). Not the entry
+      <!-- the page titles: "CarPlay" / "Apple CarPlay" by whether an iPhone is connected (plugin). Not the entry
            button's model 3, which stays as it is: start at boot broke with model 3 changed at run time (car 2026-11-28) -->
       <textIdModel id="759" textId="1" preinst="false"/>
       <!-- OPTION panel: "Settings" (text 50) -->
@@ -187,9 +183,6 @@
            TerminalUIApp's raGaugeModels -->
       <textIdModel id="932" textId="183" preinst="false"/>
       <raGaugeModel id="933" increment="3" max="24" min="-24" value="0"/>
-      <!-- "Android Auto DPI": the gauge's text ("Android Auto DPI: 150", texts 164 .. 174, plugin) and its value -->
-      <textIdModel id="1106" textId="169" preinst="false"/>
-      <raGaugeModel id="1107" increment="10" max="200" min="100" value="150"/>
       <textIdModel id="963" textId="93" preinst="false"/>
       <textIdModel id="964" textId="107" preinst="false"/>
       <textIdModel id="976" textId="96" preinst="false"/>
@@ -265,12 +258,12 @@
            selectable, so controller turns / pushes / tilts do nothing in iDrive (nbt_knob's guards keep iDrive's focus
            here). actionEvent 785 leads here. -->
       <!-- only the attributes the stock state has (action, id): an unknown one might make iDrive reject the file -->
-      <!-- textModel 759: the title of iDrive's option panel (CarPlay / Android Auto; without it the panel said "CD/DVD") -->
+      <!-- textModel 759: the title of iDrive's option panel (CarPlay; without it the panel said "CD/DVD") -->
       <terminalUI action="726" id="13" textModel="759">
         <components>
           <label id="41" model="761" text="                              Connect phone via USB"/>
           <!-- the session's stage (user 2026-12-07, English only, free text): in place of label 41 on two lines while a
-               session is being set up (native_service, nbt_carplay, oneplus_native write /fs/ram3/nbt-aa-step); the
+               session is being set up (native_service and nbt_carplay write /fs/ram3/nbt-aa-step); the
                second line stays empty otherwise (plugin) -->
           <label id="1084" model="1086" text=""><properties><property id="3" value="false"/></properties></label>
           <label id="1085" model="1087" text=""/>
@@ -279,7 +272,7 @@
           <label id="987" model="988" text="                              Hold BACK to go to"/>
           <label id="989" model="990" text="                              previous screen in iDrive."/>
         </components>
-        <!-- OPTION in Android Auto / CarPlay (user 2026-11-28): iDrive's option panel of this state (as hmiStates'
+        <!-- OPTION in CarPlay (user 2026-11-28): iDrive's option panel of this state (as hmiStates'
              optionComponents in BMW's RHMI layouts), only Settings: page 40, BACK there goes back to this page -->
         <optionComponents>
           <button id="829" action="704" model="758" text="Settings"/>
@@ -292,11 +285,11 @@
           <checkbox id="827" action="702" model="790" text="Connect automatically when a device is plugged in"/>
           <!-- its text by the phone (model 757: "Listen to CarPlay" / "Listen to Android Auto"; user 2026-12-06: the only
                setting whose text follows the phone, as it changes while the driver uses the system) -->
-          <checkbox id="828" action="703" model="791" textModel="757" text="Listen to CarPlay / Android Auto"/>
-          <!-- user 2026-12-08: resume playback when returning to CarPlay / Android Auto if it was playing when left -->
+          <checkbox id="828" action="703" model="791" textModel="757" text="Listen to CarPlay"/>
+          <!-- user 2026-12-08: resume playback when returning to CarPlay if it was playing when left -->
           <checkbox id="1110" action="1108" model="1109" text="Resume playback when coming back"/>
           <!-- also without a session (2026-12-06): with no menu entry, this is the way in -->
-          <checkbox id="822" action="712" model="793" text="Hold BACK button to open CarPlay / Android Auto"/>
+          <checkbox id="822" action="712" model="793" text="Hold BACK button to open CarPlay"/>
           <checkbox id="823" action="713" model="794" text="Display Trip / Vehicle overlay"/>
           <button id="825" action="715" model="752" text="Advanced"/>
           <!-- page 52 (user 2026-12-06) -->
@@ -306,7 +299,7 @@
       <hmiState id="42" parentId="40" textModel="752" text="Advanced">
         <components>
           <!-- user 2026-12-06: the rows that open a page first (Logging the last of them, user 2026-12-07), then the
-               checkboxes, Android Auto DPI and Reboot last (user 2026-12-08; the first selectable row gets the focus
+               checkboxes and Reboot last (user 2026-12-08; the first selectable row gets the focus
                when the page opens, and the plugin XML has no attribute for another one) -->
           <!-- grey, as page 44's question: the label disabled (RHMI property 1 = enabled) and not selectable (2) -->
           <label id="900" model="901" text="Options marked * apply after a reboot (last entry)"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
@@ -323,36 +316,32 @@
           <button id="1118" action="1119" model="1120" text="Audio source *: F3 (Online Entertainment)"/>
           <!-- the controller's MEDIA / TEL / NAV open the phone's own app (page 50; TEL and NAV were rows here until
                2026-12-06); its text says which (plugin: texts 113..120) -->
-          <button id="991" action="992" model="993" text="Forward to CarPlay / Android Auto: None"/>
+          <button id="991" action="992" model="993" text="Forward to CarPlay: None"/>
           <!-- user 2026-12-07: Logging, the last row before the checkboxes -->
           <!-- Logging (user 2026-12-07): opens page 56, persistent logging -->
           <button id="1088" action="1089" model="1090" text="Logging"/>
           <checkbox id="902" action="903" model="904" text="Resume playback when connected"/>
-          <checkbox id="905" action="906" model="907" text="Hold voice button for Siri / Android assistant"/>
-          <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay / Android Auto"/>
+          <checkbox id="905" action="906" model="907" text="Hold voice button for Siri"/>
+          <checkbox id="834" action="724" model="799" text="Show volume changes in CarPlay"/>
           <checkbox id="1117" action="1115" model="1116" text="Always mute audio when announcing navigation"/>
           <checkbox id="824" action="714" model="795" text="Use large Trip / Vehicle overlay"/>
-          <checkbox id="821" action="711" model="792" text="Use entire display width for CarPlay / Android Auto *"/>
+          <checkbox id="821" action="711" model="792" text="Use entire display width for CarPlay *"/>
           <checkbox id="831" action="721" model="796" text="Decode picture from device in software *"/>
           <checkbox id="832" action="722" model="797" text="Limit display rate to 30 FPS *"/>
           <checkbox id="833" action="723" model="798" text="Show frame rate overlay"/>
-          <!-- CarPlay's rounded corners (Android Auto has no such request: its text names both all the same, user
-               2026-12-06); unticked square ones, from the next connection on -->
-          <checkbox id="838" action="736" model="788" text="Prefer rounded corners in CarPlay / Android Auto"/>
+          <!-- CarPlay's rounded corners; unticked square ones, from the next connection on -->
+          <checkbox id="838" action="736" model="788" text="Prefer rounded corners in CarPlay"/>
           <!-- unticked (the default): CarPlay calls through the car's own ring / call connections without Bluetooth (after a reboot) -->
           <checkbox id="839" action="737" model="780" text="Always keep telephone connected via Bluetooth *"/>
           <!-- Maintain Bluetooth unticked only (greyed out while it is ticked, plugin): the steering wheel's PHONE key
                shows the iPhone's favourites first in the cluster -->
           <checkbox id="845" action="739" model="782" text="Steering wheel button shows Favourites first"/>
-          <!-- the car's icon in CarPlay / Android Auto: favourite button 8 instead of MENU -->
-          <checkbox id="847" action="741" model="784" text="BMW app in CarPlay / Android Auto opens button 8"/>
+          <!-- the car's icon in CarPlay: favourite button 8 instead of MENU -->
+          <checkbox id="847" action="741" model="784" text="BMW app in CarPlay opens button 8"/>
           <!-- when a session ends, the audio source it started on comes back (nbt_knob) -->
           <checkbox id="836" action="733" model="786" text="Restore audio source when disconnected"/>
           <!-- the picture stays hidden (nbt_decoder), to watch what iDrive does on our pages -->
-          <checkbox id="835" action="725" model="789" text="Hide CarPlay / Android Auto picture (debug)"/>
-          <!-- a gauge (user 2026-12-08): Android Auto's DPI, 100 .. 200 in 10 DPI steps, 150 (the default) at the centre;
-               its text by the value (plugin); right above Reset and Reboot (user 2026-12-08) -->
-          <gauge action="1105" id="1104" model="1107" textModel="1106"/>
+          <checkbox id="835" action="725" model="789" text="Hide CarPlay picture (debug)"/>
           <button id="826" action="716" model="753" text="Reset"/>
           <button id="86" action="80" model="82" text="Reboot"/>
         </components>
@@ -399,7 +388,7 @@
       <hmiState id="57" parentId="42" textModel="1121" text="Audio source">
         <components>
           <!-- the question of Advanced's row again, grey (user 2026-12-06) -->
-          <label id="1123" model="1122" text="Play CarPlay / Android Auto sound as source"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1123" model="1122" text="Play CarPlay sound as source"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <radiobutton id="1124" action="1126" model="1128" text="F3 (Online Entertainment)"/>
           <radiobutton id="1125" action="1127" model="1129" text="F6 (as in 2026.12.04)"/>
         </components>
@@ -409,7 +398,7 @@
         <components>
           <!-- the question of Advanced's row again, grey (user 2026-12-06) -->
           <label id="1009" model="1010" text="When connected, forward these buttons"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="1023" model="1024" text="to CarPlay / Android Auto:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1023" model="1024" text="to CarPlay:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <checkbox id="995" action="996" model="997" text="MEDIA opens current music app"/>
           <checkbox id="840" action="738" model="781" text="TEL opens Phone app when no telephone in iDrive"/>
           <checkbox id="846" action="740" model="783" text="NAV opens current navigation app"/>
@@ -427,9 +416,9 @@
            page's focus); one button for the slot not in use, greyed out while that slot is empty -->
       <hmiState id="52" parentId="40" textModel="1027" text="About">
         <components>
-          <label id="1028" model="1029" text="NBT AACP, CarPlay and Android Auto for BMW NBT"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1028" model="1029" text="NBT AACP, CarPlay for BMW NBT"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1030" model="1031" text="&#169; 2026 Valentin Radu. All rights reserved."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="1032" model="1033" text="https://github.com/valinet/nbt-android-auto"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1032" model="1033" text="https://github.com/valinet/nbt-aacp"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1034" model="1035" text="This is free software, non-commercial use only."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1040" model="1041" text="Slot A (in use):"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="1042" model="1043" text="Slot B:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>

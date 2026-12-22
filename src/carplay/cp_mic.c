@@ -5,7 +5,7 @@
  * The iPhone gives its microphone port in the main audio stream's SETUP and takes RTP packets as the audio it sends:
  * 12-byte header (the payload type mic_start is given: 100, cp_airplay.c), big-endian LPCM sealed with ChaCha20-Poly1305 (key "DataStream-Input-Encryption-
  * Key", AAD = header bytes 4..11, nonce = 4 zero bytes + a 64-bit little-endian counter, which follows the tag).
- * Captured as Android Auto's aa_mic does: A2I endpoint /output_multich_0, 22050 Hz, 4 channels (the plain NBT's
+ * Captured from the A2I endpoint /output_multich_0, 22050 Hz, 4 channels (the plain NBT's
  * microphone bus); channels 0 and 1 averaged, resampled to the iPhone's rate, amplified (NBT_MIC_GAIN, default 4).
  * Wireless: the iPhone asks for Opus (mono, 16 / 24 / 48 kHz): each packet is one 20 ms Opus frame (cp_codec.c).
  * /fs/ram3/nbt-aa-mic exists while it runs (nbt_knob: the car's own source is muted meanwhile).

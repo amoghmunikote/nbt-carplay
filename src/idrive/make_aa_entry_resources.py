@@ -15,7 +15,7 @@ for name in ('NbtAndroidAuto.xml', 'NbtAndroidAuto.manifest'):
     shutil.copyfile(source / name, output / name)
 # keep every line short: the page shows about 25 characters per line (car 2026-11-08)
 GERMAN = {
-    1: 'CarPlay / Android Auto',
+    1: 'CarPlay',
     2: 'Telefon per USB verbinden',
     3: 'Kein Telefon verbunden',
     4: 'Wird gestartet ...',
@@ -69,10 +69,8 @@ GERMAN = {
     55: 'Nein',
     56: 'Neustart',
     57: 'Apple CarPlay',
-    58: 'Android Auto',
-    59: 'CarPlay / Android Auto hoeren',
+    59: 'CarPlay hoeren',
     60: 'Apple CarPlay hoeren',
-    61: 'Android Auto hoeren',
     62: 'Einstellungen',
     63: 'Einstellungen',
     67: 'OPTION druecken fuer',
@@ -91,7 +89,7 @@ GERMAN = {
     96: 'Farbschema: Automatisch',
     97: 'Farbschema: Tag',
     98: 'Farbschema: Nacht',
-    102: 'Sprachtaste halten fuer Siri / Android-Assistent',
+    102: 'Sprachtaste halten fuer Siri',
     105: 'Bei Verbindung oeffnen',
     107: 'Fahrerseite',
     108: 'Farbschema',
@@ -108,12 +106,12 @@ GERMAN = {
     192: 'Audioquelle *: F3 (Online Entertainment)',
     193: 'Audioquelle *: F6 (wie 2026.12.04)',
     194: 'Audioquelle',
-    195: 'CarPlay / Android Auto als Quelle abspielen',
+    195: 'CarPlay als Quelle abspielen',
     # About (Settings, user 2026-12-06)
     144: 'Info',
-    145: 'NBT AACP, CarPlay und Android Auto fuer BMW NBT',
+    145: 'NBT AACP, CarPlay fuer BMW NBT',
     146: '\u00a9 2026 Valentin Radu. Alle Rechte vorbehalten.',
-    147: 'https://github.com/valinet/nbt-android-auto',
+    147: 'https://github.com/valinet/nbt-aacp',
     148: 'Freie Software, nur nicht-kommerzielle Nutzung.',
     150: 'Neu starten und Slot A verwenden',
     151: 'Neu starten und Slot B verwenden',
@@ -124,7 +122,7 @@ GERMAN = {
     163: '* Gilt nach einem Neustart',
 }
 ENGLISH = {
-    1: 'CarPlay / Android Auto',
+    1: 'CarPlay',
     2: 'Connect phone via USB',
     3: 'No phone connected',
     4: 'Starting ...',
@@ -178,10 +176,8 @@ ENGLISH = {
     55: 'No',
     56: 'Reboot',
     57: 'Apple CarPlay',
-    58: 'Android Auto',
-    59: 'Listen to CarPlay / Android Auto',
+    59: 'Listen to CarPlay',
     60: 'Listen to Apple CarPlay',
-    61: 'Listen to Android Auto',
     62: 'Settings',
     63: 'Settings',
     67: 'Press OPTION for',
@@ -199,7 +195,7 @@ ENGLISH = {
     96: 'Color scheme: Automatic',
     97: 'Color scheme: Day',
     98: 'Color scheme: Night',
-    102: 'Hold voice button for Siri / Android assistant',
+    102: 'Hold voice button for Siri',
     105: 'Open when connected',
     107: 'Driver side',
     108: 'Color scheme',
@@ -213,12 +209,12 @@ ENGLISH = {
     192: 'Audio source *: F3 (Online Entertainment)',
     193: 'Audio source *: F6 (as in 2026.12.04)',
     194: 'Audio source',
-    195: 'Play CarPlay / Android Auto sound as source',
+    195: 'Play CarPlay sound as source',
     # About (Settings, user 2026-12-06; 145..148 the user's words, 2026-12-07)
     144: 'About',
-    145: 'NBT AACP, CarPlay and Android Auto for BMW NBT',
+    145: 'NBT AACP, CarPlay for BMW NBT',
     146: '\u00a9 2026 Valentin Radu. All rights reserved.',
-    147: 'https://github.com/valinet/nbt-android-auto',
+    147: 'https://github.com/valinet/nbt-aacp',
     148: 'This is free software, non-commercial use only.',
     150: 'Reboot and use slot A',
     151: 'Reboot and use slot B',
@@ -232,20 +228,14 @@ ENGLISH = {
 # 4 NAV (aa_entry_plugin.cpp kTxtRedirectFirst); its page's header on two grey lines, 121 and 122
 REDIRECT_FIRST = 113
 for texts, row, none, question in (
-        (ENGLISH, 'Forward to CarPlay / Android Auto: %s', 'None',
-         ('When connected, forward these buttons', 'to CarPlay / Android Auto:')),
-        (GERMAN, 'An CarPlay / Android Auto weiterleiten: %s', 'Keine',
-         ('Bei Verbindung diese Tasten an', 'CarPlay / Android Auto weiterleiten:'))):
+        (ENGLISH, 'Forward to CarPlay: %s', 'None',
+         ('When connected, forward these buttons', 'to CarPlay:')),
+        (GERMAN, 'An CarPlay weiterleiten: %s', 'Keine',
+         ('Bei Verbindung diese Tasten an', 'CarPlay weiterleiten:'))):
     for mask in range(8):
         keys = [name for bit, name in ((1, 'MEDIA'), (2, 'TEL'), (4, 'NAV')) if mask & bit]
         texts[REDIRECT_FIRST + mask] = row % (', '.join(keys) if keys else none)
     texts[121], texts[122] = question
-# "Android Auto DPI" (Advanced, user 2026-12-08): the gauge's text by its value, 100 .. 200 in 10 DPI steps
-# (aa_entry_plugin.cpp kDpi: DPI_FIRST + step)
-DPI_FIRST = 164
-for texts, row in ((ENGLISH, 'Android Auto DPI: %d'), (GERMAN, 'Android Auto DPI: %d')):
-    for i in range(11):
-        texts[DPI_FIRST + i] = row % (100 + 10 * i)
 # "Audio gain" (Advanced, user 2026-12-08): the gauge's text by its value, -24 .. +24 dB in 3 dB steps
 # (aa_entry_plugin.cpp kGain: GAIN_FIRST + step; 175 .. 191, 183 = 0 dB)
 GAIN_FIRST = 175

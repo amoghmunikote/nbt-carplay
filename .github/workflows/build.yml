@@ -5,7 +5,7 @@
 # commits since the previous release.
 #
 # Everything build_all.py needs in local/ comes from one encrypted archive, local.7z: the same files as on a PC
-# (QNX650/, qnxconfig/, hmi-libs/, pem/, password.txt). Two secrets (Settings > Secrets and variables > Actions >
+# (QNX650/, qnxconfig/, hmi-libs/, password.txt). Two secrets (Settings > Secrets and variables > Actions >
 # Secrets):
 #   VM_ARCHIVE_URL         where local.7z is downloaded from (the name is from when it held a VM disk)
 #   RES_7Z_PASSWORD        its password
@@ -99,7 +99,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v6
         with:
-          name: nbt-android-auto-${{ github.run_number }}-${{ steps.short.outputs.sha }}
+          name: nbt-carplay-${{ github.run_number }}-${{ steps.short.outputs.sha }}
           path: |
             build/qnx-build-*/programs/
             build/qnx-build-*/plugin-resources/
@@ -112,7 +112,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           # as "Without the app" in installer/README.md: script, requirements, README, payload/ (made by build_all.py)
-          name="NBT-AndroidAuto-Installer-$VERSION-python"
+          name="NBT-CarPlay-Installer-$VERSION-python"
           mkdir -p "release/$name"
           cp installer/nbt_aa_installer.py installer/requirements.txt installer/README.md "release/$name/"
           cp -r installer/payload "release/$name/payload"
@@ -125,7 +125,7 @@ jobs:
         run: |
           python -m pip install --quiet pyinstaller "paramiko>=3.4,<4"
           ./installer/build_windows.ps1 -Python (Get-Command python).Source
-          Move-Item installer/dist/NBT-AndroidAuto-Installer.exe "release/NBT-AndroidAuto-Installer-${{ steps.version.outputs.version }}.exe"
+          Move-Item installer/dist/NBT-CarPlay-Installer.exe "release/NBT-CarPlay-Installer-${{ steps.version.outputs.version }}.exe"
 
       - name: Release
         if: steps.version.outputs.version
@@ -147,7 +147,7 @@ jobs:
           {
             echo "Built from ${GITHUB_SHA::8} by run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
             echo
-            echo "Install on Windows: run \`NBT-AndroidAuto-Installer-$VERSION.exe\`. Elsewhere: unpack \`NBT-AndroidAuto-Installer-$VERSION-python.zip\`, then \`pip3 install \"paramiko>=3.4,<4\"\` and \`python3 nbt_aa_installer.py\` (see its README)."
+            echo "Install on Windows: run \`NBT-CarPlay-Installer-$VERSION.exe\`. Elsewhere: unpack \`NBT-CarPlay-Installer-$VERSION-python.zip\`, then \`pip3 install \"paramiko>=3.4,<4\"\` and \`python3 nbt_aa_installer.py\` (see its README)."
             echo
             echo "Changes${previous:+ since $previous}:"
             echo

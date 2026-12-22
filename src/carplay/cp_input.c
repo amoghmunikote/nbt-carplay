@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
- * nbt_knob writes one line per event into input.fifo, as for Android Auto: "R 65536 <delta>" (turn) and
+ * nbt_knob writes one line per event into input.fifo: "R 65536 <delta>" (turn) and
  * "K <Android key code> <1 down | 0 up>". Here they become HID reports over AirPlay's event connection:
  *   turn -> knob wheel (one report per step, then a rest report); NBT_KNOB_INVERT / --knob-invert turns it around
  *   tilt up / down / left / right (19-22) -> knob y -127 / +127, x -127 / +127 for TILT_MS, then rest (a nudge)
@@ -12,7 +12,7 @@
  *   ignores what still comes until the iPhone plays again (cp_audio.c), so it stops when pressed; next / previous
  *   likewise for the iPhone's audio lead
  *   voice (84, the long press of the steering wheel button) -> Siri
- *   phone button (79, HEADSETHOOK; Android Auto drops it) -> the telephony HID (then 0): hook switch while a call
+ *   phone button (79, HEADSETHOOK) -> the telephony HID (then 0): hook switch while a call
  *   rings or is held (answer / resume), drop while one is dialled or active (end); without a call nothing.
  *   Not while the car's own telephone has the call (nbt_knob: /fs/ram3/nbt-aa-call while its call connection is up):
  *   then iDrive answers / ends it over Bluetooth on the same button (car 2026-12-01: a call answered or made over
@@ -154,7 +154,7 @@ static void line(const char* l)
         if (value)
             airplay_siri();
         break;
-    case 65537:   /* MEDIA (nbt_knob, "Forward to CarPlay / Android Auto": MEDIA): CarPlay's Now Playing screen
+    case 65537:   /* MEDIA (nbt_knob, "Forward to CarPlay": MEDIA): CarPlay's Now Playing screen
                      * (nowplaying:, the current music / audio app; carplay.media-url replaces it). */
         if (value) {
             char url[96] = "nowplaying:", b[96];
@@ -169,7 +169,7 @@ static void line(const char* l)
             say("input: MEDIA: the iPhone asked for %s (carplay.media-url replaces it)", url);
         }
         break;
-    case 65538:   /* NAVIGATION (nbt_knob, "NAV to CarPlay / Android Auto"): the navigation app, requestUI maps: */
+    case 65538:   /* NAVIGATION (nbt_knob, "NAV to CarPlay"): the navigation app, requestUI maps: */
         if (value) {
             char url[96] = "maps:", b[96];
             const int k = file_read("/var/opt/hmi/data/rw/NbtAndroidAutoRT/carplay.nav-url", b, sizeof(b) - 1);

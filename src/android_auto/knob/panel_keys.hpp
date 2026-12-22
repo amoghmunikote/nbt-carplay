@@ -1,6 +1,6 @@
 // panel_keys.hpp - the radio panel's skip buttons (|<< >>|) for the phone's music.
 //
-// valinet/nbt-aacp discussions 40 / 48: with CarPlay or Android Auto playing, the radio panel's next / previous buttons
+// valinet/nbt-aacp discussions 40 / 48: with CarPlay playing, the radio panel's next / previous buttons
 // did nothing. Shadow-Ulli's logs (2026-12-13, NBT_3D1407, .38) show what they send: FBlock 15 instance 0C, fkt C07,
 // op Status, 1 byte: 02 on a press of next, 01 on a press of previous, 00 on the release (next x3 at 72.5-74.6 s, then
 // previous x3 at 81.8-84.1 s; every press 02/01 then 00). The volume knob next to them (C01) uses the same 02 / 01

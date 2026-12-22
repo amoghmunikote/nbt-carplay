@@ -2,7 +2,6 @@
 
 Started by scripts/build_all.py, which prepares the work folder:
   src/                 this repository's src/ folder
-  reference/           NBT-AAD milestone-7 src/ and include/ with our overlay and patches applied
   mbedtls-3.6.7/       Mbed TLS release with the legacy-UTCTime patch and the QNX config
   ffmpeg/, ffmpeg-config/, ffmpeg-asm/   FFmpeg for nbt_decoder (scripts/ffmpeg_qnx.py)
   lwip/, monocypher/, opus/, faad2/      sources for nbt_carplay (scripts/carplay_deps.py)

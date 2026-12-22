@@ -32,7 +32,7 @@
  *     window and the subpicture are changed by it and by the main thread, one at a time (g_ui). Only started when a
  *     new version is being checked as this program starts, and ends with the check; otherwise it and its lock do not
  *     exist and nothing of the notice runs
- * Window policy: shown while the Android Auto page is in front (no /fs/ram3/nbt-aa-hidden), the session runs
+ * Window policy: shown while the CarPlay page is in front (no /fs/ram3/nbt-aa-hidden), the session runs
  *   (/fs/ram3/nbt-aa-state says state=running and is at most 5 s old; a stop counts after 1.5 s) and pictures keep
  *   coming (decoder.stale). Hiding waits 400 ms (short page changes do not blink); the window is set again every 2 s.
  *   Nothing is shown before the session's first picture.
@@ -566,8 +566,8 @@ static void car_present(const struct picture* p, int repeat)
 
 
 /* ---- trip computer box (2026-11-23; shown per "Show info overlay" in iDrive) ----
- * User: instead of iDrive's split screen, a box over Android Auto at x 880, y 100, 380 x 136 with the trip computer (20 px from the right edge, icons before the values).
- * Car 2026-11-23, a stream of its own for the box: (1) in this process it took over Android Auto's window (only its
+ * User: instead of iDrive's split screen, a box over CarPlay at x 880, y 100, 380 x 136 with the trip computer (20 px from the right edge, icons before the values).
+ * Car 2026-11-23, a stream of its own for the box: (1) in this process it took over CarPlay's window (only its
  * top-left 280 x 100 was left, as the reference decoder's 64x64 stream created first was taken over by the real one);
  * (2) in a process of its own it never showed, with stream id -27 or 0 (slog: window 1052=VIDEO placed at 1000/120,
  * 280/100, visible, z 1, nothing on screen): a window shows the stream its owner accepts (kdAcceptClientStreamNV), and
@@ -612,7 +612,7 @@ static void car_present(const struct picture* p, int repeat)
 enum { PANEL_PAD_X = 12, PANEL_PAD_Y = 8 };
 enum { PANEL_LINE = PANEL_FONT_HEIGHT + 4 };   /* line pitch: 31 px at 22 px */
 enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_LINE + PANEL_FONT_HEIGHT, PANEL_BG = 24, PANEL_FG = 235, PANEL_RADIUS = 16 };
-/* small box (user 2026-11-23): "Widget size" in iDrive's Android Auto page, decoder.panelsize in RT_DIR (read when
+/* small box (user 2026-11-23): "Widget size" in iDrive's CarPlay page, decoder.panelsize in RT_DIR (read when
  * the session starts): "full" = the full box; none (the default) or "small" = a third narrower (256 px, the right edge where the full box's
  * is, so x 1003), two pages of a title and four lines ("Trip": start, duration, distance, average consumption, average
  * speed; "Vehicle", "Car" until 2026-12-03: range, tank, instantaneous consumption, temperatures, battery), as tall as the full box,
@@ -1441,7 +1441,7 @@ static void box_take(void)
 }
 
 /* ---- the volume popup (user 2026-11-27) ----
- * iDrive's own volume popup is behind Android Auto's / CarPlay's picture, so ours is drawn into it: the stock look
+ * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: the stock look
  * (photo of the car's screen, the user's, 2026-11-27: a dark translucent panel with a light top edge, a speaker, a
  * dark bar with a light outline and a cream fill with a bright end, below it the audio's name: "Entertainment"
  * (user 2026-11-27) where the photo had "Navigation"). 540 x 84, centred, its middle at 2/3 of the height. Sizes
@@ -1831,7 +1831,7 @@ static int side_of(const char* path)
     return !strncmp(b, "right", 5) ? 1 : !strncmp(b, "left", 4) ? 0 : -1;
 }
 
-/* once a second (settings_poll): the overlays' layout (g_lay) from the driving side, the phone (CarPlay / Android Auto)
+/* once a second (settings_poll): the overlays' layout (g_lay) from the driving side, the phone (CarPlay)
  * and "Alternative overlay position"; on a change, what is in the picture moves at once */
 static void layout_poll(void)
 {
@@ -1877,7 +1877,7 @@ static void layout_poll(void)
     if (fps_in)
         sub_put(fps_x(), fps_y(), FPS_W, FPS_H, g_fps_px);
     say("overlays: %s's navigation bar on the %s, %d px; trip box on the %s%s (box at %d,%d, volume at %d,%d, frame "
-        "rate at %d,%d)", carplay ? "CarPlay" : "Android Auto", right ? "right" : "left", g_lay.bar,
+        "rate at %d,%d)", carplay ? "CarPlay" : "no phone", right ? "right" : "left", g_lay.bar,
         left ? "left" : "right", left != right ? ", next to the bar" : "", g_sub.x, g_sub.y, vol_x(), vol_y(), fps_x(),
         fps_y());
 }

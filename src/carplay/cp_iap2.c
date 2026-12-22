@@ -776,12 +776,12 @@ static int np_text(const unsigned char* g, unsigned len, unsigned id, char* out,
     return 1;
 }
 
-/* The iPhone's route guidance for the instrument cluster: the same nav.state as oneplus_native writes for Android Auto
+/* The iPhone's route guidance for the instrument cluster: written as nav.state
  * (read by nbt_cluster). 5202 = one manoeuvre of the route (1 index, 3 type, 4 road after it, 10 other roads' angles,
  * 11 exit angle clockwise from straight on: 90 = right, -90 = left); 5201 = the state (1: 1 = guiding, 6 = proceed to
  * route), the distance to the next manoeuvre (10 metres, 11 text, 12 unit: 0 km, 1 mi, 2 m, 3 yd, 4 ft) and the coming
  * manoeuvres' indices (13). 5204 = one lane picture (1 index, 2 per lane: 1 status, 0 = not to take, 2 angles, 3 the
- * angle to drive); 5201 names which one to show (16 index, 18 showing). nav.state's roundabout angle is Android Auto's
+ * angle to drive); 5201 names which one to show (16 index, 18 showing). nav.state's roundabout angle is in Android's convention
  * (90 right, 180 straight on, 270 left), so 180 - the iPhone's. */
 #define NAV_STATE "/fs/ram3/nbt-aa-native/nav.state"
 static struct {
@@ -800,7 +800,7 @@ static char g_lanes[16][40];   /* per lane picture: "4h,1o,1o" as nbt_cluster re
  * 2026-11-25) */
 #define GUIDING (g_rg.state == 1 || g_rg.state == 6)
 
-/* iAP2 manoeuvre type -> Android Auto's (as nbt_cluster draws it) */
+/* iAP2 manoeuvre type -> nav.state's numbers (Android's, as nbt_cluster draws them) */
 static int nav_type(unsigned t)
 {
     switch (t) {

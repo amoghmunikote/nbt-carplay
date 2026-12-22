@@ -13,7 +13,7 @@
 void say(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void hexdump(const char* what, const void* b, unsigned n);
 
-/* The session's stage for the CarPlay / Android Auto page (2026-12-07): one line in /fs/ram3/nbt-aa-step (native_service
+/* The session's stage for the CarPlay page (2026-12-07): one line in /fs/ram3/nbt-aa-step (native_service
  * removes it when the session is over), "ready" once the first picture arrived (the page shows "Device connected").
  * Only forward: a step of a lower rank than the last one is not written (iAP2 runs again in the AirPlay tunnel).
  * The wired texts (2026-12-09) are worded for the driver and only name stages that last long enough to be read (car

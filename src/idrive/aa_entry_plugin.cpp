@@ -1,4 +1,4 @@
-// libNbtAndroidAutoMain.so - the "CarPlay / Android Auto" app (HMI plugin; its place in iDrive: the XML's
+// libNbtAndroidAutoMain.so - the "CarPlay" app (HMI plugin; its place in iDrive: the XML's
 // applicationType). Since 2026-12-06 (user) it is in a slot, NbtAndroidAutoRT/slot-a or slot-b, and loaded by the
 // loader libNbtAndroidAuto.so that iDrive loads (aa_loader.c: which slot, the "unproven" mark, the stick).
 //
@@ -10,7 +10,7 @@
 //     at least every 2 s) and "Press OPTION for ... Settings" under it. Its focus creates /fs/ram3/nbt-aa-request
 //     (native_service waits for it while "Connect automatically" is off: gate-on in the package).
 //   - OPTION there: iDrive's option panel with Settings (40), Advanced (42) and "Reset values" (44) behind it
-//   - brings Android Auto / CarPlay to the front: iDrive is moved to the inert hold state 13, where controller turns /
+//   - brings CarPlay to the front: iDrive is moved to the inert hold state 13, where controller turns /
 //     pushes / tilts do nothing in iDrive (nbt_knob forwards them to the phone). Same idea as the NBT-AAD reference
 //     rhmiapp state 13 and iDrive's own ST_CarPlay state.
 //   - 13 in full screen (2026-11-28): iDrive gives it the controller, so tilts and BACK stay on it (no more re-holds
@@ -103,9 +103,9 @@ const char* const kHmiDown="/fs/ram3/nbt-aa-hmi-down";
 const char* const kState="/fs/ram3/nbt-aa-state";
 const char* const kLeave="/fs/ram3/nbt-aa-leave";
 // BACK (car 2026-11-17): iDrive's BACK goes back in iDrive's history, also from the deepest hold level (log: "hold focus
-// 0, level 7" -> "page left", never level 6), so it left Android Auto while the phone went back as well. nbt_knob writes
+// 0, level 7" -> "page left", never level 6), so it left CarPlay while the phone went back as well. nbt_knob writes
 // this flag on the driver's BACK while the picture is on screen; when the page is left within 2 s of it, the Checker
-// brings Android Auto back with one hold event (hold(): 1 per s, 10 per minute).
+// brings CarPlay back with one hold event (hold(): 1 per s, 10 per minute).
 // TerminalUI (2026-11-28): the hold state 13 is a <terminalUI> state (iDrive's CTerminalUIState, the stock
 // TerminalUIApp's page type). Its property 13 is TERMINALUI_FULLSCREEN (HmiMain3D CTerminalUIState::setProperty,
 // 0x896338e in this build: property id - 11 indexes its jump table; 13 with a bool true -> changeToFullscreeenView,
@@ -135,7 +135,7 @@ const unsigned kHoldStatusModel=761, kHoldPadFirst=70;
 // The session's stage (user 2026-12-07): while native_service's state is a session being set up (connecting, starting,
 // running) and /fs/ram3/nbt-aa-step names a stage (not "ready"), label 1084 shows it in place of label 41, on two lines
 // (1084, 1085; words wrapped at kStepWidth characters, English only), with the same leading spaces. Otherwise label 41
-// shows the status as before and 1085 stays empty. native_service, nbt_carplay and oneplus_native write the file
+// shows the status as before and 1085 stays empty. native_service and nbt_carplay write the file
 // (docs/FORK-CHANGES.md); "ready" when the first picture arrived. kStepWidth: emulator 2026-12-07, a line of 34
 // characters lost its start (iDrive shows the end of a label too long for it), 31 did not; 30 leaves room for wide
 // letters.
@@ -151,44 +151,43 @@ unsigned holdText(unsigned text) {
 //   state 13 (above). OPTION there: iDrive's option panel -> Settings, page 40 (the texts are the user's, 2026-12-06):
 //     [x] Connect automatically when a device is plugged in (827 / model 790): no gate-on in the package; unticked = the
 //       phone waits until our page is opened (kRequest)
-//     [x] Listen to CarPlay / Listen to Android Auto (828 / 791, its text by the phone, the only one; user 2026-12-06): ticked while
-//       the main source is Android Auto's / CarPlay's (nbt_knob's nbt-aa-source vs nbt-aa-auxsource); a click asks
+//     [x] Listen to CarPlay (828 / 791, its text by the phone, the only one; user 2026-12-06): ticked while
+//       the main source is CarPlay's (nbt_knob's nbt-aa-source vs nbt-aa-auxsource); a click asks
 //       nbt_knob (nbt-aa-listen) for that source and play; greyed out without a session
 //     [x] Resume playback when coming back (1110 / 1109, no resume-back-off, user 2026-12-08: nbt_knob resumes source &
-//       playback when returning to CarPlay / Android Auto if it was playing when we left it),
-//     [x] Hold BACK button to open CarPlay / Android Auto (no hold-back-off; also without a session since 2026-12-06),
+//       playback when returning to CarPlay if it was playing when we left it),
+//     [x] Hold BACK button to open CarPlay (no hold-back-off; also without a session since 2026-12-06),
 //     [ ] Display Trip / Vehicle overlay (panel-at-start; also on / off at once, user 2026-11-28),
-//     Advanced -> page 42 (user 2026-12-06: the rows that open a page first, then the checkboxes, Android Auto DPI and
+//     Advanced -> page 42 (user 2026-12-06: the rows that open a page first, then the checkboxes and
 //       Reboot last (user 2026-12-08); the
 //       pages they open repeat the row's question in grey): a grey note (* = after a reboot, the last entry), then
 //       Open when connected: Never / At startup / Always (selection page 46, open-on-connect "never" / "always"; at
 //       startup = no file, nbt_knob), [x] Resume playback when connected (no resume-off, nbt_knob: our source and play at
 //       each session start), [x] Hold voice button
-//       for Siri / Android assistant (no voice-off, nbt_knob), Audio gain: -24 .. +24 dB (a gauge since 2026-12-08,
-//       see kGain; audio-gain in dB; 0 = no file; live preview on scroll via changeAction 1111), [x] Show volume changes in CarPlay / Android Auto (no decoder.novolume),
+//       for Siri (no voice-off, nbt_knob), Audio gain: -24 .. +24 dB (a gauge since 2026-12-08,
+//       see kGain; audio-gain in dB; 0 = no file; live preview on scroll via changeAction 1111), [x] Show volume changes in CarPlay (no decoder.novolume),
 //       Driver side: Automatic / Left / Right (page 48, drive-side "left" / "right", native_service), Color scheme:
 //       Automatic / Day / Night (page 49, color-scheme "day" / "night"), Trip / Vehicle overlay position: Right / Left (page 51,
 //       decoder.altoverlay "left": nbt_decoder's trip box on that side, clear of the phone's navigation bar; a checkbox
 //       until 2026-12-06), Audio source *: F3 (Online Entertainment) / F6 (page 57, audio-source "f6", native_service;
 //       2026-12-13, see kAudioSourceChoice), [ ] Always mute audio when announcing navigation (prompts-mute: prompts always go over b8,
-//       muting CarPlay / Android Auto music instead of mixing and ducking it), [ ] Use large Trip / Vehicle overlay (decoder.panelsize "full"),
+//       muting CarPlay music instead of mixing and ducking it), [ ] Use large Trip / Vehicle overlay (decoder.panelsize "full"),
 //       [x] Use entire display width * (no split800), [ ] Decode picture from device in software * (decoder.sw),
 //       [ ] Limit display rate to 30 FPS * (decoder.30fps: the phone is asked for 30 fps), [ ] Show frame rate overlay
-//       (decoder.showfps), [ ] Prefer rounded corners in CarPlay / Android Auto (carplay.rounded, from the next
+//       (decoder.showfps), [ ] Prefer rounded corners in CarPlay (carplay.rounded, from the next
 //       connection; it only changes CarPlay), [ ] Always keep telephone connected via Bluetooth * (maintain-bt-on; unticked by default since
 //       2026-12-03, user: the CarPlay-only call mode and no natp shim, from the next boot; boot.sh), Forward to
-//       CarPlay / Android Auto: MEDIA, TEL (its text by the ticks; page 50, 2026-12-06 / 2026-12-08: [ ] MEDIA opens
+//       CarPlay: MEDIA, TEL (its text by the ticks; page 50, 2026-12-06 / 2026-12-08: [ ] MEDIA opens
 //       current music app (media-to-phone), [ ] TEL opens Phone app when no telephone in iDrive (tel-to-carplay),
 //       [ ] NAV opens current navigation app (nav-to-phone): the key opens the phone's own app, nbt_knob; see redirectJump),
 //       Logging (page 56, user 2026-12-07: see "Logging" below; the last row before the checkboxes, user 2026-12-07),
 //       [ ] Steering wheel button shows Favourites first (favourites-first:
 //       in the CarPlay-only call mode the PHONE key shows the iPhone's favourites first in the cluster; greyed out while
 //       Bluetooth is kept, user 2026-12-06), [ ] BMW app in ... opens button 8 (bmw-to-fav8: the car's
-//       icon in CarPlay / Android Auto presses favourite 8 instead of MENU), [x] Restore audio source when disconnected
-//       (no restore-source-off), [ ] Hide CarPlay / Android Auto picture (debug) (decoder.debuginteraction:
+//       icon in CarPlay presses favourite 8 instead of MENU), [x] Restore audio source when disconnected
+//       (no restore-source-off), [ ] Hide CarPlay picture (debug) (decoder.debuginteraction:
 //       nbt_decoder keeps the picture hidden, so iDrive's behaviour on our pages can be watched; 2026-11-28),
-//       Android Auto DPI: 100 .. 200 (a gauge, see kDpi; interface-dpi; boot.sh's DPI = no file; a change reconnects a
-//       running Android Auto session), Reset -> page 44: Yes / No (removes every flag and selection file, then both go
+//       Reset -> page 44: Yes / No (removes every flag and selection file, then both go
 //       back to page 42), Reboot (pages 33 / 34)
 //     About -> page 52 (user 2026-12-06, shorter 2026-12-07): in grey the name, the copyright, the link and the
 //       licence, then each slot's version, the one in use marked (raDataModels, aboutModels), then one button, Reboot
@@ -259,7 +258,7 @@ void slotVersion(char slot,char* out,size_t size) {
 const unsigned kSettingsState=40, kAdvancedState=42, kResetState=44;
 const unsigned kListenButton=828, kPropEnabled=1, kPropVisible=3;
 const unsigned kFavFirstButton=845;   // greyed out while "Always maintain telephone connection over Bluetooth" is ticked
-// OPTION in Android Auto / CarPlay (user 2026-11-28): the hold state's optionComponents (XML), iDrive's own option
+// OPTION in CarPlay (user 2026-11-28): the hold state's optionComponents (XML), iDrive's own option
 // panel, titled by model 759, with only Settings (829 -> page 40). Car 2026-11-28: a focus event to page 40 on OPTION
 // was ignored, iDrive's OPTION took the focus.
 enum Flag { kFlagGate, kFlagSplit, kFlagBackOff, kFlagPanelAuto, kFlagLarge, kFlagSw, kFlag30, kFlagFps, kFlagNoVolume,
@@ -335,45 +334,19 @@ const int kChoiceSlots=3+3+3+2+2;
 const int kAudioSourceChoice=4;   // its index in kChoices
 // "Audio gain" (Advanced, user 2026-12-08): a gauge (component 930) in place of the row and its selection page 47.
 // Its raGaugeModel 933 holds the level in dB (-24 .. +24, increment 3, as the XML says); its changeAction 1111 fires
-// on every rotary step so the plugin writes kGainLive in RAM (polled every 50 ms by cp_audio / aa_media_out) and
+// on every rotary step so the plugin writes kGainLive in RAM (polled every 50 ms by cp_audio) and
 // updates text model 932 ("Audio gain: +3 dB", texts 175 .. 191) in real time; raAction 931 commits audio-gain on
 // flash (none for 0 dB) and removes kGainLive. As a Choice for choiceGet / choiceSet, without actions or option models.
 const Choice kGain={"audio-gain","Audio gain",17,8,0,0,932,175,kGainValues};
 const unsigned kGainAction=931, kGainChangeAction=1111, kGainModel=933;
 const int kGainMin=-24, kGainStep=3;
 const char* const kGainLive="/fs/ram3/nbt-aa-gain";
-// "Android Auto DPI" (Advanced, user 2026-12-08; named so it is clear what it does): a gauge (component 1104) as
-// Audio gain's, for Android Auto's DPI (the size of the phone's interface). Android Auto only (user 2026-12-08):
-// CarPlay takes no DPI, only the screen's physical size, and ChairPlay found on iOS 18.6 that 100 or 400 mm wide draw
-// the same picture. raGaugeModel 1107: 100 .. 200 DPI, increment 10; raAction 1105; text model 1106 ("Android Auto DPI: 150", texts 164 .. 174). The package file
-// interface-dpi, none for the DPI boot.sh starts native_service with (/fs/ram3/nbt-aa-dpi-boot: 150, 140 in the classic
-// picture mode, or mode.dpi / vid.dpi by hand), which is the gauge's default (kDpiBoot); native_service gives it to every
-// Android Auto session (NBT_VID_DPI). The phone takes a DPI only when it connects, so a change during an Android Auto
-// session asks native_service to connect it again (kReconnectFile, user 2026-12-08: right away): ByeBye, a USB reset of
-// the phone, a new session with the new DPI (a few seconds without picture and sound).
-const char* const kDpiValues[]={"100","110","120","130","140","150","160","170","180","190","200"};
-const Choice kDpi={"interface-dpi","Android Auto DPI",11,5,0,0,1106,164,kDpiValues};   // def: dpiChoice()
-const unsigned kDpiAction=1105, kDpiModel=1107;
-const int kDpiMin=100, kDpiStep=10;
-const char* const kDpiBoot="/fs/ram3/nbt-aa-dpi-boot";
-const char* const kReconnectFile="/fs/ram3/nbt-aa-reconnect";   // native_service: end the session, connect again
 // a gauge's value to its step: clamped to the gauge, then the nearest step
 int gaugeStep(int v,int min,int step,int n) {
     const int max=min+(n-1)*step;
     if(v<min)v=min;
     if(v>max)v=max;
     return (v-min+step/2)/step;
-}
-// kDpi with its default: boot.sh's DPI (its nearest step), 150 when unknown (the service not started yet)
-Choice dpiChoice() {
-    Choice c=kDpi;
-    char b[16]={0};const int fd=open(kDpiBoot,O_RDONLY);
-    if(fd>=0){
-        const int n=read(fd,b,sizeof(b)-1);close(fd);
-        const int dpi=n>0?atoi(b):0;
-        if(dpi>0)c.def=gaugeStep(dpi,kDpiMin,kDpiStep,c.n);
-    }
-    return c;
 }
 int choiceGet(const Choice& c) {
     char path[128];pkgPath(c.file,path,sizeof(path));
@@ -413,7 +386,7 @@ const unsigned kSlotNo=1055;
 // the service: the session programs' logs go to the package's logs folder instead of RAM, native_service keeps that
 // folder and logs.prev under 20 MB, see installer/payload/slot/boot.sh). Under it, in grey and only while logging is on
 // or was on at this start (/fs/ram3/nbt-aa-logging, boot.sh): whether it runs ("since the last start", "starts after a
-// reboot", "stops after a reboot"), the sessions logged (CarPlay's and Android Auto's session logs in logs and
+// reboot", "stops after a reboot"), the sessions logged (CarPlay's session logs in logs and
 // logs.prev), the space the two folders take of the 20 MB, and the free and whole size of the storage they are on.
 // Free text, English only. Read at each focus of the page and after each tick, nothing in the background.
 const unsigned kLogState=56, kLogLine[4]={1094,1095,1096,1097}, kLogModel[4]={1098,1099,1100,1101};
@@ -442,16 +415,16 @@ char g_pendingSlot=0;   // "Reboot and use slot B / A": set by page 53's focus, 
 enum { kTxtConnectUsb=2, kTxtNoPhone=3, kTxtStarting=4, kTxtRunning=5, kTxtReplug=6, kTxtUnsupported=7,
        kTxtServiceDown=8, kTxtSeveral=9, kTxt169=11, kTxtWide=12, kTxt169On=16, kTxtWideOn=17,
        kTxtReboot=46,
-       kTxtTitleAny=1, kTxtTitleCarPlay=57, kTxtTitleAndroid=58,
-       kTxtListenAny=59, kTxtListenCarPlay=60, kTxtListenAndroid=61 };
+       kTxtTitleAny=1, kTxtTitleCarPlay=57,
+       kTxtListenAny=59, kTxtListenCarPlay=60 };
 // By the phone that is connected (user 2026-11-28): the page titles (model 759, TargetPoll) and the "Listen to ..."
-// checkbox (model 757, showModels). Not the entry button (model 3, stays "CarPlay / Android Auto"): with the entry
+// checkbox (model 757, showModels). Not the entry button (model 3, stays "CarPlay"): with the entry
 // button's model changed at run time, iDrive ignored every focus event of ours after a boot until the app had been
 // entered by hand (car 2026-11-28: start at boot, long BACK).
 const unsigned kTitleModel=759, kListenTextModel=757;
 const unsigned kRedirectRowModel=993, kTxtRedirectFirst=113;   // Advanced's redirect row: 113 + mask (make_aa_entry_resources)
 void touch(const char* path) { int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0644); if(fd>=0)close(fd); }
-// --- automatic start of the Android Auto service (boot.sh of the persistent package), like the NBT-AAD reference:
+// --- automatic start of the CarPlay service (boot.sh of the persistent package), like the NBT-AAD reference:
 // QNX spawn() into a new process group, no zombie, stdin/out/err /dev/null. Rate-limited to one start per 30 s.
 long g_lastLaunch=0;
 long mono_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long)t.tv_sec; }
@@ -538,7 +511,7 @@ void* provenThread(void*) {
 }
 long now_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long)t.tv_sec; }
 long long now_ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long long)t.tv_sec*1000+t.tv_nsec/1000000; }
-// small diagnostic log (car 2026-11-07: after a while MENU no longer left Android Auto); bounded to 64 KB
+// small diagnostic log (car 2026-11-07: after a while MENU no longer left our page); bounded to 64 KB
 void plog(const char* what,int a=0) {
     const char* const path="/fs/ram3/nbt-aa-plugin.log";
     struct stat st;
@@ -565,8 +538,8 @@ static unsigned statusText(const char* buf, bool* running) {
     if(strstr(buf,"state=waiting_for_phone")) return kTxtNoPhone;
     return kTxtConnectUsb;
 }
-// reads native_service's public status; returns the text to show, *running = Android Auto session active
-int g_phoneKind=0;   // native_service's kind=: 0 unknown, 1 Android, 2 CarPlay
+// reads native_service's public status; returns the text to show, *running = a CarPlay session is active
+int g_phoneKind=0;   // native_service's kind=: 0 none, 1 CarPlay
 unsigned readStatus(bool* running) {
     *running=false;
     g_phoneKind=0;
@@ -575,7 +548,7 @@ unsigned readStatus(bool* running) {
     char buf[160]; int fd=open(kState,O_RDONLY); if(fd<0) return kTxtServiceDown;
     ssize_t n=read(fd,buf,sizeof(buf)-1); close(fd); if(n<=0) return kTxtServiceDown; buf[n]=0;
     const unsigned text=statusText(buf,running);
-    g_phoneKind=strstr(buf,"kind=carplay")?2:strstr(buf,"kind=android")?1:0;
+    g_phoneKind=strstr(buf,"kind=carplay")?1:0;
     // 2026-11-24: a setting change started nbt_decoder again, its picture comes back only after a reboot ("Restart
     // system" below on the same page)
     return strstr(buf,"reboot=1")?kTxtReboot:text;
@@ -637,7 +610,7 @@ public:
     void run();
 };
 // Show request (2026-11-17, to replace favourite 8): a program creates /fs/ram3/nbt-aa-show; the poll below removes it
-// and, while Android Auto runs, sends actionEvent 785 (through hold(): rate limit and loop guard apply; focus events
+// and, while CarPlay runs, sends actionEvent 785 (through hold(): rate limit and loop guard apply; focus events
 // until 2026-12-06) to bring the picture to the front from wherever iDrive is (car 2026-11-17, with a focus event: also
 // while another application is in front, at once). The poll starts 5 s after the plugin is
 // created (so it also serves "Start at boot", before the page was ever opened) and again from the focus handlers.
@@ -652,9 +625,9 @@ const char* const kRedirect="/fs/ram3/nbt-aa-redirect";   // nbt_knob: a redirec
 // Car data: CDS properties driving.gear and sensors.PDCStatus (names from NBT-AAD's EVO app), subscribed 3 s after
 // create; every change goes to the plugin log and to /fs/ram3/nbt-aa-gear / nbt-aa-pdc. Car 2026-11-17: both exist on
 // this NBT; '{"PDCStatus":1}' = parking assistant on screen, 2 = off; gear read '{"gear":15}' in P.
-// Back after parking (user 2026-11-17: after the parking assistant iDrive returned to its last screen, not to Android
+// Back after parking (user 2026-11-17: after the parking assistant iDrive returned to its last screen, not to our picture
 // Auto): when PDCStatus becomes 1 while the picture is on screen (no nbt-aa-hidden yet: the PDC value comes ~150 ms
-// before the page loses focus), its end (2) creates the show request, so Android Auto comes back.
+// before the page loses focus), its end (2) creates the show request, so CarPlay comes back.
 void cdsText(const bmw::BasicString<unsigned short>& v,char* out,size_t size) {
     const unsigned short* p=*reinterpret_cast<const unsigned short* const*>(&v);   // data_ = the UTF-16 text itself
     size_t n=0;
@@ -681,10 +654,10 @@ bool onGear(void*,const bmw::BasicString<unsigned short>& v){
 // table has no day/night property (car 2026-11-17). controls.headlights ('{"headlights":%d}') is used instead and goes
 // to /fs/ram3/nbt-aa-headlights, read by the session: headlights on = night.
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights","/fs/ram3/nbt-aa-headlights",v);return true;}
-// Parking assistant over Android Auto (car 2026-11-19, decoder mode):
+// Parking assistant over CarPlay (car 2026-11-19, decoder mode):
 // - on: the Checker sometimes saw the hold page still visible under it and took the focus back, so the picture covered
 //   the parking assistant. Now the picture is hidden at once and nothing is held while it is on.
-// - "was Android Auto on screen": iDrive took the focus from our page ~0.9 s BEFORE PDCStatus became 1, so the hidden flag
+// - "was CarPlay on screen": iDrive took the focus from our page ~0.9 s BEFORE PDCStatus became 1, so the hidden flag
 //   alone said no. Our page losing the focus with the picture shown less than 3 s before counts too.
 // - off with its button: iDrive returns to the application it saved when the parking screen opened (HmiMain3D,
 //   docs/PARKING-RETURN.md). As applicationType "Multimedia" that was application 1, whose return is the screen of the
@@ -696,12 +669,12 @@ bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("contr
 //   itself, so iDrive's return is the picture (holdFocus). Already back on the hold page (its focus before the parking
 //   assistant's off): the picture again. Since 2026-12-06 applicationType "CarSharing" (application 16; no menu entry,
 //   ConnectedDrive left alone): whether iDrive returns into application 16 the same way is to be tried in the car.
-bool g_pdcFromAa=false;       // the parking assistant came up over the Android Auto picture
-volatile bool g_pdcBack=false; // the parking assistant went off over Android Auto (TargetPoll: see above)
+bool g_pdcFromAa=false;       // the parking assistant came up over the CarPlay picture
+volatile bool g_pdcBack=false; // the parking assistant went off over CarPlay (TargetPoll: see above)
 long long g_pdcReturnUntil=0;  // after the parking assistant's off: iDrive's return expected until then (logged)
 bool g_pdcActive=false;       // parking assistant on: never hold, picture hidden
 // The display coming on (user 2026-12-03): with the car unlocked, the NBT starts with its display off; CarPlay /
-// Android Auto connects and is shown, and when the driver presses START, the display comes on, the picture shows for a
+// CarPlay connects and is shown, and when the driver presses START, the display comes on, the picture shows for a
 // second, then iDrive puts its own pages in front. CDS driving.keyPosition (the key / terminal state) and hmi.display
 // (the display's state) are watched: their values are not known yet, so every value goes to the plugin log
 // ("CDS driving.keyPosition = ...") and ANY change of either opens a 12 s window (g_powerChangeMs). In it, if our page
@@ -721,7 +694,7 @@ bool onKeyPosition(void*,const bmw::BasicString<unsigned short>& v){
     static char last[160]="";powerValue("driving.keyPosition","/fs/ram3/nbt-aa-keyposition",v,last,sizeof(last));return true;}
 bool onHmiDisplay(void*,const bmw::BasicString<unsigned short>& v){
     static char last[160]="";powerValue("hmi.display","/fs/ram3/nbt-aa-hmidisplay",v,last,sizeof(last));return true;}
-long long g_pdcOffMs=-100000; // when it last went off over Android Auto
+long long g_pdcOffMs=-100000; // when it last went off over CarPlay
 long long g_aaLeftMs=-100000; // our page last lost the focus with the picture shown
 long long g_pdcOnMs=0;        // when it last came on
 const char* const kPdcFile="/fs/ram3/nbt-aa-pdc";   // CDS sensors.PDCStatus as text; nbt_decoder reads it every 20 ms
@@ -746,7 +719,7 @@ bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
     cdsLog("sensors.PDCStatus",kPdcFile,v);
     char text[160];cdsText(v,text,sizeof(text));
     const int st=carNumber(text);
-    if(st==1)pdcOn("parking assistant on, Android Auto was on screen");
+    if(st==1)pdcOn("parking assistant on, CarPlay was on screen");
     else if(st==2){
         g_pdcActive=false;
         if(g_pdcFromAa){
@@ -754,21 +727,21 @@ bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
             g_pdcOffMs=now_ms();
             unlink(kLeave);
             g_pdcBack=true;                                   // TargetPoll: iDrive's own return, then CarPlay
-            plog("parking assistant off: back to Android Auto",0);
+            plog("parking assistant off: back to CarPlay",0);
         }
     }
     return true;
 }
-// iDrive's call screens (user 2026-11-20: during calls iDrive takes the screen from Android Auto; NAV brought it back).
-// A call that starts (connection 090 in the 100E table; nbt_knob: /fs/ram3/nbt-aa-call while it is up) with Android
-// Auto on screen, or left less than 3 s before (the call screen can come first), is "over Android Auto" until 6 s after
+// iDrive's call screens (user 2026-11-20: during calls iDrive takes the screen from our picture; NAV brought it back).
+// A call that starts (connection 090 in the 100E table; nbt_knob: /fs/ram3/nbt-aa-call while it is up) with our picture
+// on screen, or left less than 3 s before (the call screen can come first), is "over CarPlay" until 6 s after
 // it ends. Meanwhile our page losing the focus for 2.5 s without an iDrive key is one of iDrive's call screens (car
 // 2026-11-20: one when the call is made, another ~8 s after the other party answered, which the Checker's hold did not
 // get back). iDrive ignored our focus events while its call screen was up (whether it takes actionEvent 785 then is
 // not known yet), but a hard key gets it off. NAV brought
 // iDrive's navigation up first (user 2026-11-30: not wanted), so as after the parking assistant (2026-12-01): nbt_knob
 // sends MENU (/fs/ram3/nbt-aa-hmi-key 01: iDrive's home screen), the show request follows 900 ms later; at most every
-// 3 s. An iDrive key (the driver chose iDrive) ends it until the driver comes back to CarPlay / Android Auto (menu entry,
+// 3 s. An iDrive key (the driver chose iDrive) ends it until the driver comes back to CarPlay (menu entry,
 // long BACK: then it holds again, also for a call that began in iDrive); our own MENU does not count (nbt_knob).
 // communication.currentCallInfo (CDS) did not change during a call: only that it changed is logged, never the caller's
 // name and number it holds (testers post the plugin log; discussion 60).
@@ -831,7 +804,7 @@ bool onCallInfo(void*,const bmw::BasicString<unsigned short>&){
     plog("CDS communication.currentCallInfo changed",0);
     return true;
 }
-// Trip computer box (user 2026-11-23: a box over Android Auto instead of iDrive's split screen; nbt_decoder draws it).
+// Trip computer box (user 2026-11-23: a box over CarPlay instead of iDrive's split screen; nbt_decoder draws it).
 // CDS properties as BMW's apps read them (names from BimmerGestalt's IDriveConnectKit, all in this HmiMain3D's CDS
 // table). Car 2026-11-23: driving.averageConsumption {"averageConsumption":{"averageConsumption1":6.7,
 // "averageConsumption2":7.4,"unit":1}} (2 = the trip computer's), driving.averageSpeed (the same with averageSpeed1/2),
@@ -923,7 +896,6 @@ public:
     ChoiceSlot choiceSlots[kChoiceSlots];
     int shownChoice[kChoiceCount];
     int shownGain;   // the Audio gain gauge's step as last set (-1: not yet)
-    int shownDpi;    // the Android Auto DPI gauge's step as last set (-1: not yet)
     unsigned shownRedirectText; int shownFavEnabled;
     bmw::PluginApp* app;
     bool stopping, polling, running;
@@ -947,7 +919,7 @@ public:
         for(int i=0;i<kBoxCount;++i){shownBox[i]=-1;boxSlots[i].e=this;boxSlots[i].i=i;}
         int k=0;
         for(int c=0;c<kChoiceCount;++c){shownChoice[c]=-1;for(int i=0;i<kChoices[c].n;++i,++k){choiceSlots[k].e=this;choiceSlots[k].c=c;choiceSlots[k].i=i;}}
-        shownRedirectText=0;shownFavEnabled=-1;shownGain=-1;shownDpi=-1;
+        shownRedirectText=0;shownFavEnabled=-1;shownGain=-1;
     }
     bool holdFocused() const { return focusMask!=0; }
     bool holdVisible() const { return visibleMask!=0; }
@@ -958,7 +930,7 @@ public:
     // counted=false: a show request and its one follow-up (NAV key, parking assistant, AUX): one per driver action, so
     // they do not use up the loop guard (car 2026-11-18: a few NAV presses -> "refused by loop guard" for a minute)
     void hold(const char* why,bool counted=true) {
-        // review 2026-11-09: on every entry with Android Auto running the checker (+30 ms) and the status poll (+50 ms)
+        // review 2026-11-09: on every entry with a session running the checker (+30 ms) and the status poll (+50 ms)
         // each sent the event, 50 ms apart and in the middle of iDrive's page transition; in the log of 2026-11-09 the
         // first ignored event was exactly such a pair. One event per second at most.
         if(g_pdcActive){plog("hold skipped: parking assistant on");touch(kHidden);return;}
@@ -974,7 +946,7 @@ public:
         app->triggerEvent(kEvOpenApp);
         verify();
     }
-    // "Listen to audio": the main source is Android Auto's / CarPlay's (nbt_knob's files)
+    // "Listen to audio": the main source is CarPlay's (nbt_knob's files)
     static bool onAaSource() {
         char a[16]={0},b[16]={0};
         int fd=open("/fs/ram3/nbt-aa-source",O_RDONLY);if(fd<0)return false;
@@ -989,11 +961,11 @@ public:
             shownListenText=shownRedirectText=0;shownListen=shownListenEnabled=shownFavEnabled=-1;
             for(int i=0;i<kBoxCount;++i)shownBox[i]=-1;
             for(int c=0;c<kChoiceCount;++c)shownChoice[c]=-1;
-            shownGain=shownDpi=-1;
+            shownGain=-1;
         }
-        const unsigned lt=g_phoneKind==2?kTxtListenCarPlay:g_phoneKind==1?kTxtListenAndroid:kTxtListenAny;
+        const unsigned lt=g_phoneKind?kTxtListenCarPlay:kTxtListenAny;
         if(lt!=shownListenText){bmw::TextID tl(lt);app->updateModel(kListenTextModel,tl);shownListenText=lt;}
-        {   // "Forward to CarPlay / Android Auto: MEDIA, TEL" (user 2026-12-06 / 2026-12-08): what is ticked on page 50
+        {   // "Forward to CarPlay: MEDIA, TEL" (user 2026-12-06 / 2026-12-08): what is ticked on page 50
             const unsigned mask=(flagSet(kFlagMediaPhone)?1:0)|(flagSet(kFlagTelCp)?2:0)|(flagSet(kFlagNavPhone)?4:0);
             const unsigned rt=kTxtRedirectFirst+mask;
             if(rt!=shownRedirectText){bmw::TextID tr(rt);app->updateModel(kRedirectRowModel,tr);shownRedirectText=rt;}
@@ -1012,14 +984,6 @@ public:
                 app->updateModel(kGainModel,kGainMin+v*kGainStep);
                 bmw::TextID tg(kGain.firstText+v);app->updateModel(kGain.rowModel,tg);
                 shownGain=v;
-            }
-        }
-        {   // "Android Auto DPI": the gauge's value and its text
-            const int v=choiceGet(dpiChoice());
-            if(v!=shownDpi){
-                app->updateModel(kDpiModel,kDpiMin+v*kDpiStep);
-                bmw::TextID td(kDpi.firstText+v);app->updateModel(kDpi.rowModel,td);
-                shownDpi=v;
             }
         }
         const int favEn=flagSet(kFlagBtOn)?0:1;   // "Show Favourites before Recents": the CarPlay-only call mode only
@@ -1225,7 +1189,7 @@ public:
         e->backAdvanced.go(300);
         return true;
     }
-    // The gauges (Audio gain, kGain; Android Auto DPI, kDpi). iDrive's gauge (emulator 2026-12-08): a press starts the
+    // The gauge (Audio gain, kGain). iDrive's gauge (emulator 2026-12-08): a press starts the
     // change (its bar turns into steps), the controller moves the value, a second press ends it and only then sends the
     // raAction (BACK ends it too: the action with the value, then the page goes back). The action's parcel: the action's
     // id (uint16) and the gauge's value (int32, in the gauge's unit), big-endian as bmw::Parcel writes them, e.g.
@@ -1261,28 +1225,6 @@ public:
         e->showModels(false);
         return true;
     }
-    // the Android Auto DPI gauge (see kDpi), as Audio gain's; a new DPI during an Android Auto session: the phone again
-    static bool dpiAction(void* self,const bmw::Parcel& p) {
-        Entry* e=static_cast<Entry*>(self);
-        int dpi;
-        if(!gaugeValue(p,"Android Auto DPI gauge",&dpi))return true;
-        const Choice c=dpiChoice();
-        const int before=choiceGet(c), i=gaugeStep(dpi,kDpiMin,kDpiStep,c.n);
-        choiceSet(c,i);
-        e->shownDpi=-1;
-        e->showModels(false);
-        if(i!=before)e->reconnectForDpi(kDpiMin+i*kDpiStep);
-        return true;
-    }
-    // Android Auto's DPI changed (the gauge, Reset): during an Android Auto session native_service connects the phone
-    // again, which takes the DPI then (see kDpi); otherwise the next session takes it
-    void reconnectForDpi(int dpi) {
-        readStatus(&running);
-        if(running&&g_phoneKind==1){
-            touch(kReconnectFile);
-            plog("Android Auto DPI changed during an Android Auto session: reconnect requested",dpi);
-        }else plog("Android Auto DPI changed: for the next Android Auto session",dpi);
-    }
     // "Listen to audio": nbt_knob switches the source and starts the music
     static bool listenAction(void* self,const bmw::Parcel&) {
         Entry* e=static_cast<Entry*>(self);
@@ -1314,11 +1256,7 @@ public:
         for(int c=0;c<kChoiceCount;++c){pkgPath(kChoices[c].file,path,sizeof(path));unlink(path);}
         pkgPath(kGain.file,path,sizeof(path));unlink(path);
         unlink(kGainLive);
-        const Choice dpi=dpiChoice();
-        const int dpiBefore=choiceGet(dpi);
-        pkgPath(kDpi.file,path,sizeof(path));unlink(path);
         plog("settings reset to their defaults",0);
-        if(dpiBefore!=dpi.def)e->reconnectForDpi(kDpiMin+dpi.def*kDpiStep);
         e->showModels(true);
         e->backAdvanced.go(300);
         return true;
@@ -1364,12 +1302,12 @@ public:
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
         e->target.start();
         if(focused){
-            // back on CarPlay / Android Auto during a call (user 2026-12-01: the driver's own way back, the menu entry or a
+            // back on CarPlay during a call (user 2026-12-01: the driver's own way back, the menu entry or a
             // long BACK, after an iDrive key had ended it for this call, or a call that began in iDrive): iDrive's call
-            // screens are sent back again from now on, as for a call that began over CarPlay / Android Auto
+            // screens are sent back again from now on, as for a call that began over CarPlay
             if(g_callUp&&!g_callOverAa){
                 g_callStartMs=now_ms();g_callOverAa=true;
-                plog("call: CarPlay / Android Auto on screen again: iDrive's call screens are sent back again",0);
+                plog("call: CarPlay on screen again: iDrive's call screens are sent back again",0);
             }
             // the parking assistant still "on" although iDrive shows our page and the gear is not R (car 2026-12-13:
             // R, N, P and no off came; the picture and the keys stayed blocked until the engine went off): over
@@ -1392,7 +1330,7 @@ public:
         }
         return true;
     }
-    // "Redirect these buttons to CarPlay / Android Auto" (nbt_knob, 2026-12-06): a redirected MEDIA / TEL / NAV made
+    // "Redirect these buttons to CarPlay" (nbt_knob, 2026-12-06): a redirected MEDIA / TEL / NAV made
     // iDrive jump to its own screen. Our page losing the focus within 3 s of the key (kRedirect's age) is that jump:
     // BACK at once (nbt_knob sends it within 20 ms; iDrive's history goes straight back to our page and keeps no trace of
     // its own screen), checked 1 s later (RedirectCheck: the action event if our page is still not back).
@@ -1541,7 +1479,7 @@ void TargetPoll::run() {
     readStatus(&running);
     oeSyncRowLabel(g_phoneKind);
     {
-        const unsigned title=g_phoneKind==2?kTxtTitleCarPlay:g_phoneKind==1?kTxtTitleAndroid:kTxtTitleAny;
+        const unsigned title=g_phoneKind?kTxtTitleCarPlay:kTxtTitleAny;
         if(title!=e->shownTitle){
             bmw::TextID tt(title);app->updateModel(kTitleModel,tt);e->shownTitle=title;
         }
@@ -1573,7 +1511,7 @@ void TargetPoll::run() {
             if(up){
                 g_callStartMs=now;
                 g_callOverAa=running&&(access(kHidden,F_OK)!=0||now-g_aaLeftMs<3000);
-                if(g_callOverAa)plog("call over Android Auto: iDrive's call screens are sent back until 6 s after it",0);
+                if(g_callOverAa)plog("call over CarPlay: iDrive's call screens are sent back until 6 s after it",0);
             }
             else g_callEndMs=now;
         }
@@ -1648,7 +1586,7 @@ void TargetPoll::run() {
                 int fd=open("/fs/ram3/nbt-aa-hmi-key",O_WRONLY|O_CREAT|O_TRUNC,0644);
                 if(fd>=0){write(fd,"01\n",3);close(fd);}
                 g_callShowAtMs=now+900;
-                plog("call screen over Android Auto -> MENU to iDrive",0);
+                plog("call screen over CarPlay -> MENU to iDrive",0);
             }
         }
     }
@@ -1676,13 +1614,13 @@ void TargetPoll::run() {
     if(access(kShowRequest,F_OK)==0&&!showTooEarly()&&unlink(kShowRequest)==0){
         if(!strncmp(showWhy,"call",4))plog("call screen: the ring brings CarPlay to the front",0);
         // NAV (car 2026-11-18): iDrive opens its navigation ~1.3 s after the key, after the show request has already
-        // brought Android Auto back, and so took the screen again; with Android Auto already on screen (NAV pressed in
-        // Android Auto) it always did. For 4 s the Checker takes the focus back once more. Not during an iPhone call
+        // brought our picture back, and so took the screen again; with it already on screen (NAV pressed in
+        // CarPlay) it always did. For 4 s the Checker takes the focus back once more. Not during an iPhone call
         // in the CarPlay-only call mode: the call screen's state does that (CallScreen).
         if(running)e->showUntilMs=g_cs.on||!strncmp(showWhy,"redirect",8)?0:now_ms()+4000;   // redirect: see redirectJump
         unlink(kLeave);                    // an iDrive key from before this request (written also while hidden)
         const bool backAsk=!strncmp(showWhy,"back",4);   // the driver's own way in
-        if(!running&&!backAsk)plog("show request ignored: Android Auto not running",0);
+        if(!running&&!backAsk)plog("show request ignored: CarPlay not running",0);
         else if(e->holdFocused()){
             if(!g_pdcActive&&unlink(kHidden)==0)plog("show request: page still focused, picture shown again",0);
             else plog("show request: already on screen",0);
@@ -1697,9 +1635,9 @@ void TargetPoll::run() {
         e->showRetryAtMs=0;
         const bool anyway=e->showAnyway;
         e->showAnyway=false;
-        // the driver left Android Auto with an iDrive key in between (car 2026-11-18: RADIO right after NAV was pulled
+        // the driver left our page with an iDrive key in between (car 2026-11-18: RADIO right after NAV was pulled
         // back): no retry, no follow-up
-        if(access(kLeave,F_OK)==0){e->showUntilMs=0;plog("show request retry dropped: Android Auto left",0);}
+        if(access(kLeave,F_OK)==0){e->showUntilMs=0;plog("show request retry dropped: CarPlay left",0);}
         else if((running||anyway)&&!e->holdFocused())
             e->showHold("show request not taken -> action event once more",false);
     }
@@ -1871,7 +1809,7 @@ bool created=false;
 
 // --- Online Entertainment (OE) service takeover -----------------------------------------------------------------------
 // Takes over BMW's Online Entertainment row in Multimedia (command id 4, audio source f3) so it becomes
-// "CarPlay / Android Auto" (translated via text id kTxtTitleAny = 1), opens our hold state (remote id 13, global HmiId
+// "CarPlay" (translated via text id kTxtTitleAny = 1), opens our hold state (remote id 13, global HmiId
 // resolved dynamically from CRemoteApplicationIds), keeps native command id 4 so updateSelectionMark ticks it when f3
 // is active, and handles MEDIA presses via our replaced CMultimediaOEService::requestBestState. Works identically
 // whether OE is provisioned or not. No BMW binary is modified on disk; only vtable pointers in writable heap objects
@@ -2163,11 +2101,11 @@ static int g_oeCmdId=-1;
 
 static unsigned long g_oeSelObj=0,g_oeSvcObj=0,g_oeModelQ=0,g_oeAppMgrObj=0;
 static unsigned long g_oeHoldHmiId=0;       // global HmiId for our hold state 13 (e.g., 70001)
-static unsigned long g_oeTitleHandles[3]={0,0,0}; // SHmiResourceHandle for Any(1), Android(58), Apple CarPlay(57)
+static unsigned long g_oeTitleHandles[2]={0,0}; // SHmiResourceHandle for Any(1), Apple CarPlay(57)
 static bool g_oeHooked=false;
 static bool g_oeAppMgrHooked=false;
 static bool g_oeRegistered=false;
-static int g_oeAppliedTitleKind=-1;         // -1 = not yet applied; 0 = Any, 1 = Android Auto, 2 = Apple CarPlay
+static int g_oeAppliedTitleKind=-1;         // -1 = not yet applied; 0 = Any, 1 = Apple CarPlay
 static bool g_oeGiveUp=false;
 static int g_oeRetries=0;
 static long long g_oeNextTryMs=0;
@@ -2341,7 +2279,7 @@ static int oeReadHmiString(const OeMap* m,int n,unsigned long sObj,char* out,siz
 }
 
 // Resolve our plugin's hold page global HmiId (remote id kHoldState = 13) and SHmiResourceHandles for our title texts
-// (Any / Android Auto / Apple CarPlay) by locating our integrated CAbstractEntryButton on the heap.
+// (Any / Apple CarPlay) by locating our integrated CAbstractEntryButton on the heap.
 static void oeResolvePluginIdsLocked(){
     if(g_oeHoldHmiId&&g_oeTitleHandles[0])return;
     if(!g_oeBtnVt)return;
@@ -2397,15 +2335,15 @@ static void oeResolvePluginIdsLocked(){
                         if(oeInRodata(maps,nmaps,provVt)&&oeInRodata(maps,nmaps,provVt+31)){
                             typedef OeResHandle (*GetTextHandleFn)(unsigned long,unsigned,int);
                             const GetTextHandleFn fn=*(const GetTextHandleFn*)(provVt+28);
-                            static const unsigned kTitleIds[3]={kTxtTitleAny,kTxtTitleAndroid,kTxtTitleCarPlay};
-                            for(int k=0;k<3;++k){
+                            static const unsigned kTitleIds[2]={kTxtTitleAny,kTxtTitleCarPlay};
+                            for(int k=0;k<2;++k){
                                 const OeResHandle h=fn(prov,kTitleIds[k],1);
                                 if(((h.raw>>24)&0xff)==0x20) g_oeTitleHandles[k]=h.raw;
                             }
                             if(g_oeTitleHandles[0]){
                                 char msg[192];
-                                snprintf(msg,sizeof msg,"oe plugin: title handles any=0x%08lx android=0x%08lx carplay=0x%08lx",
-                                         g_oeTitleHandles[0],g_oeTitleHandles[1],g_oeTitleHandles[2]);
+                                snprintf(msg,sizeof msg,"oe plugin: title handles any=0x%08lx carplay=0x%08lx",
+                                         g_oeTitleHandles[0],g_oeTitleHandles[1]);
                                 plog(msg,0);
                             }
                         }
@@ -2420,9 +2358,9 @@ static void oeResolvePluginIdsLocked(){
 }
 
 // Change the OE row's title cell in Multimedia's table model Q using CHmiGfxVariant + setValue to point at our
-// plugin's SHmiResourceHandle for Any ("CarPlay / Android Auto"), Android Auto, or Apple CarPlay.
+// plugin's SHmiResourceHandle for Any ("CarPlay") or Apple CarPlay.
 static void oeApplyRowLabelLocked(int kind){
-    const int k=(kind==1||kind==2)?kind:0;
+    const int k=kind==1?1:0;
     const volatile int applied=g_oeTitleHandles[k]?k:0;
     const unsigned long want=g_oeTitleHandles[applied];
     if(applied==g_oeAppliedTitleKind||!g_oeModelQ||!g_oeSetVal||!want||g_oeCmdId<0)return;
@@ -2472,7 +2410,7 @@ static void oeEnsureDeferredLocked(){
         snprintf(msg,sizeof msg,"oe register: addMainTableState(cmd=%d, HmiId=%lu) + row visible",g_oeCmdId,g_oeHoldHmiId);
         plog(msg,0);
     }
-    const int kind=(g_phoneKind==1||g_phoneKind==2)?g_phoneKind:0;
+    const int kind=g_phoneKind==1?1:0;
     const int useKind=g_oeTitleHandles[kind]?kind:0;
     if(g_oeAppliedTitleKind!=useKind&&g_oeTitleHandles[useKind])
         oeApplyRowLabelLocked(useKind);
@@ -2551,7 +2489,7 @@ static void oeHookOnConn1Thunk(void* selfConn){
 
 // --- Replacement virtual methods for CMultimediaOEService, CMultimediaActivitySelection & CHmiApplicationManager ------
 // Hook CHmiApplicationManager::activateMacroApplication(int macroApp, bool open) (slot 6) so that if our hold page
-// (CarPlay / Android Auto) was on screen when PDC / SideView / NightVision opened, closing it always returns directly
+// (CarPlay) was on screen when PDC / SideView / NightVision opened, closing it always returns directly
 // to our hold page regardless of which audio source is active. All other screens keep stock BMW behavior.
 // Note: on close (open == false), CMacroKeysController already verifies PDC is active (curApp == 10 or state 0x8cab)
 // before calling activateMacroApplication, and curApp is not always 10 when state 0x8cab is active, so we do NOT gate
@@ -2572,7 +2510,7 @@ static void oeHookActivateMacroApplication(void* self,int macroApp,bool open){
         // reset"); PDCStatus 1 from the car follows and changes nothing more
         if(parkDisplayOpening(macroApp,open)){
             if(!g_pdcActive)pdcFile(1);
-            pdcOn("parking assistant: iDrive opens its display, picture hidden at once, Android Auto was on screen");
+            pdcOn("parking assistant: iDrive opens its display, picture hidden at once, CarPlay was on screen");
         }
         if(g_oeOrigActivateMacroApp)
             ((void(*)(void*,int,bool))g_oeOrigActivateMacroApp)(self,macroApp,open);
@@ -2733,7 +2671,7 @@ static void oeHookSelProvChangedThunk(void* selfProv){
 }
 
 // Hook live CHmiApplicationManager singleton (Meyers singleton in .bss, initialized via `movl $vt, addr` = c7 05 addr vt)
-// so activateMacroApplication returns to our hold page after PDC when CarPlay / Android Auto was on screen.
+// so activateMacroApplication returns to our hold page after PDC when CarPlay was on screen.
 // Safe to call under g_oeMu + SIGSEGV guard.
 static void oeHookAppMgrLocked(const OeMap* maps,int nmaps){
     if(g_oeAppMgrHooked||!g_oeAppMgrVt)return;
@@ -3000,7 +2938,7 @@ static void oeRestoreVtables(){
 }
 
 static void oeSyncRowLabel(int kind){
-    const int k=(kind==1||kind==2)?kind:0;
+    const int k=kind==1?1:0;
     const int want=g_oeTitleHandles[k]?k:0;
     if(!g_oeHooked||g_oeAppliedTitleKind<0||want==g_oeAppliedTitleKind||!g_oeTitleHandles[want])return;
     pthread_mutex_lock(&g_oeMu);
@@ -3105,8 +3043,6 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kGainAction,onGain);
     bmw::ActionDelegate onGainChange={&entry,&Entry::gainChangeAction};
     app->addHandler(kGainChangeAction,onGainChange);
-    bmw::ActionDelegate onDpi={&entry,&Entry::dpiAction};
-    app->addHandler(kDpiAction,onDpi);
     bmw::ActionDelegate onAbout={&entry,&Entry::aboutFocus};
     app->addHandler(kAboutState,kFocus,onAbout);
     bmw::ActionDelegate onSlotNo={&entry,&Entry::slotNo};

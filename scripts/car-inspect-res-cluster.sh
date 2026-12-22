@@ -30,5 +30,5 @@ for f in /opt/sys/lib/libwal_nvidia.so /opt/sys/bin/WalServer; do
   test -f $f && { echo "--- $f"; str $f 'Kombi\|KOMBI\|Cluster\|CLUSTER\|Screen\|screen[0-9]\|Display[0-9]\|APIX'; }
 done
 for f in `ls /opt/hmi/lib/*.so 2>/dev/null | grep -i -e kombi -e nav -e map | sed 15q`; do echo "lib: $f"; done
-echo '=== 2 cluster: MOST FBlocks seen (Kombi = FBlock 0x?? in the registry, see nbt_hwvideo --registry)'
+echo '=== 2 cluster: MOST FBlocks seen (Kombi = FBlock 0x?? in the registry)'
 echo 'done'

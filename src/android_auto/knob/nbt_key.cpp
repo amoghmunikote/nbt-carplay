@@ -125,7 +125,7 @@ uint8_t nextCounter(uint8_t c) { c = (uint8_t)(c + 1); return c == 0xFF ? 0 : c;
 
 nbt::most::Msg backMsg(uint16_t src, uint16_t dst, uint8_t counter, bool down) {
     nbt::most::Msg m;
-    m.txType = 0; m.varTag = 1; m.varVal = 0;      // as nbt_hwvideo sends (vehicle-tested)
+    m.txType = 0; m.varTag = 1; m.varVal = 0;      // vehicle-tested
     m.dst = dst; m.src = src; m.fblock = 0xE5; m.inst = 0x01; m.fkt = 0xC20; m.opType = 0xC; m.hdrTag = 0xFFFFu;
     const uint8_t d[7] = { 0x01, 0x1D, counter, (uint8_t)(down ? 1 : 0), 0x00, 0x00, 0x02 };
     m.data.assign(d, d + 7);

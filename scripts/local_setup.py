@@ -7,7 +7,7 @@
   hmi-libs/libCoreFramework.A.so
   password.txt                   the car's SSH password (first line, usually ts&SK412), for --install
 
-Fetched by the build itself: NBT-AAD, Mbed TLS, FFmpeg, the CarPlay libraries (build_all.py), and on Windows MinGit
+Fetched by the build itself: Mbed TLS, FFmpeg, the CarPlay libraries (build_all.py), and on Windows MinGit
 (Git for Windows' portable build, for every git call of the build), pinned and SHA-256 checked, into
 local/mingit-<version>/; nothing is installed.
 """
@@ -104,6 +104,6 @@ def checklist():
     print("Build: files in local; %s there, %s missing" % (there_mark, missing_mark))
     for there, what in items:
         print("  %s %s" % (there_mark if there else missing_mark, what.replace("/", "\\") if windows else what))
-    print("  fetched by the build: NBT-AAD, Mbed TLS, FFmpeg, the CarPlay libraries" +
+    print("  fetched by the build: Mbed TLS, FFmpeg, the CarPlay libraries" +
           (", MinGit %s" % MINGIT_VERSION if windows else ""), flush=True)
     return False

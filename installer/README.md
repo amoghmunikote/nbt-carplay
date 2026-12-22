@@ -21,8 +21,8 @@ Unlocking SSH changes the head unit's configuration. Like everything here, you d
 
 1. Connect the laptop to the car with the ENET cable, ignition on. The NBT usually answers at `169.254.199.99`.
 2. Start the installer:
-   - Windows: `NBT-AndroidAuto-Installer.exe`
-   - macOS: `NBT-AndroidAuto-Installer.app`; the first time open it with right-click → Open (the app is not signed).
+   - Windows: `NBT-CarPlay-Installer.exe`
+   - macOS: `NBT-CarPlay-Installer.app`; the first time open it with right-click → Open (the app is not signed).
 3. Enter the IP address and the password, click **Install / Update**.
 4. Restart iDrive — click **Reboot head unit** or hold the power button for about 30 s.
 5. Plug in the phone: it comes up by itself at the first connection after the car starts; later hold BACK.

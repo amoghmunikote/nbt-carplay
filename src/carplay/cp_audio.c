@@ -8,7 +8,7 @@
  * (wired), or over Wi-Fi one AAC-LC access unit (102) / one Opus packet (100, 101), decoded with cp_codec.c. Here:
  * decrypted, decoded, converted to the mix rate (g_rate, below) in stereo and queued as "media" (100 / 102 media) or
  * "prompt" (the rest).
- * Outputs, as Android Auto's (aa_media_out): media and, while the car's source is ours (f6), the prompts on the main
+ * Outputs: media and, while the car's source is ours (f6), the prompts on the main
  * output (input_stereo_1, music ducked under them); while another source plays, the prompts go to the prompt output
  * (input_stereo_3) over connection b8, which nbt_knob builds while /fs/ram3/nbt-aa-prompt exists and reports with
  * /fs/ram3/nbt-aa-prompt-ready. --audio-dump DIR: each stream also as a WAV file as it came (before conversion).
@@ -1310,7 +1310,7 @@ static int pump(struct out* o, void (*fill)(short*, unsigned))
 
 static void raise_priority(void)
 {
-    raise_priority_to(21);   /* above the normal applications, as aa_media_out */
+    raise_priority_to(21);   /* above the normal applications */
 }
 
 /* An output at another rate than the mix: the stereo mix through the polyphase converter (hq_resample.h; linear

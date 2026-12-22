@@ -522,7 +522,7 @@ static void format(struct bp* list, int type, const char* audio_type, unsigned l
  * full-screen safe area drawn over, which is what this code sent before (the iPhone's rounded default). A guessed
  * cornerRadius key, sent for "rounded" until now, did nothing (car 2026-12-03: rounded either way) and is gone. */
 
-/* The car's own icon in CarPlay (user 2026-12-03, as Android Auto's "BMW"): oemIconVisible, oemIconLabel and oemIcons
+/* The car's own icon in CarPlay (user 2026-12-03): oemIconVisible, oemIconLabel and oemIcons
  * (PNG data, its size, prerendered) in /info, the keys ChairPlay (GPL-3.0) sends, written here again. Pressing it, the
  * iPhone sends requestUI (enhancedRequestCarUI is declared): nbt_knob does the car's action (/fs/ram3/nbt-aa-oem; MENU,
  * or favourite 8 with "BMW to favourite 8"). The label: the package file carplay.oem-label, else "BMW". The picture,
@@ -1355,7 +1355,7 @@ void airplay_request_ui(const char* url)
 }
 
 /* Night mode (user 2026-12-06: "Color scheme" in Advanced, color-scheme in the package: "day" / "night"; none =
- * Automatic, by the headlights as for Android Auto: the HMI plugin writes CDS controls.headlights to
+ * Automatic, by the headlights: the HMI plugin writes CDS controls.headlights to
  * /fs/ram3/nbt-aa-headlights as '{"headlights":N}', 0 = day). The iPhone is told with the command setNightMode
  * {params: {nightMode: bool}} on the event connection, once it is up and whenever the value changes (checked once a
  * second, airplay_night_poll from nbt_carplay's watch thread), as ChairPlay (GPL-3.0, upstream AirPlaySession

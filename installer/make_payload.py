@@ -112,7 +112,7 @@ def main():
         args.decoder = args.built.resolve() / 'programs' / 'nbt_decoder'
     if args.decoder and args.decoder.is_file():
         files = list(files) + [(args.decoder, 'slot/nbt_decoder', SLOT + '/nbt_decoder', '700')]
-        print('including', args.decoder, '(decoder mode, used unless decoder.off is on the car)')
+        print('including', args.decoder, '(decoder mode)')
         # the stability notice's font (user 2026-12-11): a file next to nbt_decoder, read by it only while a new
         # version is being checked (src/android_auto/decoder/nbt_notice.h)
         font = REPO / 'src' / 'android_auto' / 'decoder' / 'nbt_notice.font'

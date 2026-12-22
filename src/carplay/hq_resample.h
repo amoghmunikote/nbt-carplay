@@ -1,5 +1,5 @@
 /* hq_resample.h: sample-rate conversion for music and prompts (2026-12-13), shared by nbt_carplay (cp_audio.c) and
- * oneplus_native (aa_media_out.cpp). SPDX-License-Identifier: GPL-3.0-only
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Until now both converted with a straight line between two samples. That costs the highs (-2.9 dB at 15 kHz, -5.3 dB
  * at 20 kHz from 48 kHz) and folds mirror images back into the music: a 10 kHz tone from 48 kHz to 44.1 kHz came out

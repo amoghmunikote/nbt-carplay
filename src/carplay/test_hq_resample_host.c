@@ -1,4 +1,4 @@
-/* Host test: hq_resample.h, the sample-rate converter of nbt_carplay and oneplus_native, measured the way an audio
+/* Host test: hq_resample.h, the sample-rate converter of nbt_carplay, measured the way an audio
  * analyser measures a converter. SPDX-License-Identifier: GPL-3.0-only
  *
  *   gcc -std=gnu99 -O2 -Wall -Wextra -Isrc/carplay src/carplay/test_hq_resample_host.c -lpthread -lm -o test_hq
@@ -612,7 +612,7 @@ static void thread_checks(void)
     check(same && r[0].got, "8 threads asking for a new table at once: one table, the same for all");
 }
 
-/* ---- the straight line used until 2026-12-13 (cp_audio.c rs_fill, aa_media_out.cpp fillMulti) ---- */
+/* ---- the straight line used until 2026-12-13 (cp_audio.c rs_fill) ---- */
 
 static unsigned old_line(const float* x, unsigned n, unsigned in, unsigned out, float* y, unsigned max)
 {

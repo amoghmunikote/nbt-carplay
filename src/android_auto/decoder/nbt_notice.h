@@ -32,7 +32,7 @@
  * "NBTF", version 1, height, ascent, glyph count (bytes); per glyph advance (s8), left (s8), width (u8), 0, offset of
  * its width x height bytes (u32); the number of bytes (u32), the bytes.
  *
- * Drawing (notice_draw) is cheap enough for the notice thread's lock (car 2026-12-11: the CarPlay / Android Auto
+ * Drawing (notice_draw) is cheap enough for the notice thread's lock (car 2026-12-11: the CarPlay
  * picture stuttered while the notice was up: every second the rounded panel was sampled 32 times per pixel, about
  * 4 million samples, with the main thread waiting): the panel's coverage is worked out once per box width and only
  * near the corners (elsewhere it is full, its outline the outermost pixel); each second only the text changes.

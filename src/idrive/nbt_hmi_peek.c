@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
  *
- * Why (2026-12-04, the parking screen that is not left over CarPlay / Android Auto): HmiMain3D's
+ * Why (2026-12-04, the parking screen that is not left over CarPlay): HmiMain3D's
  * CHmiApplicationManager::activateMacroApplication (0x80b64a8 in the analysed build) keeps the application to return
  * to when the parking / side view / night vision screen goes, in a global (0x98bf47c): set from the active
  * application when the parking screen opens (unless that is a macro application itself: 10 parking, 11 side view,

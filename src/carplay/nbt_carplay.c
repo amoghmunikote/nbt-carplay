@@ -385,7 +385,7 @@ int main(int argc, char** argv)
     int i, r;
     setvbuf(stdout, 0, _IOLBF, 0);
     g_opt.width = 1280;
-    g_opt.height = 480;       /* native 1280x480; nbt_decoder reconfigures INvVideo in-place when switching with 1280x720 Android Auto */
+    g_opt.height = 480;       /* native 1280x480; nbt_decoder reconfigures INvVideo in-place when the size changes */
     g_opt.view_height = 480;
     g_opt.fps = 60;
     g_opt.width_mm = 243;     /* 10.25 inch, 8:3 */
