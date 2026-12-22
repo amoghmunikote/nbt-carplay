@@ -15,7 +15,7 @@ shows up on the iDrive screen, with sound through the car's speakers and the iDr
 | **Picture** | Full screen, 1280×480, up to 60 fps |
 | **Opening it** | <kbd>MENU</kbd> → **Multimedia** → **Apple CarPlay**, or hold <kbd>BACK</kbd> on any iDrive screen |
 | **iDrive controller** | Controls the phone. <kbd>MENU</kbd> goes back to iDrive |
-| **Buttons while CarPlay is open** | <kbd>MEDIA</kbd> and <kbd>RADIO</kbd>: Now Playing. <kbd>TEL</kbd>: Phone. <kbd>NAV</kbd>: Maps. <kbd>OPTION</kbd>: the option panel with **Settings** |
+| **Buttons while CarPlay is open** | <kbd>MEDIA</kbd> and <kbd>RADIO</kbd>: Now Playing (elsewhere <kbd>RADIO</kbd> is the radio, as usual). <kbd>TEL</kbd>: Phone. <kbd>NAV</kbd>: Maps. <kbd>OPTION</kbd>: the option panel with **Settings** |
 | **Steering wheel** | Skip and pause tracks |
 | **Instrument cluster and head-up display** | The phone's navigation in the 6WB and 6WA clusters and the head-up display, with the car navigation's own arrow shapes, roundabout exit numbers, lanes and distance. It needs the shape files of the head unit's navigation, or no arrow is shown. Not tried in this fork in a car |
 | **Voice assistant** | With CarPlay on screen, press the voice button for Siri; elsewhere it is BMW's voice control |

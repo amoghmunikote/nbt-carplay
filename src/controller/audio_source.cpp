@@ -309,6 +309,7 @@ void onSource(const nbt::most::View& m, void*) {
     if (!g_auxPause || prev == -1) return;                // -1: the first status after start, nothing changed
     if (nowMs() - g_callBackMs < 3000) return;            // our own switch back after a CarPlay call: no pause
     if (prev == (int)g_auxSource && s != (int)g_auxSource) {
+        if (nowMs() < g_sourceBackUntil) return;          // iDrive's RADIO / MEDIA: taken straight back, no pause
         const int st = mediaState();
         // a mute's pause becomes this one: resumed on the way back, and no second key (85 would toggle it on)
         const bool byMute = takeMutePause();

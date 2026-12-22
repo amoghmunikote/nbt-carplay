@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
         if (!trace) restoreSourceIfNeeded(most);       // before the play switch: sees the session start first
         playSwitchIfNeeded(most);
         if (!trace) listenIfNeeded(most);
-        if (!trace) sourceBackIfNeeded();
+        if (!trace) sourceBackIfNeeded(most);
         if (!trace) resumeBackIfNeeded(most);
         if (!trace) oemIfNeeded(most);
         if (!trace) tuiKeysIfNeeded(most);

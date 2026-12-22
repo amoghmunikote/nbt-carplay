@@ -101,7 +101,7 @@ void screenIfNeeded(nbt::most::Client& most) {
            ok ? "sent" : "FAILED");
 }
 
-long long g_sourceCheckAt = 0;   // see sourceBackIfNeeded
+long long g_sourceBackUntil = 0;   // see sourceBackIfNeeded
 
 // callback thread: a redirected key (see above); false = not redirected (no session)
 bool redirectKey(const char* key, unsigned aaKey) {
@@ -110,7 +110,7 @@ bool redirectKey(const char* key, unsigned aaKey) {
     if (aaKey == nbt::CPK_TEL) {
         if (FILE* f = fopen(NBT_RAM_UI, "w")) { fputs("phone\n", f); fclose(f); }
     } else {
-        if (aaKey == nbt::CPK_MEDIA && g_lastSource == (int)g_auxSource) g_sourceCheckAt = nowMs() + 1500;
+        if (aaKey == nbt::CPK_MEDIA && g_lastSource == (int)g_auxSource) g_sourceBackUntil = nowMs() + 3000;
         wheelKeyLine(aaKey, 1, "REDIRECT");
         wheelKeyLine(aaKey, 0, "REDIRECT");
     }

@@ -218,7 +218,16 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     // COM here) Now Playing, TEL (bit 40, "MAP" in ccs_decoder's names; car test: the key after NAV) the Phone
     // app, NAV the maps app. MENU (iDrive's main menu) and OPTION stay with iDrive.
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
-        if ((!strcmp(ev.what, "MEDIA") || !strcmp(ev.what, "COM")) && redirectKey("MEDIA", nbt::CPK_MEDIA)) return;
+        // RADIO (COM) with the plugin's hook in: on the CarPlay page iDrive never sees it, so only the phone gets it;
+        // anywhere else it is just the radio. Without the hook: as MEDIA.
+        if (!strcmp(ev.what, "COM") && access(NBT_RAM_RADIO_HOOK, F_OK) == 0) {
+            if (access(NBT_RAM_RADIO_OURS, F_OK) == 0) {
+                wheelKeyLine(nbt::CPK_MEDIA, 1, "RADIO");
+                wheelKeyLine(nbt::CPK_MEDIA, 0, "RADIO");
+                printf("[Knob] RADIO: CarPlay's Now Playing (kept from iDrive)\n");
+                return;
+            }
+        } else if ((!strcmp(ev.what, "MEDIA") || !strcmp(ev.what, "COM")) && redirectKey("MEDIA", nbt::CPK_MEDIA)) return;
         if (!strcmp(ev.what, "MAP") && redirectKey("TEL", nbt::CPK_TEL)) return;
         if (!strcmp(ev.what, "NAV") && redirectKey("NAV", nbt::CPK_NAVIGATION)) return;
     }

@@ -84,6 +84,8 @@
 #define NBT_RAM_UI                  "/fs/ram3/nbt-cp-ui"
 #define NBT_RAM_PTT_HOOK            "/fs/ram3/nbt-cp-ptt-hook"
 #define NBT_RAM_PTT_SIRI            "/fs/ram3/nbt-cp-ptt-siri"
+#define NBT_RAM_RADIO_HOOK          "/fs/ram3/nbt-cp-radio-hook"
+#define NBT_RAM_RADIO_OURS          "/fs/ram3/nbt-cp-radio-ours"
 #define NBT_RAM_VOICE               "/fs/ram3/nbt-cp-voice"
 #define NBT_RAM_VOLUME              "/fs/ram3/nbt-cp-volume"
 

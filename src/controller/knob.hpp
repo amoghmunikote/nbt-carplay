@@ -249,7 +249,7 @@ struct RedirectState { bool active; const char* key; long long t0, backAt; unsig
 void onScrInfo(uint32_t id, const uint8_t* p, uint32_t len, void*);
 void onScrStatus(const nbt::most::View& m, void*);
 void screenIfNeeded(nbt::most::Client& most);
-extern long long g_sourceCheckAt;
+extern long long g_sourceBackUntil;
 bool redirectKey(const char* key, unsigned aaKey);
 void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what);
 void redirectIfNeeded(nbt::most::Client& most);
@@ -352,7 +352,7 @@ void onVolume(const nbt::most::View& m, void*);
 bool takeMutePause();   // true once if the phone is paused because of the mute key
 const char* const kAuxSourceFile = NBT_RAM_AUXSOURCE;
 void listenIfNeeded(nbt::most::Client& most);
-void sourceBackIfNeeded();
+void sourceBackIfNeeded(nbt::most::Client& most);
 void resumeBackIfNeeded(nbt::most::Client& most);
 void favouritesIfNeeded(nbt::most::Client& most);
 void sendHmiKey(nbt::most::Client& most, uint8_t bit, const char* what);

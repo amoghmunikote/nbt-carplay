@@ -33,6 +33,12 @@ static void siriFlag(long long now) {
     static long long at = 0;
     if (now - at < 250) return;
     at = now;
+    // the controller's RADIO button, the same way (keys.cpp, plugin_ptt.cpp): CarPlay's while its page is on screen
+    if (access(NBT_RAM_RADIO_HOOK, F_OK) == 0 && sessionRunning() && carPlaySession() && access(NBT_RAM_HIDDEN, F_OK) != 0) {
+        if (FILE* f = fopen(NBT_RAM_RADIO_OURS, "w")) fclose(f);
+    } else {
+        unlink(NBT_RAM_RADIO_OURS);
+    }
     const bool want = access(NBT_RAM_PTT_HOOK, F_OK) == 0 && access(NBT_SET_VOICE_OFF, F_OK) != 0 && sessionRunning() &&
                       carPlaySession() && access(NBT_RAM_HIDDEN, F_OK) != 0 && access(kPhoneCall, F_OK) != 0 &&
                       !g_callActive;

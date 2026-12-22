@@ -244,7 +244,7 @@ void oeHookSelProvChanged(void*);
 void oeHookSelProvChangedThunk(void* selfProv);
 void oeHookAppMgrLocked(const OeMap* maps,int nmaps);
 void oeRestoreVtables();
-void pttTick();      // plugin_ptt.cpp: the voice button for Siri
+void pttTick();      // plugin_ptt.cpp: the voice and RADIO buttons in CarPlay
 void pttRestore();
 void oeSyncRowLabel(int kind);
 void oeDeferredTick();
