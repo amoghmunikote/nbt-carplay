@@ -159,7 +159,7 @@ inline void destination(Shapes& o, const Style& s) {
     o.push_back(flag);
 }
 
-// Android Auto's maneuver numbers (what nav.state carries; CarPlay's are mapped onto them) -> the shapes
+// Android's maneuver numbers (what nav.state carries; CarPlay's are mapped onto them) -> the shapes
 inline Shapes shapes(int type, bool hasAngle, long long angle, const std::string& exits, const Style& s) {
     Shapes o;
     switch (type) {

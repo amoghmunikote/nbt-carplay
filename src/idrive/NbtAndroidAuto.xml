@@ -283,7 +283,7 @@
         <components>
           <!-- the texts: the user's (2026-12-06); a row shows about 52 characters (emulator), longer ones were shortened -->
           <checkbox id="827" action="702" model="790" text="Connect automatically when a device is plugged in"/>
-          <!-- its text by the phone (model 757: "Listen to CarPlay" / "Listen to Android Auto"; user 2026-12-06: the only
+          <!-- its text by the phone (model 757: "Listen to CarPlay" / "Listen to Apple CarPlay"; user 2026-12-06: the only
                setting whose text follows the phone, as it changes while the driver uses the system) -->
           <checkbox id="828" action="703" model="791" textModel="757" text="Listen to CarPlay"/>
           <!-- user 2026-12-08: resume playback when returning to CarPlay if it was playing when left -->

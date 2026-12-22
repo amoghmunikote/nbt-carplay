@@ -1,4 +1,4 @@
-// nbt_knob - iDrive controller -> Android Auto key events for the original NBT (in the installed package, car-proven
+// nbt_knob - iDrive controller -> CarPlay key events for the original NBT (in the installed package, car-proven
 // since 2026-11-07).
 //
 // Observe-only: it registers one DSI client on the MOST server and receives COPIES of the controller's status messages
@@ -7,7 +7,7 @@
 // notices kept), adapted for this NBT: libsys_dsi_colibry.so.3, MOSTSubSystemIntel.DSYSMOSTServer 4.4.
 //
 // Mapping wanted by the user (2026-11-06):
-//   turn            -> AA rotary (keycode 65536, delta)   = focus forward / back in Android Auto
+//   turn            -> rotary (keycode 65536, delta)   = focus forward / back in CarPlay
 //   tilt up/down/left/right -> DPAD_UP/DOWN/LEFT/RIGHT (19..22)
 //   push            -> DPAD_CENTER (23)
 //   BACK key        -> BACK (4)
@@ -29,7 +29,7 @@
 // receiver):
 //   fkt C30  0x80 = one step up, 0x7e = one step down, 0x7f = no step (also sent with every press)
 //   fkt C31  01 pressed, 00 released
-// Startup NEXT (user 2026-11-17: once per start, Android Auto skipped to the next song; knob.log of that boot showed one
+// Startup NEXT (user 2026-11-17: once per start, CarPlay skipped to the next song; knob.log of that boot showed one
 // WHEEL_UP ~30-60 s after start with nobody touching the roller): the first C30 after nbt_knob starts is a status
 // report, not a turn, and is only taken as the baseline now; and only 0x80 / 0x7e count as one step (before, any value
 // above / below 0x7f did). The raw value is logged.
@@ -38,7 +38,7 @@
 // marks the list closing. So after the phone button the roller stays with iDrive until it has been still for
 // NBT_LIST_HOLD_S seconds (default 4, the list's own timeout: user 2026-11-17, it closes 4 s after the last turn;
 // every step inside the list restarts the time). 0 = off.
-// Forwarded as Android Auto media keys, also while the CarPlay page is not on screen: up -> NEXT 87,
+// Forwarded as CarPlay media keys, also while the CarPlay page is not on screen: up -> NEXT 87,
 // down -> PREVIOUS 88 (user 2026-12-03, as the cluster's track list shows them: next on top; 2026-11-28 to 12-03 the
 // other way round), press -> PLAY_PAUSE 85. Override / switch off with NBT_WHEEL_UP / _DOWN / _PUSH = keycode / 0.
 // iDrive still gets the roller too.
@@ -46,18 +46,18 @@
 // iDrive alone. Source from the C03 status below (asked for at start); still unknown = treated as AUX.
 // NBT_WHEEL_AUX_ONLY=0: always forward, as before.
 //
-// AUX source + Android Auto in front (2026-11-12, user: phone audio over AUX; favourite button 7 = the AUX page, which
-// switches the source; favourite button 8 = the Android Auto entry, which leads straight to the picture while the
+// AUX source + CarPlay in front (2026-11-12, user: phone audio over AUX; favourite button 7 = the AUX page, which
+// switches the source; favourite button 8 = the CarPlay entry, which leads straight to the picture while the
 // session runs): when the first session of this service is running, nbt_knob presses favourite 7, waits 1.5 s, then
-// presses favourite 8. So the car starts into Android Auto with AUX as the source. Later sessions (replug, drop-out)
+// presses favourite 8. So the car starts into CarPlay with AUX as the source. Later sessions (replug, drop-out)
 // press nothing. Car trace 2026-11-12: favourite keypad = FBlock 15 instance 0C fkt C02 op Status, from 3002 to the
 // HMI, 8 bytes = one per button, byte N-1: 02 -> 01 (~110 ms) -> 00 (~60 ms). The HMI's address is the destination of
 // the controller's periodic E5/0F C06 (every 2 s). NBT_AUX_FAVORITE / NBT_AA_FAVORITE = button 1..8, 0 = off
 // (defaults 7 / 8: what these buttons hold in THIS car; a favourite can also hold a phone number).
 // 2026-11-13 (user): only favourite 8, as soon as the session runs - AUX is usually the source already, and another
 // source may be wanted. NBT_AUX_FAVORITE now defaults to 0 (set it to 7 for the old AUX press).
-// Switch (2026-11-12, "Start at boot" in the Android Auto menu): only once per boot (marker /fs/ram3/nbt-aa-fav-done,
-// so restarting Android Auto presses nothing), and not while the file start-at-boot.off exists in the package
+// Switch (2026-11-12, "Start at boot" in the CarPlay menu): only once per boot (marker /fs/ram3/nbt-aa-fav-done,
+// so restarting CarPlay presses nothing), and not while the file start-at-boot.off exists in the package
 // (/var/opt/hmi/data/rw/NbtAndroidAutoRT; the menu creates / deletes it, read when the session starts).
 // 2026-11-17: no favourite button any more (user: free favourite 8). nbt_knob creates /fs/ram3/nbt-aa-show and the HMI
 // plugin brings the picture to the front with its focus event (car 2026-11-17: works while another screen is in front).
@@ -66,7 +66,7 @@
 // Pause on source change (2026-11-12, user: phone audio over AUX; music should stop when iDrive switches away from AUX).
 // Car trace 2026-11-12 (AUX -> Bluetooth -> AUX -> Radio -> AUX): on every source switch 100E sends FBlock 03 inst 00
 // fkt C03 op Status to the HMI (and 2011 / 2038): first "00 00" (2 bytes, the old source off), then 5 bytes with the new
-// source in byte 3: BB = AUX, C7 = Bluetooth audio, 01 = radio. When the source leaves AUX while Android Auto runs,
+// source in byte 3: BB = AUX, C7 = Bluetooth audio, 01 = radio. When the source leaves AUX while CarPlay runs,
 // nbt_knob sends PLAY_PAUSE (85) to the phone; when it comes back to AUX and that pause was ours, PLAY_PAUSE again.
 // Not MEDIA_PAUSE 127 / MEDIA_PLAY 126: car 2026-11-13, after a 127 the phone dropped the session and reconnected; 85 is
 // the key the steering wheel push has sent without trouble. Drawback: 85 toggles, so music that was already paused when
@@ -82,15 +82,15 @@
 // bytes 100E answers ErrorAck "06 01" (parameter 1 wrong). No HMI page change, the picture stays.
 // Play -> AUX (user 2026-11-17): when the phone's media state changes to playing (2) while a session runs and the known
 // source is not AUX, nbt_knob switches the source to AUX that way. Only on the change to "playing" (session start with
-// autoplay, play on the phone / wheel / in Android Auto), so leaving AUX while music plays is not undone.
+// autoplay, play on the phone / wheel / in CarPlay), so leaving AUX while music plays is not undone.
 // NBT_PLAY_AUX=0 off.
 // NBT_AUX_SOURCE = source byte of AUX (hex, default BB), NBT_AUX_PAUSE=0 off, NBT_AUX_RESUME=0 pause only.
-// 2026-11-18: with Android Auto sound in the car (aa_media_out) native_service sets NBT_AUX_SOURCE=f6 (main source
+// 2026-11-18: with CarPlay sound in the car (aa_media_out) native_service sets NBT_AUX_SOURCE=f6 (main source
 // f6, io-amp input input_stereo_1; since 2026-12-06 f3, input_multich_0, and NBT_AUX_OPENS_AA=1) and NBT_AUX_OPENS_AA=0:
 // everything above that says AUX then means f6 (now f3), and iDrive's
 // own AUX stays factory. Without NBT_AUX_SOURCE the phone's source is AUX.
 // NAV (user 2026-11-28): iDrive's alone, like MENU (it acts on the press, so a long press cannot be ours). The play /
-// pause on NAV in Android Auto (2026-11-18), NAV bringing CarPlay to the front (2026-11-17) and long NAV cycling
+// pause on NAV in CarPlay (2026-11-18), NAV bringing CarPlay to the front (2026-11-17) and long NAV cycling
 // the info overlay (2026-11-23) are gone: a long BACK brings the picture up ("Hold BACK to show"), "Show info
 // overlay" (Settings, also from OPTION's panel) shows / hides the overlay.
 //
@@ -406,7 +406,7 @@ void wheelLongIfNeeded() {
     if (go) kl::event(kl::kLong, 0);
 }
 
-// --- pause / resume Android Auto when the audio source leaves / returns to AUX (see the header) ---
+// --- pause / resume CarPlay when the audio source leaves / returns to AUX (see the header) ---
 bool g_auxPause = true, g_auxResume = true;
 bool g_wePaused = false;        // the last pause came from us (resume only then)
 long long g_auxLeftMs = -100000; // when onSource paused on source leave (under g_auxMx)
@@ -457,7 +457,7 @@ bool sourceNotification(nbt::most::Client& most, bool set) {
 
 long long g_ourSourceRequestMs = -100000;   // our own switch request: the AUX that follows is not the driver's
 long long g_callBackMs = -100000;          // our switch back after a call only over CarPlay: no "left" pause for it
-int g_sourceBeforeOurSwitch = -1;          // the main source when we last switched to Android Auto's (Restore audio source)
+int g_sourceBeforeOurSwitch = -1;          // the main source when we last switched to the phone's (Restore audio source)
 bool g_auxOpensAa = true;
 // one ConnectionMaster command to 100E (car 2026-11-18): fkt 053 BuildHighSyncConnection / 054 Remove..., op 6
 // StartResultAck, data {handle hi, lo, connection hi, lo}. Returns the handle (0 = not sent).
@@ -542,7 +542,7 @@ bool requestSourceNow(nbt::most::Client& most, unsigned source) {
 }
 
 // --- CarPlay prompts while another source plays (2026-11-18, aa_media_out) ---
-// The session writes prompts that come while the main source is not Android Auto's into io-amp input_stereo_3 and
+// The session writes prompts that come while the main source is not the phone's into io-amp input_stereo_3 and
 // creates kPromptReq; nbt_knob then builds connection b8 (the browser: interrupting, mutes the main source, plays
 // input_stereo_3; car-tested with nbt_key + nbt_a2i_beep), writes kPromptReady when 100E has built it and removes it
 // (054) once kPromptReq is gone. kSourceFile tells the session the current main source.
@@ -557,7 +557,7 @@ long long g_promptNext = 0;
 // The Google Assistant (2026-11-20): from the phone's voice session START to its STOP (the session creates and removes
 // kVoice; aa_mic creates kMicOpen while the microphone is open), while another source plays (radio, Bluetooth, ...),
 // b8 is built as for a prompt: the main source is muted, so the Assistant hears the driver and its answer is heard,
-// however long listening, thinking and answering take. Not on Android Auto's own source: the phone handles its music.
+// however long listening, thinking and answering take. Not on the phone's own source: the phone handles its music.
 const char* const kVoice = "/fs/ram3/nbt-aa-voice";
 const char* const kMicOpen = "/fs/ram3/nbt-aa-mic";
 bool g_voiceMute = false;
@@ -1186,9 +1186,7 @@ const char* const kTelToCp = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/tel-to-carpl
 // "Redirect these buttons to CarPlay" (Advanced > its page: MEDIA, TEL, NAV; media-to-phone,
 // tel-to-carplay, nav-to-phone; user 2026-12-06; TEL and NAV were Advanced rows of their own before). With a session,
 // the key opens the phone's own app at once, as OrpheeGT's build does:
-//   - Android Auto: its keys MEDIA 65537, TEL 65540, NAV 65538 (declared in the DHU template's keycodes_supported,
-//     aa_video_capture lets them through): its media app, dialer, navigation;
-//   - CarPlay: TEL the Phone app (/fs/ram3/nbt-cp-ui, cp_tel.c), NAV and MEDIA by the same keys, which nbt_carplay
+//   - TEL the Phone app (/fs/ram3/nbt-cp-ui, cp_tel.c), NAV and MEDIA by the keys 65538 / 65537, which nbt_carplay
 //     turns into requestUI maps: / music: (cp_input.c; carplay.nav-url / carplay.media-url replace them).
 // iDrive gets its own copy of the key and jumps to its own screen (emulator 2026-12-06: 0.06 .. 0.21 s for all three;
 // NAV in the car ~1.3 s, 2026-11-18). That jump is undone with BACK, so it does not stay in iDrive's history:
@@ -2123,7 +2121,7 @@ void voiceSourceState(int auxState, int other, const nbt::most::View& m) {
 // Main audio sources: the connection IDs of category 01 in HmiMain3D's connection table (0x9877344, car 2026-11-18).
 // The C03 table can list more than one connection: an interrupting one (traffic news, a prompt, the browser b8) sits
 // next to the main source and mutes it. The source is the first main-source entry; none = -2 (car 2026-11-18: CD/DVD
-// without a disc leaves the table empty, "00 00", so Android Auto music had no connection while nbt_knob still
+// without a disc leaves the table empty, "00 00", so CarPlay music had no connection while nbt_knob still
 // believed in F6 and NAV only toggled play / pause).
 const uint16_t kMainSources[] = {
     0x001, 0x068, 0x062, 0x018, 0x020, 0x024, 0x027, 0x028, 0x086, 0x01b, 0x050, 0x053, 0x04d, 0x080, 0x07d,
@@ -2190,7 +2188,7 @@ void onSource(const nbt::most::View& m, void*) {
         clearOutWant();
     const int prevMain = g_prevMain;
     if (s >= 0) g_prevMain = s;
-    // AUX chosen in iDrive (user 2026-11-17: the AUX page is the phone's audio, show Android Auto instead): the driver
+    // AUX chosen in iDrive (user 2026-11-17: the AUX page is the phone's audio, show CarPlay instead): the driver
     // switched to AUX (not our own request of the last 3 s) while a session runs -> show request to the HMI plugin.
     // NBT_AUX_OPENS_AA=0 off.
     if (g_auxOpensAa && prevMain >= 0 && prevMain != (int)g_auxSource && s == (int)g_auxSource &&
@@ -2332,7 +2330,7 @@ void restoreSourceIfNeeded(nbt::most::Client& most) {
     g_sourceAtStart = -1;                                          // once per session
     if (access(kRestoreSourceOff, F_OK) == 0) return;
     if (g_lastSource != (int)g_auxSource) {
-        printf("[Source] session over, source %02X is not Android Auto's: nothing to restore\n",
+        printf("[Source] session over, source %02X is not the phone's: nothing to restore\n",
                g_lastSource < 0 ? 0xFF : g_lastSource);
         return;
     }
@@ -2551,7 +2549,7 @@ void tripIfNeeded(nbt::most::Client& most) {
     if (ok) rename("/fs/ram3/nbt-aa-tripkombi.new", kTripKombi);
 }
 
-// "Listen to audio" in the menu (HMI plugin, 2026-11-27): /fs/ram3/nbt-aa-listen -> the source to Android Auto's /
+// "Listen to audio" in the menu (HMI plugin, 2026-11-27): /fs/ram3/nbt-aa-listen -> the source to the phone's /
 // CarPlay's and the phone's music playing (no pause: unlike NAV, the item only ever starts it). The plugin ticks the
 // item from kSourceFile and kAuxSourceFile.
 const char* const kListen = "/fs/ram3/nbt-aa-listen";
@@ -2569,8 +2567,8 @@ void listenIfNeeded(nbt::most::Client& most) {
         g_prevMedia = 2;                                           // our own play: no second switch request
         g_mediaNextCheck = nowMs() + 3000;
     } else if (st == 2) return;                                    // on it and playing: nothing to do
-    // never a pause (user 2026-11-28): CarPlay gets PLAY 126 (the media HID's play, nothing when it already plays; its
-    // playback state can be unknown); Android Auto PLAY_PAUSE 85 only when not playing (126 dropped its session)
+    // never a pause (user 2026-11-28): PLAY 126, the media HID's play (nothing when it already plays; the playback
+    // state can be unknown)
     const unsigned key = 126;
     if (noPlayInCall("LISTEN_PLAY")) return;
     wheelKeyLine(key, 1, "LISTEN_PLAY");
@@ -2811,7 +2809,7 @@ void tuiKeysIfNeeded(nbt::most::Client& most) {
     sendHmiKey(most, bit, name);
 }
 
-// The car's icon (user 2026-12-03): CarPlay's BMW icon (nbt_carplay, requestUI) or Android Auto's "exit to car"
+// The car's icon (user 2026-12-03): CarPlay's BMW icon (nbt_carplay, requestUI) or the phone's "exit to car"
 // (aa_video_capture) writes /fs/ram3/nbt-aa-oem. By default MENU, the way the driver's MENU on our page goes (the
 // plugin lets it through the full screen page, then it goes to iDrive: iDrive's menu); with "BMW to favourite 8"
 // (Advanced, bmw-to-fav8) favourite button 8, whatever the driver has put there. Not car-tested.
@@ -2960,7 +2958,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         if (!strcmp(ev.what, "NAV") && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/nav-to-phone", F_OK) == 0 &&
             redirectKey("NAV", nbt::AAK_NAVIGATION)) return;
     }
-    // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while Android Auto is on
+    // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while CarPlay is on
     // screen: tell the HMI page (aa_entry_plugin) that the driver wants iDrive, so it does not pull the page back
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && access("/fs/ram3/nbt-aa-hidden", F_OK) != 0) {
         int fd = open("/fs/ram3/nbt-aa-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -2979,7 +2977,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
         return;
     }
     // the same key while the picture is hidden (car 2026-11-18): a show request may still be pending in the HMI plugin
-    // (its retry after an ignored focus event), which must not pull Android Auto back over the iDrive screen chosen now
+    // (its retry after an ignored focus event), which must not pull CarPlay back over the iDrive screen chosen now
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
         int fd = open("/fs/ram3/nbt-aa-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
@@ -3089,7 +3087,7 @@ int probe() {
 //     (top: the cluster draws symbol 01 so) and previous (bottom), the focus on the title; turns move the focus, a
 //     push acts on it: next / play-pause / previous; it closes 10 s after the last action (a track change can take a
 //     while). With no list open a turn skips at once (up next, down previous). As the HMI's Bluetooth audio skip
-//     list. Android Auto: turn and push are the media keys, as before (no title from Android Auto here).
+//     list.
 //   Overlay menu (a long push, any session, the source ours): "Start avg speed" (or the running average, a push stops
 //     it), Trip / Vehicle / Hidden / Large (the overlay's mode, marked as the radio marks its station; a push switches
 //     and keeps it for the next session), "Alt. position" (decoder.altoverlay, as the Advanced setting).
@@ -3439,8 +3437,7 @@ void act(nbt::most::Client& most, const std::string& a) {
 // dir +1 a step down (0x7e: the focus one row down), -1 up. In a list (the track list too, user 2026-12-03) it moves
 // the focus. With none open (or "Call ended"): the track list with the focus on the arrow of that direction (up:
 // next, the top row; down: previous, the bottom one), no skip (user 2026-12-04: a turn is a glance at the title; a
-// push on the arrow skips). CarPlay alike (user 2026-12-04); an Android Auto phone that has sent no
-// title yet: the skip at once, as before (trackList).
+// push on the arrow skips). Without a track list (trackList): the skip at once.
 void onTurn(nbt::most::Client& most, int dir) {
     if (g_cur.kind != kNone && g_cur.kind != kEnded) {
         if (moveFocus(dir)) position(most);

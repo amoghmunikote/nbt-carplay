@@ -4,7 +4,7 @@
  *
  * No picture for stale_ms, counted from the later of the last picture and the last moment our page was away. While the
  * page is away the phone's pictures are not passed on at all (NBT_AA_BG_FOCUS: CarPlay drops them and asks for a key
- * frame after the return, Android Auto pauses its video), so that time says nothing about the phone. Counted from the
+ * frame after the return, CarPlay pauses its video), so that time says nothing about the phone. Counted from the
  * last picture alone (until 2026-12-14), every return after more than 5 s showed the page underneath until the key
  * frame came (0.07 to 1 s in the logs of 11 cars), and a return after a little less showed the picture, took it away
  * and showed it again.

@@ -1,4 +1,4 @@
-/* nbt_decoder: Android Auto's picture through the car's own video path (2026-11-19).
+/* nbt_decoder: the phone's picture through the car's own video path (2026-11-19).
  *
  * The phone's H.264 (Annex B, from native_service's FIFO) is decoded on the CPU with FFmpeg 2.8 (H.264 only, with its
  * SIMD assembly, scripts/ffmpeg_qnx.py) and handed to libnmsdk's INvVideo, which converts every picture into its own
@@ -7,7 +7,7 @@
  *   nbt_decoder --input FIFO [--ready FILE] [--size WxH] [--fps 30|60]
  *   nbt_decoder --bench FILE         decode only, as fast as possible, and print the rate (no display needed)
  *
- *   --input  Annex B stream; one writer per Android Auto session, the program stays for the next one
+ *   --input  Annex B stream; one writer per CarPlay session, the program stays for the next one
  *   --ready  created whenever the program waits for a writer (native_service starts the session after it)
  *   --size   window size on the display (default 1280x480; split screen 800x480)
  *   --fps    stream rate given to the car (default 30): picture timestamps and how long the car holds each picture
@@ -53,7 +53,7 @@
  *     waits for one, and surfaces come back only once the window is composited) and converts into it on the CPU
  *   - VideoRenderFrame params: word 0 picture structure (3 = frame), surface 0 = the one VideoFrame just filled
  *   - window layers (libwal_nvidia LayerId): 1024 EARLYVIDEO, 1052 VIDEO; the stream with id -28 lands in EARLYVIDEO
- *     (1052 - 28), which iDrive leaves alone while Android Auto is in front (car 2026-11-19)
+ *     (1052 - 28), which iDrive leaves alone while CarPlay is in front (car 2026-11-19)
  * The program ends with _exit(): returning through NvKdLaunch crashed in the libraries' cleanup (car 2026-11-19).
  */
 #include <dlfcn.h>
@@ -590,7 +590,7 @@ static void car_present(const struct picture* p, int repeat)
  *   - but the stream's mixer is created without room for a layer: see sub_mixer, which replaces it
  * So the subpicture is as large as the stream's buffers (1280 x 480 for the full window, one byte per pixel, 600 KB
  * per upload) with the box in it and the rest transparent; uploaded only when the box's picture changed (at most once
- * a second; the video itself is 0.9 MB per picture on the CPU path). It shows and hides with Android Auto's window by
+ * a second; the video itself is 0.9 MB per picture on the CPU path). It shows and hides with the phone picture's window by
  * itself, and also with hardware decoding. No box if the buffers are not the window's size (it would be scaled).
  * Position in the window: decoder.panelx / decoder.panely (default 875 + 384 - the box's width / 96: the right edge;
  * with the phone's navigation bar on the right, the left edge; "Alternative overlay position": next to the bar, see
@@ -601,12 +601,12 @@ static void car_present(const struct picture* p, int repeat)
  *   7.4 L/100km           42.1 km/h
  *   833 km        52 L        0.7 L/h (stationary) / 6.3 L/100km (moving)
  *   11.5°C    E 80°    O 73°    B 85%
- * White text on a translucent black background. Shown while Android Auto's window is shown full width and
+ * White text on a translucent black background. Shown while the phone picture's window is shown full width and
  * /fs/ram3/nbt-aa-panel-off does not exist ("Show info overlay" in iDrive). */
 #define PANEL_OFF_FILE "/fs/ram3/nbt-aa-panel-off"
 #define TRIP_KOMBI_FILE "/fs/ram3/nbt-aa-tripkombi"
 #define TRIP_CDS_FILE "/fs/ram3/nbt-aa-trip"
-/* user 2026-11-23: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like Android Auto's (radius 12), 20 px font
+/* user 2026-11-23: icons before the values, 22 px font, 4 px between lines (380 x 136, x 880, 20 px from the right edge, 12 px inner padding); at y 100, corners rounded like the phone picture's (radius 12), 20 px font
  * at full precision ("-12.5°C  E 105°  O 120°  B 100%" and "1036 km  57 L  112.5 L/100km" fit), inner padding 16 px
  * left / right and 8 px top / bottom: 356 x 112 */
 enum { PANEL_PAD_X = 12, PANEL_PAD_Y = 8 };
@@ -618,7 +618,7 @@ enum { PANEL_X = 875, PANEL_Y = 96, PANEL_W = 384, PANEL_H = 2 * 8 + 4 * PANEL_L
  * speed; "Vehicle", "Car" until 2026-12-03: range, tank, instantaneous consumption, temperatures, battery), as tall as the full box,
  * page 2 while /fs/ram3/nbt-aa-panel-page2 exists (long NAV in nbt_knob cycled them until 2026-11-28); "trip" / "car" =
  * the same box with only that page. At the end of the title: the short-term average speed while it runs,
- * else (two pages only) two dots for the page (as Android Auto shows pages: top right, same size, the current one
+ * else (two pages only) two dots for the page (as Android Auto, which this grew from, shows pages: top right, same size, the current one
  * white, the other grey). */
 #define PANEL_PAGE2_FILE "/fs/ram3/nbt-aa-panel-page2"
 enum { PANEL_PAGED_W = 256, PANEL_PAGED_H = PANEL_H, PANEL_H_MAX = PANEL_H };
@@ -1038,7 +1038,7 @@ enum { NV_SUB_CONFIGURE = 21, NV_SUB_PALETTE = 22, NV_SUB_FRAME = 23, NV_SUB_ABO
  * it into VideoRenderFrame's mixer (set by OnSubPictureFrame, cleared by OnSubPictureAbort); read for the log only */
 enum { SUB_SURFACE_AT = 0x114, SUB_FLAG_AT = 0x1a8 };
 
-/* background colour and opacity: decoder.panelbg, hex RRGGBBAA (user 2026-11-23: to match Android Auto's dark grey
+/* background colour and opacity: decoder.panelbg, hex RRGGBBAA (user 2026-11-23: to match the phone picture's dark grey
  * buttons; default 000000B4, translucent black; the car: 323232F0). Read when a stream is set up. Text colour and
  * outline follow from it (sub_box). Grey backgrounds are exact; for coloured ones red and blue may come out swapped
  * (the order of the library's colour table in the surface is not traced). */
@@ -1103,7 +1103,7 @@ static struct {
 } g_fps = {0, -1, 0, 0, 0, 0};
 
 /* ---- where the overlays go (2026-12-03, not car-tested) ----
- * CarPlay's dock and Android Auto's rail, the phone's navigation bar, run down the driver's side of the picture
+ * CarPlay's dock, the phone's navigation bar, runs down the driver's side of the picture
  * (/fs/ram3/nbt-aa-drive-side, written by native_service: "left" or "right"; none = left). Every overlay drawn into
  * the subpicture (the trip box, the volume popup, the frame rate box) stays clear of it:
  *   the volume popup centred as before, pushed past the bar only if it would reach it; the frame rate box in the top
@@ -1122,7 +1122,7 @@ static struct {
 enum { CP_NAVBAR_W = 140, AA_NAVBAR_W = 110, ALT_TRIP_DROP = 128, ALT_TRIP_INTO_BAR = 33 };
 static struct {
     int right;   /* the bar is on the right (right-hand drive) */
-    int bar;     /* its width now (CarPlay's or Android Auto's) */
+    int bar;     /* its width now (CarPlay's) */
     int left;    /* the trip box on the left (decoder.altoverlay), else on the right */
 } g_lay = {0, CP_NAVBAR_W, 0};
 
@@ -1456,7 +1456,7 @@ static void box_take(void)
  * car 2026-12-01), others "Volume".
  * By hand: echo "1 12 40 0 1" > /fs/ram3/nbt-aa-volume
  * The first line read is only the starting point. Shown for VOL_SHOW_MS after the last change (the stock timing is
- * not measured), only while Android Auto's window is shown (otherwise iDrive's own popup is on screen).
+ * not measured), only while the phone picture's window is shown (otherwise iDrive's own popup is on screen).
  * decoder.novolume (file in the package): never shown. */
 #define VOL_FILE "/fs/ram3/nbt-aa-volume"
 enum { VOL_W = 540, VOL_H = 84, VOL_SHOW_MS = 3000, VOL_POLL_MS = 50 };
@@ -1921,7 +1921,7 @@ static void settings_poll(long long now)
 }
 
 /* every window policy round (main thread). The box: drawn every second (the short-term average speed integrates
- * there); put into the picture only while Android Auto's window is shown, it hides and shows with that window by
+ * there); put into the picture only while the phone picture's window is shown, it hides and shows with that window by
  * itself (it is part of the window's picture); /fs/ram3/nbt-aa-panel-off ("Show info overlay") hides it. The volume popup:
  * vol_policy. One upload for both. */
 static void panel_policy(void)
@@ -2672,7 +2672,7 @@ static int hw_get_buffer(AVCodecContext* avctx, AVFrame* frame, int flags)
 }
 
 /* Reconfigure the already-open hardware INvVideo stream in-place for a new coded resolution (e.g. CarPlay 1280x480
- * <-> Android Auto 1280x720) without touching the KD/WAL stream or its RGB output buffers.
+ * <-> CarPlay 1280x720) without touching the KD/WAL stream or its RGB output buffers.
  * Verified in libnmsdk.so (2014): CNvVideoKDWM::OnVideoConfigure calls CVideo::Destroy() when already configured,
  * cleanly freeing the old NVVADecoder, mixer, 20 NV24 surfaces and subpicture surface while leaving the KD stream
  * (CVideo + 0x130), buffer map (+0x140), m_streamCreated (+0x158) and output buffers intact. OnVideoConfigure resets
@@ -2816,7 +2816,7 @@ static int decoder_open(void)
 static void decoder_reset(void)
 {
     /* Reopen only FFmpeg's H.264 parser between sessions so switching between CarPlay (Apple VideoToolbox) and
-     * Android Auto (MediaCodec) starts with clean SPS/PPS/DPB state while keeping the car's INvVideo stream and
+     * CarPlay (MediaCodec) starts with clean SPS/PPS/DPB state while keeping the car's INvVideo stream and
      * hardware surfaces alive for the whole boot. */
     if (g_dec)
         avcodec_free_context(&g_dec);
@@ -3055,7 +3055,7 @@ static int read_session(int fd)
  * The notice over iDrive needs the car stream, which can be set up once per boot (a second nbt_decoder gets no
  * picture, native_service) and used to come with the phone's first picture. So while a new version is being checked
  * (NOTICE_FILE) one black 1280x480 picture (nbt_boot_picture.h) is decoded at the start, the way the phones' pictures
- * are (with --hw by the car): it sets the stream up as CarPlay's 1280x480 pictures do; Android Auto's 1280x720 ones
+ * are (with --hw by the car): it sets the stream up as CarPlay's 1280x480 pictures do; the phone picture's 1280x720 ones
  * reconfigure it in place later (car_reconfigure_hw), as when the phone changes. Only once iDrive is ready
  * (native_service's "MARKER HMIReady" wait, car 2026-11-18: a stream set up before it waited 3 s per upload for good;
  * it then writes hmi.ready into the current folder and starts us), for the full 1280x480 window, and when no stream

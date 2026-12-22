@@ -313,7 +313,7 @@ static int notice_draw(int look, int fw, int fh)
     notice_panel(w, h);
     if (look) {   /* every pixel opaque: the rounded panel and outline, near-black corners, the text where it covers at
                    * least half a pixel. Nothing may blend with the picture under it: over iDrive that is our stream's
-                   * last picture, after a phone CarPlay's or Android Auto's (car 2026-12-11: the text's edges showed
+                   * last picture, after a phone's (car 2026-12-11: the text's edges showed
                    * the phone's white through), not iDrive's */
         for (int i = 0; i < n; ++i) {
             const int c = g_notice.ink[i], cover = g_notice.cover[i], inner = g_notice.inner[i];

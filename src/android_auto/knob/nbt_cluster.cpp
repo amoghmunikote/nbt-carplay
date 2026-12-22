@@ -1,4 +1,4 @@
-// nbt_cluster - Android Auto turn-by-turn in the 6WB instrument cluster (version 2, 2026-11-08).
+// nbt_cluster - CarPlay turn-by-turn in the 6WB instrument cluster (version 2, 2026-11-08).
 //
 // The cluster draws the navigation graphics itself: the NBT remote-controls a graphics terminal in it over MOST
 // (device 0x0101, FBlock 0x82 "HUDTerminal", inst 00; see docs/CLUSTER-HUDTERMINAL.md). Car-verified commands
@@ -806,7 +806,7 @@ int main(int argc, char** argv) {
                 // road shield (A = blue, B = yellow) in both RoadIcon areas when the step's road carries a number
                 std::string sh = roadShield(n.road);
                 if (sh.empty()) sh = roadShield(n.road2);
-                // speed limit: Android Auto sends none; only the demo has one so far (sign drawn into the same picture)
+                // speed limit: the phone sends none; only the demo has one so far (sign drawn into the same picture)
                 char key[32]; snprintf(key, sizeof(key), "%s|%d", sh.c_str(), n.speedLimit);
                 if (key != shownShield) {
                     if (!sh.empty() || n.speedLimit > 0) {

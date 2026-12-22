@@ -1,6 +1,6 @@
 // nbt_key - TEST TOOL: send an iDrive controller key to the HMI as if the controller had sent it (2026-11-12).
 //
-// Why: in the Android Auto split-screen mode a tilt right moves the iDrive focus into the split screen, and the plugin's
+// Why: in the CarPlay split-screen mode a tilt right moves the iDrive focus into the split screen, and the plugin's
 // focus event does not bring it back quickly. A BACK pressed right after fixes it (user, car 2026-11-12). nbt_knob only
 // observes, so iDrive cannot be kept from seeing the tilt; the idea is to answer it with a BACK.
 //

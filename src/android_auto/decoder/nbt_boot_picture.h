@@ -4,7 +4,7 @@
  * nbt_boot_picture.h - a black 1280x480 H.264 picture (SPS, PPS, IDR; Constrained Baseline, flat scaling, one slice)
  * that nbt_decoder decodes at boot while a new version is being checked (user 2026-12-11: the stability notice over
  * iDrive before any phone connects; nbt_decoder.c, boot_picture), so its car stream exists from then on, set up as
- * CarPlay's 1280x480 pictures set it up (Android Auto's 1280x720 ones reconfigure it in place later, as when the phone
+ * CarPlay's 1280x480 pictures set it up (the phone picture's 1280x720 ones reconfigure it in place later, as when the phone
  * changes). From the NBT project's main-menu badge (2026-12-07, its boot picture of the last phone's size). Made once
  * with FFmpeg / libx264:
  *   ffmpeg -f lavfi -i color=c=black:s=1280x480:r=60 -frames:v 1 -c:v libx264 -profile:v baseline -level 3.1
