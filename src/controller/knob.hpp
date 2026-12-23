@@ -197,6 +197,7 @@ extern long long g_callBackMs;
 extern int g_sourceBeforeOurSwitch;
 extern bool g_auxOpensCp;
 unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn);
+bool connectionOn(nbt::most::Client& most, unsigned conn);
 const char* const kOutWant = NBT_RAM_OUT_WANT;
 bool requestSource(nbt::most::Client& most, unsigned source);
 void auxPendingIfNeeded(nbt::most::Client& most);
@@ -350,6 +351,7 @@ bool callNow();}  // namespace
 void onVolKnob(const nbt::most::View& m, void*);
 void onVolume(const nbt::most::View& m, void*);
 bool takeMutePause();   // true once if the phone is paused because of the mute key
+void unmuteOnPlayIfNeeded(nbt::most::Client& most);
 const char* const kAuxSourceFile = NBT_RAM_AUXSOURCE;
 void listenIfNeeded(nbt::most::Client& most);
 void sourceBackIfNeeded(nbt::most::Client& most);

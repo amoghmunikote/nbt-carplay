@@ -82,6 +82,7 @@ int main(int argc, char** argv) {
         printf("[Knob] no room for the cluster list route (the HMI's lists are not answered)\n");
     if (!most.addRoute(0x03, 0x00, 0x053, nbt::most::kAny, &onSourceResult, NULL)) printf("[Knob] no room for the switch result route\n");
     if (!most.addRoute(0x03, 0x00, 0x054, nbt::most::kAny, &onSourceResult, NULL)) printf("[Knob] no room for the remove result route\n");
+    if (!most.addRoute(0x03, 0x00, 0xC05, nbt::most::kAny, &onSourceResult, NULL)) printf("[Knob] no room for the unmute result route\n");
     g_btAudio = wheelKey("NBT_BT_AUDIO", 1) != 0 && !trace;
     g_telMode = !trace && telModeOff();
     if (g_telMode && getenv("NBT_CP_TEL") && !strcmp(getenv("NBT_CP_TEL"), "0")) {
@@ -126,6 +127,7 @@ int main(int argc, char** argv) {
         g_promptConn = trace ? 0 : (v && *v ? (unsigned)strtoul(v, 0, 16) : 0xB8u);
     }
     unlink(kPromptReady);
+    unlink(NBT_RAM_MEDIA_MUTED);
     unlink(kSiriMicOk);
     g_siriPrepro = wheelKey("NBT_SIRI_PREPRO", 1) != 0 && !trace;
     if (g_siriPrepro || g_telMode) {   // Siri's scenario, and the CarPlay-only call mode's AmxHandsfree_NAD
@@ -216,6 +218,7 @@ int main(int argc, char** argv) {
         if (!trace) { screenIfNeeded(most); telStatusIfNeeded(most); redirectIfNeeded(most); }
         if (!trace) restoreSourceIfNeeded(most);       // before the play switch: sees the session start first
         playSwitchIfNeeded(most);
+        if (!trace) unmuteOnPlayIfNeeded(most);
         if (!trace) listenIfNeeded(most);
         if (!trace) sourceBackIfNeeded(most);
         if (!trace) resumeBackIfNeeded(most);

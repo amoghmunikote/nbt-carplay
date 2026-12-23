@@ -65,12 +65,36 @@ int g_sourceBeforeOurSwitch = -1;          // the main source when we last switc
 
 bool g_auxOpensCp = true;
 
-// one ConnectionMaster command to 100E (seen in the car): fkt 053 BuildHighSyncConnection / 054 Remove..., op 6
-// StartResultAck, data {handle hi, lo, connection hi, lo}. Returns the handle (0 = not sent).
-unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn) {
+static unsigned nextHandle() {
     static unsigned handle = 0x0100;
     handle = (handle + 1) & 0xFFFF;
     if (handle < 0x0100) handle = 0x0100;                         // keep clear of the HMI's small handles
+    return handle;
+}
+
+static unsigned g_activityHandle = 0;     // handle of our last C05, for its result's log line
+
+// ConnectionMaster C05, a connection on (1) or off (0): what iDrive itself sends to mute or unmute a source
+// (CHmiAudioSink::muteAudioSource in HmiMain3D, 0x899c692 -> 0x8b831b4): op 6, data {handle hi, lo, connection hi, lo,
+// on}. Not a toggle. Whether it also lifts the radio button's mute is not known from a car.
+bool connectionOn(nbt::most::Client& most, unsigned conn) {
+    g_activityHandle = nextHandle();
+    nbt::most::Msg m;
+    m.txType = 0; m.varTag = 1; m.varVal = 0;
+    m.dst = 0x100E; m.src = (uint16_t)most.deviceId(); m.fblock = 0x03; m.inst = 0x00; m.fkt = 0xC05; m.opType = 0x6;
+    m.hdrTag = 0xFFFFu;
+    const uint8_t d[5] = { (uint8_t)(g_activityHandle >> 8), (uint8_t)g_activityHandle, (uint8_t)(conn >> 8),
+                           (uint8_t)conn, 0x01 };
+    m.data.assign(d, d + 5);
+    const bool ok = most.send(m);
+    printf("[Mute] connection %02X on (C05, handle %04X): %s\n", conn, g_activityHandle, ok ? "sent" : "FAILED");
+    return ok;
+}
+
+// one ConnectionMaster command to 100E (seen in the car): fkt 053 BuildHighSyncConnection / 054 Remove..., op 6
+// StartResultAck, data {handle hi, lo, connection hi, lo}. Returns the handle (0 = not sent).
+unsigned connectionCmd(nbt::most::Client& most, unsigned fkt, unsigned conn) {
+    const unsigned handle = nextHandle();
     nbt::most::Msg m;
     m.txType = 0; m.varTag = 1; m.varVal = 0;
     m.dst = 0x100E; m.src = (uint16_t)most.deviceId(); m.fblock = 0x03; m.inst = 0x00; m.fkt = (uint16_t)fkt; m.opType = 0x6;
@@ -195,10 +219,11 @@ void promptRouteIfNeeded(nbt::most::Client& most) {
 
 // 100E's answer to our build / remove: ResultAck (D) or ErrorAck (9, "06 nn" = parameter nn wrong, 42 not available)
 void onSourceResult(const nbt::most::View& m, void*) {
-    if ((m.fkt != 0x053 && m.fkt != 0x054) || m.len < 2 || m.data[0] == 0x00) return;  // handles below 0x0100: the HMI's
+    if ((m.fkt != 0x053 && m.fkt != 0x054 && m.fkt != 0xC05) || m.len < 2 || m.data[0] == 0x00) return;  // handles below 0x0100: the HMI's
     const unsigned handle = (unsigned)m.data[0] << 8 | m.data[1];
-    printf("[Source] %s handle %04X: %s", m.fkt == 0x053 ? "build" : "remove", handle,
-           m.op == 0xD ? "done" : m.op == 0x9 ? "ERROR" : "?");
+    if (m.fkt == 0xC05 && handle != g_activityHandle) return;          // the HMI's own
+    printf("[Source] %s handle %04X: %s", m.fkt == 0x053 ? "build" : m.fkt == 0x054 ? "remove" : "on", handle,
+           m.op == 0xD ? "done" : m.op == 0x9 || m.op == 0xF ? "ERROR" : "?");
     for (size_t i = 2; i < m.len && i < 8; ++i) printf(" %02x", m.data[i]);
     printf("\n");
     if (m.fkt == 0x053 && handle == g_promptHandle && g_promptBuilt && m.op == 0xD) {

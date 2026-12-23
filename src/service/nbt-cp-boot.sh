@@ -158,18 +158,14 @@ if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
   slay nbt_cluster 2>/dev/null
   sleep 1
   cp $S/nbt_cluster $R/nbt_cluster && chmod 700 $R/nbt_cluster
-  # The classic head-up display (the layout confirmed in the car): the guidance goes into the HUD's own elements (6WA
-  # extended with HUD) and the cluster is left alone. touch $P/hud-off = the newer drawing instead, for the cluster and
-  # the head-up display (its HUD layout was wrong in an F15, car 2026-12-22)
-  TF=--topframe-hud
-  test -e $P/hud-off && TF=
-  # the newer drawing asks 6WA or 6WB at the start (touch $P/cluster-6wa or $P/cluster-6wb to skip the question) and the
-  # 6WA's colour HUD layout too (touch $P/cluster-f15-hud to force it)
-  CA=
-  test -e $P/cluster-6wa && CA=--6wa
-  test -e $P/cluster-6wb && CA=--6wb
-  F15=
-  test -e $P/cluster-f15-hud && F15=--f15-hud
+  # The profile for an F15 with the 6WA cluster and head-up display (valinet's colour HUD layout): set outright, the
+  # cluster is not asked. touch $P/cluster-6wb = a 6WB cluster instead. touch $P/hud-classic = the classic head-up
+  # display (arrow, street and distance in the HUD's own elements, the cluster left alone)
+  CA=--6wa
+  F15=--f15-hud
+  test -e $P/cluster-6wb && CA=--6wb && F15=
+  TF=
+  test -e $P/hud-classic && TF=--topframe-hud
   (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster $CA $TF $F15 </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
   echo 'cluster guidance started'
 fi
