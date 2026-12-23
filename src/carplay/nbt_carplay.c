@@ -231,10 +231,23 @@ static int wireless_local(struct iap2_carplay* cp)
      * the iPhone went out of range, the car's one connect after the session was answered while it was still away,
      * and nothing connected it when it came back) */
     {
-        int busy_n = 0, busy_set = 0;
+        int busy_n = 0, busy_set = 0, there = 0;
+        long long tried = 0;
         flag_set(BT_WAIT_FLAG, 0);
         while (!g_stop && !airplay_sessions()) {
-            const int br = bt_open();
+            const int was = there;
+            int br;
+            if (wifi_link_downs() != g_local_downs) {
+                flag_clear(BT_WAIT_FLAG);
+                return 1;
+            }
+            there = bt_present();
+            if ((!there || was) && tried && ms_now() - tried < 1000) {   /* at once when the channel appears, else every second */
+                sleep_ms(100);
+                continue;
+            }
+            tried = ms_now();
+            br = bt_open();
             if (br == 0)
                 break;
             if (br == -2) {
@@ -251,11 +264,7 @@ static int wireless_local(struct iap2_carplay* cp)
                     busy_set = 0;
                 }
             }
-            if (wifi_link_downs() != g_local_downs) {
-                flag_clear(BT_WAIT_FLAG);
-                return 1;
-            }
-            sleep_ms(1000);
+            sleep_ms(100);
         }
         flag_clear(BT_WAIT_FLAG);
     }

@@ -268,6 +268,7 @@ void wifi_link_hang_up(void);                            /* the end: the iPhone'
 void wifi_link_hang_up_old(void);                        /* ... the next run: reset again once the iPhone is heard */
 void wifi_link_beacons(unsigned seconds);                /* nbt_wifi: beacons off that long (0: on) */
 /* cp_bt.c: iAP2 over the car's own Bluetooth (/dev/IAP1) */
+int bt_present(void);                                    /* 1: /dev/IAP1 is there (nothing opened) */
 int bt_open(void);                                       /* 0 = open (a reader thread runs), -2 = EBUSY, -1 = other */
 int bt_write(void* ctx, const unsigned char* b, unsigned n);
 int bt_read(void* ctx, unsigned char* b, unsigned n, unsigned ms);

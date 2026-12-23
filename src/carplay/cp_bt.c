@@ -67,6 +67,11 @@ static void* reader(void* arg)
     return 0;
 }
 
+int bt_present(void)   /* no open: nbt_iapgate counts and logs those */
+{
+    return access(IAP1, F_OK) == 0;
+}
+
 int bt_open(void)
 {
     static int said_errno = -1;

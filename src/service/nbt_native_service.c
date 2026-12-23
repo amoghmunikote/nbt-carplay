@@ -9,7 +9,8 @@
  *   3. keep the wireless programs up: nbt_iapgate, nbt_btlink (the car's Bluetooth), nbt_wifi (the stick)
  *   4. run one nbt_carplay session, until the iPhone goes, the stick is unplugged, the head unit sleeps or the session
  *      fails
- * While the head unit sleeps (car off, display off) all of the wireless programs are stopped, so the iPhone is let go.
+ * nbt_wifi is started with the head unit and stays up, between sessions and while the head unit sleeps (car off, display
+ * off); then the iPhone is let go: no session, nbt_btlink stopped, the network on hold (NBT_RAM_WIFI_HOLD).
  * nbt_knob (iDrive controller) runs for the whole service life. A cable only charges the iPhone
  * (accessory_window keeps iDrive's own iPod driver off it).
  *
@@ -533,7 +534,11 @@ static void drive_side(void)
 #define STICK_VENDOR 0x0bda
 #define STICK_PRODUCT 0x8179
 #define STICK_SETTLE_MS 6000
+/* plugged in when we first look: the head unit started with it, and the launcher is through with it by then (car 2026-12-23:
+ * seen 14 s and reset 16 s after the start, our first look at some 17 s) */
+#define STICK_SETTLE_BOOT_MS 3000
 static long long g_stick_since;   /* when it was first seen, 0 = not plugged in */
+static long long g_stick_settle = STICK_SETTLE_MS;
 
 /* asks the QNX "usb" tool; 1: the stick is plugged in and has settled */
 static int stick_ready(void)
@@ -541,9 +546,10 @@ static int stick_ready(void)
     FILE* f = popen("LD_LIBRARY_PATH=/lib:/usr/lib:/opt/sys/lib usb", "r");
     char line[256];
     unsigned vendor = 0, x;
+    static int looked, missed;
     int there = 0;
     if (!f)
-        return 0;
+        return g_stick_since && ms() - g_stick_since >= g_stick_settle;   /* not known: as it was */
     while (fgets(line, sizeof(line), f)) {
         if (sscanf(line, "Device Address : %u", &x) == 1)
             vendor = 0;
@@ -553,16 +559,23 @@ static int stick_ready(void)
             there = 1;
     }
     pclose(f);
-    if (there && !g_stick_since)
+    missed = there ? 0 : missed + 1;
+    if (!there && g_stick_since && missed < 3)
+        there = 1;   /* one odd answer does not take the stick down (nbt_wifi sees it unplugged by itself) */
+    if (there && !g_stick_since) {
+        g_stick_settle = looked ? STICK_SETTLE_MS : STICK_SETTLE_BOOT_MS;
         printf("[native] the Wi-Fi stick is plugged in\n");
+    }
+    looked = 1;
     g_stick_since = !there ? 0 : g_stick_since ? g_stick_since : ms();
-    return there && ms() - g_stick_since >= STICK_SETTLE_MS;
+    return there && ms() - g_stick_since >= g_stick_settle;
 }
 
 /* The programs that run while the stick is plugged in: nbt_iapgate (keeps iDrive's iPod driver off the iPhone's Bluetooth
  * channel /dev/IAP1; first, so that driver never gets it), nbt_btlink (opens that channel), nbt_wifi (the access point,
  * which outlives the sessions). A program that ended is started again after 10 s. */
 static Child g_iapgate, g_btlink, g_wifi;
+enum { W_IAPGATE, W_BTLINK, W_WIFI };
 
 static void wireless_start(int i)
 {
@@ -588,6 +601,31 @@ static void wireless_up(void)
     int i;
     for (i = 0; i < 3; ++i)
         wireless_start(i);
+}
+
+/* nbt_wifi lets no phone in, or does again. On hold only once the session has ended: its hang-up still goes over the air */
+static void wifi_hold(int on)
+{
+    static int is;
+    if (on == is)
+        return;
+    is = on;
+    if (on) {
+        const int fd = open(NBT_RAM_WIFI_HOLD, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (fd >= 0)
+            close(fd);
+    } else
+        unlink(NBT_RAM_WIFI_HOLD);
+}
+
+/* the head unit sleeps: the iPhone's Bluetooth channel closed; the stick stays on */
+static void phone_let_go(void)
+{
+    if (!alive(&g_btlink))
+        return;
+    printf("[native] wireless: the iPhone let go, the Wi-Fi stick stays on\n");
+    end(&g_btlink);
+    unlink(NBT_RAM_BT_WAIT);
 }
 
 static void wireless_down(const char* why)
@@ -634,6 +672,47 @@ static int asleep(void)
         printf("[native] the head unit %s\n", now_asleep ? "sleeps: CarPlay disconnected until it wakes" : "is awake again");
     said = now_asleep;
     return now_asleep;
+}
+
+/* ---- a CarPlay session's program ------------------------------------------------------------------------------------ */
+
+static int gated(int gate)   /* the HMI gate: the phone only after the CarPlay page was opened */
+{
+    return (gate || access(GATE_FILE, F_OK) == 0) && access(HMI_REQUEST_FILE, F_OK);
+}
+
+static Child carplay_start(unsigned session, int sharp, int want60)
+{
+    char* args[8];
+    char name[40];
+    int n = 0, fd;
+    snprintf(name, sizeof(name), "carplay-%u.log", session);
+    args[n++] = "./nbt_carplay";
+    if (!sharp) {   /* split800 / decoder.800 */
+        args[n++] = "--size";
+        args[n++] = "800x480";
+    }
+    if (!want60) {
+        args[n++] = "--fps";
+        args[n++] = "30";
+    }
+    args[n] = 0;
+    unlink(NBT_RAM_MEDIA);
+    /* there from the start, so that "gone" always means that an iPhone has come: nbt_carplay's own may be gone again before
+     * anyone looks when the iPhone is there already */
+    fd = open(NBT_RAM_BT_WAIT, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0)
+        close(fd);
+    drive_side();
+    return spawn(args, 0, name);
+}
+
+static void carplay_end(Child* carplay)
+{
+    end(carplay);
+    unlink(NBT_RAM_BT_OFF);   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
+    unlink(NBT_RAM_BT_WAIT);
+    unlink(NBT_RAM_PHONECALL);
 }
 
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
@@ -787,6 +866,7 @@ int main(int argc, char** argv)
      * with the Cinemo library path), so it gets its own library path for the fork. */
     unlink(NBT_RAM_BT_OFF);   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
     unlink(NBT_RAM_PHONECALL);   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
+    unlink(NBT_RAM_WIFI_HOLD);   /* wifi_hold() makes it */
     if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
         char* args[] = {"./nbt_knob", 0};
         setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
@@ -810,14 +890,26 @@ int main(int argc, char** argv)
             fclose(f);
         }
         while (!stopping && ms() < 60000 && system("sloginfo 2>/dev/null | grep -q 'MARKER HMIReady'") != 0) {
-            /* the Wi-Fi stick does not wait for iDrive: it shows no picture, and needs some 8 s to its access point */
-            if (able && !asleep() && stick_ready())
-                wireless_start(2);
+            /* the Wi-Fi stick does not wait for iDrive, nor for the ignition: it shows no picture. The gate with it, so
+             * that iDrive's iPod driver never gets the iPhone's channel */
+            wifi_hold(asleep());
+            if (able && stick_ready()) {
+                wireless_start(W_IAPGATE);
+                wireless_start(W_WIFI);
+            }
             report("waiting_for_hmi", session);
             usleep(500000);
         }
         {
             long long until = ms() + grace * 1000;
+            /* nbt_carplay and the Bluetooth side now: the car connects the iPhone from this moment on, and only
+             * nbt_decoder has to wait. The iPhone needs longer than that to its first picture; should it be faster,
+             * cp_screen.c drops frames till the decoder reads and then asks for a key frame */
+            wifi_hold(asleep());
+            if (!stopping && able && !asleep() && stick_ready() && !gated(gate)) {
+                wireless_up();
+                carplay = carplay_start(++session, dmode_sharp, dmode_want60);
+            }
             while (!stopping && ms() < until)
                 usleep(100000);
         }
@@ -826,9 +918,7 @@ int main(int argc, char** argv)
     /* ---- one CarPlay session per loop pass ---- */
     while (!stopping) {
         long long next_look;
-        char* args[8];
-        int na = 0, waited = 0, up = 0, was_up = 0;
-        char cpname[40];
+        int up = 0, was_up = 0;
         g_phone_present = 0;
         if (!able) {
             report("waiting_for_phone", session);
@@ -836,14 +926,21 @@ int main(int argc, char** argv)
             continue;
         }
         if (asleep()) {
-            wireless_down("the head unit sleeps");
+            carplay_end(&carplay);
+            wifi_hold(1);
+            phone_let_go();
+            if (!alive(&g_wifi) && stick_ready())
+                wireless_start(W_WIFI);
             report("waiting_for_phone", session);
             sleep(1);
             continue;
         }
+        wifi_hold(0);
         if (!stick_ready()) {
-            if (!g_stick_since)
+            if (!g_stick_since) {
+                carplay_end(&carplay);
                 wireless_down("no Wi-Fi stick");
+            }
             report("waiting_for_phone", session);
             sleep(1);
             continue;
@@ -851,40 +948,27 @@ int main(int argc, char** argv)
         wireless_up();
         /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only taken after the CarPlay
          * page in the HMI was opened, which creates /fs/ram3/nbt-cp-request (see src/hmi/cp_entry_plugin.cpp). */
-        if ((gate || access(GATE_FILE, F_OK) == 0) && access(HMI_REQUEST_FILE, F_OK)) {
+        if (gated(gate)) {
+            carplay_end(&carplay);
             report("waiting_for_hmi", session);
             sleep(1);
             continue;
         }
-        ++session;
+        if (!alive(&carplay))   /* else started above, before the decoder */
+            ++session;
         if (!decoder_ready(&ndec, ndargv, session)) {
             report("connecting", session);
             sleep(2);
             continue;
         }
-        snprintf(cpname, sizeof(cpname), "carplay-%u.log", session);
-        args[na++] = "./nbt_carplay";
-        if (!dmode_sharp) {   /* split800 / decoder.800 */
-            args[na++] = "--size";
-            args[na++] = "800x480";
-        }
-        if (!dmode_want60) {
-            args[na++] = "--fps";
-            args[na++] = "30";
-        }
-        args[na] = 0;
-        unlink(NBT_RAM_MEDIA);
-        unlink(NBT_RAM_BT_WAIT);
-        drive_side();
-        carplay = spawn(args, 0, cpname);
+        if (!alive(&carplay))
+            carplay = carplay_start(session, dmode_sharp, dmode_want60);
         /* "running" (the other programs then treat CarPlay as active) only once an iPhone has come: nbt_carplay has its
          * BT_WAIT file there while it waits for one */
         report("connecting", session);
         next_look = ms() + 2000;
         while (!stopping && alive(&carplay) && alive(&ndec) && !asleep()) {
-            const int waits = access(NBT_RAM_BT_WAIT, F_OK) == 0;
-            waited |= waits;
-            if ((waited && !waits) != up) {
+            if ((access(NBT_RAM_BT_WAIT, F_OK) != 0) != up) {
                 up = !up;
                 was_up |= up;
                 g_phone_present = up;
@@ -900,15 +984,16 @@ int main(int argc, char** argv)
             usleep(200000);
         }
         report("draining", session);
-        end(&carplay);
-        unlink(NBT_RAM_BT_OFF);   /* nbt_knob: the NBT's Bluetooth audio for this iPhone back on */
-        unlink(NBT_RAM_BT_WAIT);
-        unlink(NBT_RAM_PHONECALL);
+        carplay_end(&carplay);
         /* manual connection: the press on "Use ..." was for that session; the next one waits for another */
         if (was_up && access(GATE_FILE, F_OK) == 0 && unlink(HMI_REQUEST_FILE) == 0)
             printf("[native] session over: the HMI request is used up\n");
-        if (!stopping)
-            sleep(3);
+        if (!stopping) {   /* after a session at once ready for the next; a start that failed: not again and again */
+            if (was_up)
+                usleep(500000);
+            else
+                sleep(3);
+        }
     }
 
 done:
@@ -922,6 +1007,7 @@ done:
     end(&knob);
     end(&lease);
     unlink("input.fifo");
+    unlink(NBT_RAM_WIFI_HOLD);
     if (!kept && access("decoder.pid", F_OK) != 0) {   /* decoder.pid: not taken over yet (an early end) */
         unlink("annexb.fifo");
         unlink("http.ready");

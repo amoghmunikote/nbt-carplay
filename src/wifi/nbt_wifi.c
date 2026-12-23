@@ -13,6 +13,11 @@
  * takes it down and waits again. One nbt_carplay at a time is connected to the socket; it gets the access point's data
  * (WL_LINK_UP) at once and again after every restart of the access point.
  *
+ * The stick stays on from the head unit's start for as long as it is plugged in. When nbt_carplay goes (its session is
+ * over) the phone is put off the network, nothing else. While NBT_RAM_WIFI_HOLD is there (the head unit sleeps) no phone
+ * is let in and the network is not to be seen, so a phone near the parked car keeps its own Wi-Fi; the radio, its
+ * firmware and the keys stay as they are, and the network is back at once.
+ *
  * usage: nbt_wifi [--conf FILE] [--firmware FILE] [--socket PATH] [--probe]
  *   --probe   lists the sticks the USB stack reports (2 s) and ends
  * Exit status: 0 stopped (SIGTERM), 1 could not start (wifi.conf, firmware), 2 wrong arguments, 3 switched off
@@ -32,6 +37,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "mbedtls/sha256.h"
+#include "../common/nbt_paths.h"
 #include "rtwn_r88eu.h"
 #include "vin7.h"
 #include "wifi_ap.h"
@@ -192,6 +198,7 @@ static struct ap g_ap;
 static struct dhcp_server g_dhcp;
 static volatile int g_beacon_dirty;
 static long long g_beacons_off_until;
+static volatile int g_hold;   /* NBT_RAM_WIFI_HOLD, as the access point has it */
 
 static int ap_send(void* ctx, const unsigned char* f, unsigned n, int mgmt, int mcast, unsigned rate, int sgi)
 {
@@ -299,12 +306,38 @@ static void beacon_enable(int on)
 
 /* ---- threads: received frames; nbt_carplay's socket ---- */
 
+/* the phone put off the network; the access point stays */
+static void phone_off(void)
+{
+    pthread_mutex_lock(&g_ap_m);
+    if (g_up_valid)
+        ap_deauth(&g_ap, 3);   /* leaving */
+    pthread_mutex_unlock(&g_ap_m);
+}
+
+static void hold(int on)
+{
+    if (on) {
+        phone_off();
+        g_hold = 1;
+        phone_off();   /* one that came in between */
+        beacon_enable(0);
+    } else {
+        g_hold = 0;
+        beacon_enable(1);
+        g_beacon_dirty = 1;
+    }
+    say("wifi: %s", on ? "on hold (the head unit sleeps): the stick stays on, no phone is let in" : "the network is open again");
+}
+
 static volatile int g_rx_run;
 static unsigned long long g_rx_transfers, g_rx_frames;
 
 static void rx_frame(const unsigned char* f, unsigned n)
 {
     ++g_rx_frames;
+    if (g_hold)
+        return;
     pthread_mutex_lock(&g_ap_m);
     ap_rx(&g_ap, f, n);
     pthread_mutex_unlock(&g_ap_m);
@@ -425,7 +458,7 @@ static void* link_thread(void* arg)
                         g_beacons_off_until = s ? ms_now() + s * 1000LL : 0;
                         say("link: beacons %s", s ? "off for a while" : "on");
                         if (g_up_valid)
-                            beacon_enable(!s);
+                            beacon_enable(!s && !g_hold);
                     }
                 }
                 if (got < 0)
@@ -441,6 +474,7 @@ static void* link_thread(void* arg)
             say("link: nbt_carplay went");
         }
         pthread_mutex_unlock(&g_link_m);
+        phone_off();   /* the session is over */
     }
     close(ls);
     unlink(g_socket);
@@ -517,19 +551,15 @@ static int make_passphrase(char* out, unsigned size)
     return 0;
 }
 
-/* the last 7 characters of the VIN: from the plugin (VIN7_FILE; at a start of the car it may come a little later than we
- * do), else the ones kept from an earlier start; "" when neither is there after 20 s */
+/* the last 7 characters of the VIN: VIN7_FILE, else the ones kept from an earlier start, else "". Not waited for: nothing
+ * writes VIN7_FILE in this package, and the 20 s this once waited for it kept the network down till after the iPhone was on
+ * the car's Bluetooth (car 2026-12-23: 45.7 s after the start instead of some 25) */
 static void vin7_get(char out[8])
 {
     char kept[8] = "";
-    const long long until = ms_now() + 20000;
-    const int have = vin7_read(VIN7_KEPT, kept);
     out[0] = 0;
-    if (!have && access(VIN7_FILE, F_OK))
-        say("wifi: waiting for the car's VIN (the network's name)");
-    while (!vin7_read(VIN7_FILE, out) && !have && !g_stop && ms_now() < until)
-        usleep(250000);
-    if (!out[0]) {
+    vin7_read(VIN7_KEPT, kept);
+    if (!vin7_read(VIN7_FILE, out)) {
         memcpy(out, kept, 8);
         return;
     }
@@ -563,13 +593,14 @@ static int run(const struct wifi_conf* conf, const unsigned char* fw, unsigned f
     char m[18];
     unsigned char mac[6];
     int rc, left = 0;
-    long long next_stats = ms_now() + 30000, next_tick = 0, next_beacon = 0;
+    long long next_stats = ms_now() + 30000, next_tick = 0, next_beacon = 0, next_hold = 0;
     /* 2.4 GHz only */
     const unsigned channel = conf->channel >= 1 && conf->channel <= 13 ? conf->channel : WIFI_DEFAULT_CHANNEL;
     memset(&health, 0, sizeof(health));
     *need_exit = 0;
     g_beacon_dirty = 0;
     g_beacons_off_until = 0;
+    g_hold = 0;
     g_rx_transfers = g_rx_frames = 0;
     g_usb = wusb_open();
     if (!g_usb)
@@ -649,7 +680,13 @@ static int run(const struct wifi_conf* conf, const unsigned char* fw, unsigned f
             ap_tick(&g_ap);
             pthread_mutex_unlock(&g_ap_m);
         }
-        if (g_beacon_dirty && t >= next_beacon) {
+        if (t >= next_hold) {
+            const int want = access(NBT_RAM_WIFI_HOLD, F_OK) == 0;
+            next_hold = t + 200;
+            if (want != g_hold)
+                hold(want);
+        }
+        if (g_beacon_dirty && !g_hold && t >= next_beacon) {
             if (wifi_health_beacon(&health, push_beacon() == 0)) {
                 say("wifi: beacon push failed %u times in a row: resetting", health.beacon_fails);
                 break;
@@ -658,7 +695,7 @@ static int run(const struct wifi_conf* conf, const unsigned char* fw, unsigned f
         }
         if (g_beacons_off_until && t >= g_beacons_off_until) {
             g_beacons_off_until = 0;
-            beacon_enable(1);
+            beacon_enable(!g_hold);
             say("wifi: beacons on again");
         }
         if (t >= next_stats) {

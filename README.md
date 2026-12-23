@@ -33,6 +33,9 @@ connects by itself, wirelessly, through a TP-Link TL-WN725N stick in the car's U
 Needs a **TP-Link TL-WN725N** (USB ID `0bda:8179`, 2.4 GHz) in the car's USB port: it makes the network. Without the stick
 there is no CarPlay; the head unit's own Wi-Fi is not used.
 
+The stick starts with the head unit and stays on. When CarPlay ends, the iPhone is put off the network and the stick
+keeps running; while the car is off but the head unit still runs, the network is hidden. Not tried in a car.
+
 Pair the iPhone with the car's Bluetooth as for calls, and leave Wi-Fi on. The car hands the iPhone the network's name and
 password over Bluetooth and starts CarPlay; Bluetooth is needed for every start, not for the session itself. There is no
 menu for it: any paired iPhone is used. `touch /var/opt/hmi/data/rw/NbtAppleCarplayRT/carplay.off` turns CarPlay off. Logs:
