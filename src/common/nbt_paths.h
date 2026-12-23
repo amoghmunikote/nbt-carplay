@@ -44,7 +44,6 @@
 #define NBT_RAM_LISTEN              "/fs/ram3/nbt-cp-listen"
 #define NBT_RAM_LOGGING             "/fs/ram3/nbt-cp-logging"
 #define NBT_RAM_MEDIA               "/fs/ram3/nbt-cp-media"
-#define NBT_RAM_MEDIA_MUTED         "/fs/ram3/nbt-cp-media-muted"
 #define NBT_RAM_MIC_OPEN            "/fs/ram3/nbt-cp-mic-open"
 #define NBT_RAM_MIC_RAW             "/fs/ram3/nbt-cp-mic-raw"
 #define NBT_RAM_NATIVE              "/fs/ram3/nbt-cp-native"

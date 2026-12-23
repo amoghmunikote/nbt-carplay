@@ -20,7 +20,7 @@ connects by itself, wirelessly, through a TP-Link TL-WN725N stick in the car's U
 | **Instrument cluster and head-up display** | The phone's navigation, drawn for an F15 with the 6WA cluster and head-up display: arrow, street, distance and distance bar. Not tried in a car. A file `hud-classic` in the package's folder brings back the classic head-up display (arrow, street and distance; confirmed in a car), `cluster-6wb` draws for a 6WB cluster |
 | **Voice assistant** | With CarPlay on screen, press the voice button for Siri; elsewhere it is BMW's voice control |
 | **Volume** | A compact bar at the top of the picture with the level in percent. **Show volume changes in CarPlay** in **Settings** turns it off. Not tried in a car |
-| **Mute** | The radio's on / off button mutes and pauses the media only; Siri, navigation and calls are played past the mute. Pressing it again, or starting the music on the phone, brings back the previous volume. Not tried in a car |
+| **Mute** | The radio's on / off button is for the music only: it pauses the phone and lifts the car's own mute, so Siri, navigation and calls stay audible. Pressing it again, or starting the music on the phone, plays at the previous volume. Not tried in a car |
 | **Sound** | Music and navigation through the car's speakers. CarPlay music reaches the amplifier unchanged (44.1 kHz, bit for bit at 0 dB gain); everything else goes through a high-quality resampler |
 | **Calls** | A call pauses the music and resumes it afterwards |
 | **Night mode** | Dark maps with the headlights on |

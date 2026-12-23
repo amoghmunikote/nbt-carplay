@@ -53,7 +53,6 @@ static int g_rate = 48000;
 #define STEREO_RATE 48000   /* input_stereo_1 / input_stereo_3 */
 #define SOURCE_FILE "/fs/ram3/nbt-cp-source"
 #define PROMPT_REQUEST "/fs/ram3/nbt-cp-prompt"
-#define MEDIA_MUTED_FILE "/fs/ram3/nbt-cp-media-muted"   /* nbt_knob: the radio's mute key muted the media */
 #define PROMPT_READY "/fs/ram3/nbt-cp-prompt-ready"
 #define PROMPT_MUTE_FILE "/var/opt/hmi/data/rw/NbtAppleCarplayRT/prompts-mute"
 
@@ -1616,8 +1615,7 @@ static void* prompt_thread(void* arg)
                 mute_on_prompt = access(PROMPT_MUTE_FILE, F_OK) == 0;
             }
             src = car_source();
-            ours = !mute_on_prompt && (src == -1 || src == (int)g_opt.aux_source) &&
-                   access(MEDIA_MUTED_FILE, F_OK) != 0;   /* muted: Siri, navigation and calls go over b8 */
+            ours = !mute_on_prompt && (src == -1 || src == (int)g_opt.aux_source);
             pthread_mutex_lock(&g_m);
             pending = g_q[Q_PROMPT].count || now - g_q[Q_PROMPT].last_in < 300;
             if (pending)
