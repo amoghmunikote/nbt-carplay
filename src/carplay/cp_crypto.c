@@ -6,6 +6,7 @@
  * B = k v + g^b, u = H(pad(A) | pad(B)), S = (A v^u)^b, K = H(S without leading zeros),
  * M1 = H(H(N) xor H(g) | H(user) | salt | pad(A) | pad(B) | K), M2 = H(pad(A) | M1 | K); pad = 384 bytes.
  */
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include "mbedtls/aes.h"
@@ -207,7 +208,7 @@ static void sha512_end(mbedtls_sha512_context* c, unsigned char out[64])
     mbedtls_sha512_free(c);
 }
 
-int srp_start(struct srp* s, const char* user, const char* password)
+static int srp_start(struct srp* s, const char* user, const char* password)
 {
     mbedtls_mpi N, g, x, v, b, k, t, B;
     mbedtls_sha512_context c;
@@ -277,6 +278,38 @@ int srp_start(struct srp* s, const char* user, const char* password)
     mbedtls_mpi_free(&B);
     mbedtls_platform_zeroize(h, sizeof(h));   /* the last hash: k, but x (from the PIN) was in it before */
     return r ? -1 : 0;
+}
+
+/* The next pairing's numbers made ahead: an iPhone pairs anew on every connection, and they took 0.65 s of the car's CPU
+ * while it waited (valinet/nbt-aacp 653c147, GPL-3.0). */
+static struct srp g_ahead;
+static pthread_t g_ahead_t;
+static int g_ahead_up;
+static pthread_mutex_t g_ahead_m = PTHREAD_MUTEX_INITIALIZER;
+
+static void* ahead_thread(void* arg)
+{
+    return srp_start(&g_ahead, "Pair-Setup", "3939") ? 0 : arg;
+}
+
+void srp_ahead(void)
+{
+    g_ahead_up = !pthread_create(&g_ahead_t, 0, ahead_thread, &g_ahead);
+}
+
+int srp_next(struct srp* s)
+{
+    void* made = 0;
+    pthread_mutex_lock(&g_ahead_m);   /* one taker; the next waits here */
+    if (g_ahead_up && !pthread_join(g_ahead_t, &made) && made) {
+        *s = g_ahead;
+        mbedtls_platform_zeroize(&g_ahead, sizeof(g_ahead));
+    }
+    g_ahead_up = 0;
+    pthread_mutex_unlock(&g_ahead_m);
+    if (made)
+        return 0;
+    return srp_start(s, "Pair-Setup", "3939");
 }
 
 int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigned char* M1, unsigned M1n,

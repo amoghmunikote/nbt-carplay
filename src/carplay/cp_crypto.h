@@ -40,7 +40,8 @@ struct srp {
     unsigned char v[384];
     char user[32];
 };
-int srp_start(struct srp* s, const char* user, const char* password);
+void srp_ahead(void);          /* makes the next pairing's numbers in a thread */
+int srp_next(struct srp* s);   /* those, or new ones; user "Pair-Setup", PIN 3939 */
 int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigned char* M1, unsigned M1n,
                unsigned char K[64], unsigned char M2[64]);   /* 0 = the client's proof is right */
 

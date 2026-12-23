@@ -974,7 +974,7 @@ static void pair_setup(struct session* s, const struct request* q, struct respon
     a->type = "application/pairing+tlv8";
     if (st[0] == 1) {   /* M1 -> M2: salt and B */
         const long long t0 = ms_now();
-        if (srp_start(&s->srp, "Pair-Setup", "3939")) {
+        if (srp_next(&s->srp)) {
             tlv_error(a, 2);
             return;
         }
@@ -2445,6 +2445,7 @@ int airplay_start(unsigned short port)
     if (pthread_create(&t, 0, listen_thread, 0))
         return -1;
     pthread_detach(t);
+    srp_ahead();
     say("airplay: listening on port %u", bound);
     return 0;
 }

@@ -307,6 +307,7 @@ void onBtUnit(const nbt::most::View& m, void*) {
     if (m.fkt == 0xC10 && (m.op == 0xC || m.op == 0xD) && m.len >= 8) {   // the device list, to whoever asked
         if (g_btList.size() != m.len || memcmp(&g_btList[0], m.data, m.len)) {
             g_btList.assign(m.data, m.data + m.len);
+            if (FILE* f = fopen(NBT_RAM_BT_LIST, "wb")) { fwrite(m.data, 1, m.len, f); fclose(f); }   // cp_iap2.c
             printf("[BT] device list (C10 op %X): %u bytes:", m.op, (unsigned)m.len);
             for (size_t i = 0; i < m.len && i < 48; ++i) printf(" %02x", m.data[i]);
             printf("%s\n", m.len > 48 ? " ..." : "");
@@ -551,7 +552,11 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
     g_btUserNew = false;
     pthread_mutex_unlock(&g_btMx);
     if (userNew) {   // the driver's own choice: kept, and the give-back of a session running now goes to it
-        writeBtUser(ua, usel, "chosen in iDrive");
+        // another phone's selection is no choice of the CarPlay phone (a friend's, connected in iDrive, would have become
+        // it; valinet/nbt-aacp 23fab5a). A new CarPlay phone becomes it at its first session (btUserSelFor)
+        uint8_t ka[6];
+        unsigned ksel = 0;
+        if (!readBtUser(ka, &ksel) || !memcmp(ka, ua, 6)) writeBtUser(ua, usel, "chosen in iDrive");
         if (g_btOff && !memcmp(g_btOffAddr, ua, 6)) g_btOffSel = usel & 0x17;
         if (g_btOn && !memcmp(g_btOnAddr, ua, 6) && (usel & 0x17)) g_btOnSel = usel & 0x17;
     }
@@ -567,6 +572,26 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
         g_btEnsureAt = now;
         g_btEnsureAskMs = 0;
         round = true;
+    }
+    // another phone has the car's Bluetooth (cp_iap2.c, bt_phone): the driver's phone is asked for though a phone is the
+    // car's telephone, at once and every 15 s while that phone is held
+    static long long otherNext = 0;
+    bool other = false;
+    if (FILE* f = fopen(NBT_RAM_BT_WAIT, "r")) {
+        char w[8] = "";
+        other = fgets(w, sizeof(w), f) && !strncmp(w, "other", 5);
+        fclose(f);
+    }
+    if (!other) otherNext = 0;
+    else if (now >= otherNext && !g_btCdWant && !g_btOn && !g_btOff) {
+        uint8_t a[6];
+        unsigned sel = 0;
+        if (readBtUser(a, &sel) && (sel & 0x03)) {
+            otherNext = now + 15000;
+            printf("[BT] another phone has the car's Bluetooth: %02x:%02x:%02x:%02x:%02x:%02x connected (%02X)\n", a[0], a[1],
+                   a[2], a[3], a[4], a[5], sel & 0x03);
+            btCdQueue(a, true, sel & 0x03);
+        }
     }
     if (!g_btEnsureAt || now < g_btEnsureAt) return;
     uint8_t tmp[6];

@@ -564,26 +564,30 @@ static int stick_ready(void)
  * which outlives the sessions). A program that ended is started again after 10 s. */
 static Child g_iapgate, g_btlink, g_wifi;
 
-static void wireless_up(void)
+static void wireless_start(int i)
 {
     static const char* const prog[3][2] = {{"./nbt_iapgate", "iapgate.log"}, {"./nbt_btlink", "btlink.log"},
                                            {"./nbt_wifi", "wifi.log"}};
     static long long next[3];
     Child* c[3] = {&g_iapgate, &g_btlink, &g_wifi};
-    int i;
-    for (i = 0; i < 3; ++i) {
-        char* args[2] = {0, 0};
-        if (alive(c[i]) || ms() < next[i])
-            continue;
-        if (c[i] == &g_wifi) {
-            unlink(NBT_RAM_WIFI_SOCKET);   /* a stale one of a run that crashed */
-            rename("wifi.log", "wifi.log.1");   /* what the run before said */
-        }
-        args[0] = (char*)prog[i][0];
-        *c[i] = spawn(args, 0, prog[i][1]);
-        printf("[native] wireless: %s started\n", prog[i][0] + 2);
-        next[i] = ms() + 10000;
+    char* args[2] = {0, 0};
+    if (alive(c[i]) || ms() < next[i])
+        return;
+    if (c[i] == &g_wifi) {
+        unlink(NBT_RAM_WIFI_SOCKET);   /* a stale one of a run that crashed */
+        rename("wifi.log", "wifi.log.1");   /* what the run before said */
     }
+    args[0] = (char*)prog[i][0];
+    *c[i] = spawn(args, 0, prog[i][1]);
+    printf("[native] wireless: %s started\n", prog[i][0] + 2);
+    next[i] = ms() + 10000;
+}
+
+static void wireless_up(void)
+{
+    int i;
+    for (i = 0; i < 3; ++i)
+        wireless_start(i);
 }
 
 static void wireless_down(const char* why)
@@ -806,6 +810,9 @@ int main(int argc, char** argv)
             fclose(f);
         }
         while (!stopping && ms() < 60000 && system("sloginfo 2>/dev/null | grep -q 'MARKER HMIReady'") != 0) {
+            /* the Wi-Fi stick does not wait for iDrive: it shows no picture, and needs some 8 s to its access point */
+            if (able && !asleep() && stick_ready())
+                wireless_start(2);
             report("waiting_for_hmi", session);
             usleep(500000);
         }

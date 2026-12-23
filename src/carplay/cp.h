@@ -155,6 +155,9 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode);
 /* the Bluetooth address in one parameter of an iPhone's 4e0e, 6 bytes or text (pure, tested on host): 0 and the address
  * in a, -1 = none in it. Whether that phone may have our Wi-Fi: its tick, bt/<addr>.on (cp_iap2.c, bt_phone) */
 int iap2_bt_addr(const unsigned char* v, unsigned n, unsigned char a[6]);
+/* 1 = address a is another of the car's phones (in its device list) than the driver's (user: the bt-user text, 0 none);
+ * 0 = the driver's, or it cannot be told (pure) */
+int iap2_bt_other(const unsigned char a[6], const unsigned char* list, int list_n, const char* user);
 /* Bluetooth CarPlayStartSession retry / timeout decision (pure, tested on host): 0 = wait, 1 = send again, -1 = give up */
 int iap2_bt_start_retry(long long now, long long first_sent, long long last_sent, long long lease_ms, int sent_count,
                         int airplay_up);
