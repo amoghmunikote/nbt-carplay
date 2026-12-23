@@ -17,17 +17,17 @@ static int pill_text_width(const char* t)
     return w;
 }
 
-/* centred across the area beside CarPlay's bar, at the top */
+/* centred across the picture, at the top; pushed past CarPlay's bar only if it would reach it */
 int vol_x(void)
 {
-    const int avail = g_sub.fw - g_lay.bar;
-    const int base = g_lay.right ? 0 : g_lay.bar;
-    int x = base + (avail - PILL_W) / 2;
-    if (x < 0)
-        x = 0;
-    if (x + PILL_W > g_sub.fw)
-        x = g_sub.fw - PILL_W;
-    return x;
+    const int left = g_lay.right ? 0 : g_lay.bar;
+    const int right = g_sub.fw - (g_lay.right ? g_lay.bar : 0);
+    int x = (g_sub.fw - PILL_W) / 2;
+    if (x < left)
+        x = left;
+    if (x + PILL_W > right)
+        x = right - PILL_W;
+    return x < 0 ? 0 : x;
 }
 
 int vol_y(void)

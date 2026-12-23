@@ -347,7 +347,7 @@ void sub_commit(void);
 
 /* ---- the volume bar ----
  * iDrive's own volume popup is behind CarPlay's picture, so ours is drawn into it: a 376 x 48 pill at the top, centred
- * beside CarPlay's bar (vol_x, g_lay), with an icon by the kind of sound, a bar and the percent. It slides down and
+ * across the picture (vol_x), with an icon by the kind of sound, a bar and the percent. It slides down and
  * fades in, stays PILL_SHOW_MS after the last change and slides back up.
  * The level comes from /fs/ram3/nbt-cp-volume, one line "<number> <level> <maximum> <muted 0/1> <type>", written by
  * nbt_knob from the audio master's volume status (MOST 20/00 C08) on every step (the number counts up, so the same
