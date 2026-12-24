@@ -114,7 +114,26 @@ bool g_btOn = false;                  // Audio on is still to be done for g_btOn
 // unless a phone is the car's telephone by then (the driver connected one in iDrive, maybe with other settings): the
 // car's telephone is asked (PhoneConnectionStatus, telAsk) and any connected phone leaves everything as it is (the
 // leftover is dropped, nothing sent).
+//
+// Wireless CarPlay comes over the car's own Bluetooth, so it needs the opposite: while nbt_carplay waits for the iPhone
+// (NBT_RAM_BT_WAIT) the hold ends as soon as the Bluetooth unit has been heard (some 35 s after a start; a request before
+// that is lost). At once after a drive that ended during CarPlay (g_btOnLeftover: the selection may still be 00, and then
+// the car does not connect the iPhone itself), also with a phone connected, as that one can be another's; else
+// kBtCarFirstMs later, as the car connects the phone itself first. Car 2026-12-22: the unit heard at 35.5 s, the
+// selection only sent at 78.4 s. As valinet/nbt-aacp 592d0fe4 and 689ebeca.
 long long g_btOnHoldUntil = 0, g_btHoldAskMs = 0;
+
+bool g_btOnLeftover = false;
+
+static const long long kBtCarFirstMs = 5000;   // the car's own connecting (car 2026-12-23: its telephone up after 3.3 s)
+
+static const long long kBtRoundMs = 15000;     // from one connect request to the next while nbt_carplay waits
+
+static bool btCarplayWaits() { return access(NBT_RAM_BT_WAIT, F_OK) == 0; }
+
+static long long g_btEnsureSoon = 0;           // g_btEnsureAt's earlier time, while nbt_carplay waits (0 = none)
+
+static long long g_btConnectedAskMs = 0;       // when the unit last took a BTDConnectAs: it is still connecting then
 
 uint8_t g_btOnAddr[6];
 
@@ -374,14 +393,15 @@ void btOwnIfNeeded(nbt::most::Client& most) {
     printf("[BT] Get 54/00 201 BD_Address -> %04X (%d): %s\n", g_btUnit, g_btOwnAsks, ok ? "sent" : "FAILED");
 }
 
-// queue BTDConnectAs (connect true) / BTDDisconnectAs for `a` with the profile bits `mask` (01 telephone, 02 audio)
+// queue BTDConnectAs (connect true) / BTDDisconnectAs for `a` with the profile bits `mask` (01 telephone, 02 audio). A
+// connect that nbt_carplay waits for goes out at once: btEnsureIfNeeded has let the selection settle already
 static void btCdQueue(const uint8_t a[6], bool connect, unsigned mask) {
     g_btCdWant = true;
     g_btCdFkt = connect ? 0xC11 : 0xC12;
     g_btCdMask = mask & 0x07;
     memcpy(g_btCdAddr, a, 6);
     g_btCdTries = 0;
-    g_btCdNextMs = nowMs() + (connect ? 1000 : 500);   // after the selection has settled
+    g_btCdNextMs = nowMs() + (!connect ? 500 : btCarplayWaits() ? 0 : 1000);   // after the selection has settled
 }
 
 // main thread, every loop (after btAudioIfNeeded)
@@ -398,6 +418,7 @@ void btCdIfNeeded(nbt::most::Client& most) {
         if (!result && now - g_btCdSentMs < 3000) return;
         if (result == 1) {
             if (g_btCdFkt == 0xC12) g_btDiscDone = true;
+            else g_btConnectedAskMs = now;
             g_btCdWant = false;
             return;
         }
@@ -447,7 +468,11 @@ static void btDone() {
         } else
             g_btDiscDone = false;   // the session is over: the next one disconnects again
     }
-    if (!g_btReqOff) { g_btEnsureAt = nowMs() + 5000; g_btEnsureAskMs = 0; }   // connected if no phone is (see kBtUser)
+    if (!g_btReqOff) {   // connected if no phone is (see kBtUser): in 5 s, in 1 s while nbt_carplay waits for it
+        g_btEnsureAt = nowMs() + 5000;
+        g_btEnsureSoon = nowMs() + 1000;
+        g_btEnsureAskMs = 0;
+    }
     if (g_btReqOff) {
         g_btOff = true;
         memcpy(g_btOffAddr, g_btReqAddr, 6);
@@ -521,21 +546,27 @@ void btAudioIfNeeded(nbt::most::Client& most) {
         g_btOff = false;
         g_btOnHoldUntil = 0;                                                // a session ended: back now
     }
-    if (g_btOn && now < g_btOnHoldUntil) return;                            // the start's leftover waits (see above)
-    if (g_btOn && g_btOnHoldUntil) {                                        // 1 min, no session: is a phone connected?
+    static long long seenAt = 0;                                            // the Bluetooth unit first heard
+    if (seen && !seenAt) seenAt = now;
+    const bool waits = g_btOn && g_btOnHoldUntil && btCarplayWaits();
+    const bool over = now >= g_btOnHoldUntil || (waits && seenAt && now - seenAt >= (g_btOnLeftover ? 0 : kBtCarFirstMs));
+    if (g_btOn && !over) { g_btHoldAskMs = 0; return; }                     // the start's leftover waits (see above)
+    if (g_btOn && g_btOnHoldUntil) {                                        // over, no session: is a phone connected?
         if (!g_btHoldAskMs) { g_btHoldAskMs = now; telAsk(most); return; }
         bool known = false;
         const bool connected = carPhoneConnected(&known);
         if (!known && now - g_btHoldAskMs < 2000) return;                   // the answers are on their way
         g_btOnHoldUntil = 0;
         g_btHoldAskMs = 0;
-        if (connected) {
+        const char* const why = waits ? "nbt_carplay waits for the iPhone" : "no CarPlay session after the start's wait";
+        if (connected && !(waits && g_btOnLeftover)) {
             g_btOn = false;
             unlink(kBtRestore);
-            printf("[BT] no CarPlay session after the start's wait, and a phone is the car's telephone: left as it is\n");
+            printf("[BT] %s, and a phone is the car's telephone: left as it is\n", why);
             return;
         }
-        printf("[BT] no CarPlay session after the start's wait, no phone connected%s: the driver's selection set again\n",
+        printf("[BT] %s, %s%s: the driver's selection set again\n", why,
+               connected ? "a phone is the car's telephone (maybe another's)" : "no phone connected",
                known ? "" : " (not known)");
     }
     if (g_btOn) btSend(most, g_btOnAddr, g_btOnSel ? g_btOnSel : g_btSelOn, false);
@@ -561,14 +592,21 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
         if (g_btOn && !memcmp(g_btOnAddr, ua, 6) && (usel & 0x17)) g_btOnSel = usel & 0x17;
     }
     const long long now = nowMs();
-    // CarPlay waits for the iPhone on the car's Bluetooth: connected again when no phone is, after 15 s and every 15 s,
-    // after 2 min every minute (the driver came back to the car, or the first try found the iPhone out of reach)
+    // CarPlay waits for the iPhone on the car's Bluetooth: connected again when no phone is, 5 s after the unit is heard
+    // (the car connects it itself first; 15 s until 2026-12-24) and every 15 s, after 2 min every minute (the driver came
+    // back to the car, or the first try found the iPhone out of reach). Not on top of a connect request that is still to
+    // be answered or was taken less than 15 s ago
     static long long waitsSince = 0, nextRound = 0;
     static bool round = false;
-    if (access(NBT_RAM_BT_WAIT, F_OK) != 0) waitsSince = 0;
-    else if (!waitsSince) { waitsSince = now; nextRound = now + 15000; }
-    else if (now >= nextRound && !g_btEnsureAt) {
-        nextRound = now + (now - waitsSince < 120000 ? 15000 : 60000);
+    pthread_mutex_lock(&g_btMx);
+    const bool heard = g_btUnitSeen;
+    pthread_mutex_unlock(&g_btMx);
+    const bool waits = btCarplayWaits();
+    if (!waits || !heard) waitsSince = 0;
+    else if (!waitsSince) { waitsSince = now; nextRound = now + kBtCarFirstMs; }
+    else if (now >= nextRound && !g_btEnsureAt && !g_btCdWant &&
+             (!g_btConnectedAskMs || now - g_btConnectedAskMs >= kBtRoundMs)) {
+        nextRound = now + (now - waitsSince < 120000 ? kBtRoundMs : 60000);
         g_btEnsureAt = now;
         g_btEnsureAskMs = 0;
         round = true;
@@ -593,9 +631,9 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
             btCdQueue(a, true, sel & 0x03);
         }
     }
-    if (!g_btEnsureAt || now < g_btEnsureAt) return;
+    if (!g_btEnsureAt || (now < g_btEnsureAt && !(waits && g_btEnsureSoon && now >= g_btEnsureSoon))) return;
     uint8_t tmp[6];
-    if (g_btOn || g_btOff) { g_btEnsureAt = now + 2000; return; }        // a give-back / a session holds the phone
+    if (g_btOn || g_btOff) { g_btEnsureAt = now + 2000; g_btEnsureSoon = 0; return; }   // a give-back / a session holds the phone
     if (g_telMode && readBtAddr(kBtOff, tmp)) { g_btEnsureAt = 0; return; }   // CarPlay-only: disconnected meanwhile
     uint8_t a[6];
     unsigned sel = 0;
@@ -606,6 +644,7 @@ void btEnsureIfNeeded(nbt::most::Client& most) {
     const bool connected = carPhoneConnected(&known);
     if (!known && now - g_btEnsureAskMs < 2000) return;                    // the answers are on their way
     g_btEnsureAt = 0;
+    g_btEnsureSoon = 0;
     g_btEnsureAskMs = 0;
     const bool quiet = round;
     round = false;

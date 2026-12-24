@@ -89,6 +89,7 @@ void cp_reached(int step);             /* a --stop-after step is done */
 
 int acp_open(void);
 int acp_cert(const unsigned char** cert, unsigned* n);
+void acp_cert_refused(void);   /* the iPhone refused the authentication: a kept certificate is not used again */
 int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, unsigned* slen);
 int acp_major(void);   /* authentication protocol major version (2 = 2.0B/C: SHA-1 digests) */
 

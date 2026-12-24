@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
         g_btAudio = false;
     }
     if (g_btAudio && readBtAddr(kBtRestore, g_btOnAddr, &g_btOnSel)) {   // Audio may still be off from before
-        g_btOn = true;
+        g_btOn = g_btOnLeftover = true;
         {
             uint8_t u[6];
             unsigned usel = 0;
@@ -113,12 +113,12 @@ int main(int argc, char** argv) {
         printf("[BT] Audio may have been left off for %02x:%02x:%02x:%02x:%02x:%02x: on again (selection %02X)%s\n",
                g_btOnAddr[0], g_btOnAddr[1], g_btOnAddr[2], g_btOnAddr[3], g_btOnAddr[4], g_btOnAddr[5],
                g_btOnSel ? g_btOnSel : g_btSelOn,
-               g_telMode ? ", after the next CarPlay session, or in 1 min if none comes (Maintain Bluetooth off)" : "");
+               g_telMode ? ", once wireless CarPlay waits for it, after the next session, or in 1 min (Maintain Bluetooth off)" : "");
     } else if (g_btAudio && readBtUser(g_btOnAddr, &g_btOnSel) && g_btOnSel) {   // every start: the driver's selection
         g_btOn = true;
         g_btOnHoldUntil = nowMs() + (g_telMode ? 60 : 20) * 1000;      // after CarPlay / the car's own connecting
-        printf("[BT] start: %02x:%02x:%02x:%02x:%02x:%02x gets the driver's selection %02X in %d s unless a CarPlay "
-               "session comes or a phone is the car's telephone by then, then connected if none is\n", g_btOnAddr[0],
+        printf("[BT] start: %02x:%02x:%02x:%02x:%02x:%02x gets the driver's selection %02X in %d s (sooner while "
+               "wireless CarPlay waits for it) unless a session comes or a phone is the car's telephone by then, then connected if none is\n", g_btOnAddr[0],
                g_btOnAddr[1], g_btOnAddr[2], g_btOnAddr[3], g_btOnAddr[4], g_btOnAddr[5], g_btOnSel, g_telMode ? 60 : 20);
     }
     {

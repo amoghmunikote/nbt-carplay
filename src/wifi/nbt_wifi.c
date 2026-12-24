@@ -640,8 +640,10 @@ static int run(const struct wifi_conf* conf, const unsigned char* fw, unsigned f
         say("wifi: the WPA2 key could not be made");
         goto out;
     }
+    /* 7 days (1 hour until 2026-12-24): with a lease that still runs the iPhone can ask for its address again at once
+     * instead of looking for a server first, some 1 s less after a stop (seconds from OFFER to ACK, car 2026-12-23) */
     dhcp_init(&g_dhcp, cfg.bssid, (const unsigned char*)"\xc0\xa8\x69\x01", (const unsigned char*)"\xff\xff\xff\x00",
-              10, 99, 3600);
+              10, 99, 7 * 24 * 3600);
     rc = r88eu_run_ap(g_chip, cfg.bssid, 100);
     if (rc) {
         say("wifi: access point mode could not be set (%d)", rc);

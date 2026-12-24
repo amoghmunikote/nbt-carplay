@@ -1398,6 +1398,7 @@ static void on_message(struct link* l, unsigned id, const unsigned char* p, unsi
     }
     case 0xaa04:
         say("%s: authentication FAILED", l->name);
+        acp_cert_refused();
         l->failed = 1;
         break;
     case 0xaa05:

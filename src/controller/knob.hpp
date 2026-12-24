@@ -225,6 +225,7 @@ extern bool g_telMode;
 bool telModeOff();
 extern bool g_btOn;
 extern long long g_btOnHoldUntil, g_btHoldAskMs;
+extern bool g_btOnLeftover;             // the last drive ended during CarPlay: the selection may still be 00 (see g_btOnHoldUntil)
 void telAsk(nbt::most::Client& most);   // below, with the CarPlay-only call mode
 bool carPhoneConnected(bool* known);    // ... a phone is the car's telephone (answers to telAsk)
 extern uint8_t g_btOnAddr[6];

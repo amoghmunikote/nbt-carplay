@@ -27,6 +27,66 @@ static unsigned char g_cert[1280];
 static unsigned g_certn;
 static unsigned char g_version[4];
 static int g_nocheck;   /* the certificate check never fits this chip's signatures: off (acp_sign) */
+static int g_kept;      /* g_cert is the one on the flash: read from there, or written there */
+
+/* The certificate kept in the state folder: reading it from the chip takes some 250 ms of every first connection (car
+ * 2026-12-22/23), and it never changes. Kept only once a signature fitted it, so never a disturbed read (JayJay #165,
+ * below), and dropped when a signature does not fit it or the iPhone refuses it (another head unit's or chip's). The
+ * file: the check (FNV-1a, 8 hex digits), a newline, the certificate. */
+#define CERT_FILE "acp-certificate"
+#define CERT_HEAD 9
+
+static unsigned cert_check(const unsigned char* p, unsigned n)
+{
+    unsigned i, h = 2166136261u;
+    for (i = 0; i < n; ++i)
+        h = (h ^ p[i]) * 16777619u;
+    return h;
+}
+
+static void cert_load(void)
+{
+    unsigned char b[CERT_HEAD + sizeof(g_cert) + 1];
+    char head[CERT_HEAD + 1];
+    const int n = state_read(CERT_FILE, b, sizeof(b));
+    if (n <= CERT_HEAD || (unsigned)n > CERT_HEAD + sizeof(g_cert))
+        return;
+    snprintf(head, sizeof(head), "%08x\n", cert_check(b + CERT_HEAD, (unsigned)n - CERT_HEAD));
+    if (memcmp(b, head, CERT_HEAD))
+        return;
+    g_certn = (unsigned)n - CERT_HEAD;
+    memcpy(g_cert, b + CERT_HEAD, g_certn);
+    g_kept = 1;
+    say("acp: certificate %u bytes, check %.8s, kept from before", g_certn, head);
+}
+
+static void cert_keep(void)
+{
+    unsigned char b[CERT_HEAD + sizeof(g_cert)];
+    char head[CERT_HEAD + 1];
+    snprintf(head, sizeof(head), "%08x\n", cert_check(g_cert, g_certn));
+    memcpy(b, head, CERT_HEAD);
+    memcpy(b + CERT_HEAD, g_cert, g_certn);
+    g_kept = 1;   /* one try per run */
+    state_write(CERT_FILE, b, CERT_HEAD + g_certn);
+}
+
+static void cert_drop(void)   /* under g_m */
+{
+    if (!g_kept)
+        return;
+    say("acp: the kept certificate is dropped, the next one is read from the chip");
+    state_write(CERT_FILE, "", 0);
+    g_kept = 0;
+    g_certn = 0;
+}
+
+void acp_cert_refused(void)
+{
+    pthread_mutex_lock(&g_m);
+    cert_drop();
+    pthread_mutex_unlock(&g_m);
+}
 
 static int raw_write(const unsigned char* data, unsigned n)
 {
@@ -108,11 +168,13 @@ fail:
 int acp_cert(const unsigned char** cert, unsigned* n)
 {
     unsigned char b[2];
-    unsigned i, len, h = 2166136261u;
+    unsigned i, len;
     int r = -1;
     if (acp_open())
         return -1;
     pthread_mutex_lock(&g_m);
+    if (!g_certn)
+        cert_load();
     if (!g_certn) {
         if (reg_read(0x30, b, 2))
             goto out;
@@ -124,9 +186,8 @@ int acp_cert(const unsigned char** cert, unsigned* n)
         for (i = 0; i * 128 < len; ++i)
             if (reg_read(0x31 + i, g_cert + i * 128, len - i * 128 < 128 ? len - i * 128 : 128))
                 goto out;
-        for (i = 0; i < len; ++i)   /* the chip's certificate never changes: one car prints one value */
-            h = (h ^ g_cert[i]) * 16777619u;
-        say("acp: certificate %u bytes, check %08x", len, h);
+        /* the chip's certificate never changes: one car prints one value */
+        say("acp: certificate %u bytes, check %08x", len, cert_check(g_cert, len));
         g_certn = len;
     }
     *cert = g_cert;
@@ -200,6 +261,8 @@ int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, 
         if (fit)
             break;
         if (*slen == prevn && !memcmp(prev, sig, prevn)) {
+            if (g_kept)   /* rather the kept certificate that is wrong */
+                break;
             g_nocheck = 1;
             say("acp: the same signature twice and it does not fit the certificate: not checked from now on");
             break;
@@ -210,6 +273,10 @@ int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, 
     if (!r)
         say("acp: signed %u bytes in %lld ms, %u status reads, %s", clen, ms_now() - t0, reads,
             fit > 0 ? "checked" : fit < 0 ? "not checked" : "does not fit");
+    if (!r && fit > 0 && !g_kept)
+        cert_keep();
+    else if (!r && !fit)
+        cert_drop();
     pthread_mutex_unlock(&g_m);
     return r;
 }
