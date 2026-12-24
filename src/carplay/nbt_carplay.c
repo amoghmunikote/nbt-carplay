@@ -130,6 +130,27 @@ static void* watch(void* arg)
     return 0;
 }
 
+/* The time the chip takes to sign is searched for once (acp_pace, five signatures of random bytes), in a running session:
+ * its own three are long done by then, and nobody waits for the chip */
+static void* chip_pace(void* arg)
+{
+    long long since = 0;
+    (void)arg;
+    while (!g_stop) {
+        if (!airplay_sessions())
+            since = 0;
+        else if (!since)
+            since = ms_now();
+        else if (ms_now() - since >= 30000) {
+            if (!acp_pace())
+                break;
+            sleep_ms(2000);
+        }
+        sleep_ms(1000);
+    }
+    return 0;
+}
+
 static void stopped(int s)
 {
     (void)s;
@@ -407,6 +428,8 @@ int main(int argc, char** argv)
         return 1;
     if (pthread_create(&t, 0, watch, 0))
         return 1;
+    if (!pthread_create(&t, 0, chip_pace, 0))
+        pthread_detach(t);
     if (net_init() || wifi_link_start())   /* the network comes over nbt_wifi's socket */
         return 1;
     if (airplay_start(AIRPLAY_PORT))

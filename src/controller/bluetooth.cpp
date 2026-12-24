@@ -97,6 +97,8 @@ static int g_btResult = 0;                   // under g_btMx: 1 done, -1 refused
 
 static bool g_btUnitSeen = false;            // under g_btMx: 204C has sent something since the start
 
+static long long g_btUnitSeenMs = 0;         // main thread: ... and when that was noticed
+
 // main thread
 static bool g_btOff = false;                 // Audio is off for g_btOffAddr (done, or taken as already so)
 
@@ -322,6 +324,8 @@ void onBtUnit(const nbt::most::View& m, void*) {
     unsigned handle = 0;
     bool ours = false;
     pthread_mutex_lock(&g_btMx);
+    if (!g_btUnitSeen)
+        if (FILE* f = fopen(NBT_RAM_BT_UP, "w")) fclose(f);   // native_service: nbt_btlink and nbt_carplay now
     g_btUnitSeen = true;
     if (m.fkt == 0xC10 && (m.op == 0xC || m.op == 0xD) && m.len >= 8) {   // the device list, to whoever asked
         if (g_btList.size() != m.len || memcmp(&g_btList[0], m.data, m.len)) {
@@ -471,6 +475,8 @@ static void btDone() {
     if (!g_btReqOff) {   // connected if no phone is (see kBtUser): in 5 s, in 1 s while nbt_carplay waits for it
         g_btEnsureAt = nowMs() + 5000;
         g_btEnsureSoon = nowMs() + 1000;
+        // at a start not into the car's own connecting, which begins as the unit comes up (kBtCarFirstMs)
+        if (g_btUnitSeenMs && g_btEnsureSoon < g_btUnitSeenMs + kBtCarFirstMs) g_btEnsureSoon = g_btUnitSeenMs + kBtCarFirstMs;
         g_btEnsureAskMs = 0;
     }
     if (g_btReqOff) {
@@ -546,20 +552,23 @@ void btAudioIfNeeded(nbt::most::Client& most) {
         g_btOff = false;
         g_btOnHoldUntil = 0;                                                // a session ended: back now
     }
-    static long long seenAt = 0;                                            // the Bluetooth unit first heard
-    if (seen && !seenAt) seenAt = now;
+    if (seen && !g_btUnitSeenMs) g_btUnitSeenMs = now;                      // the Bluetooth unit first heard
     const bool waits = g_btOn && g_btOnHoldUntil && btCarplayWaits();
-    const bool over = now >= g_btOnHoldUntil || (waits && seenAt && now - seenAt >= (g_btOnLeftover ? 0 : kBtCarFirstMs));
+    const bool over = now >= g_btOnHoldUntil ||
+                      (waits && g_btUnitSeenMs && now - g_btUnitSeenMs >= (g_btOnLeftover ? 0 : kBtCarFirstMs));
     if (g_btOn && !over) { g_btHoldAskMs = 0; return; }                     // the start's leftover waits (see above)
     if (g_btOn && g_btOnHoldUntil) {                                        // over, no session: is a phone connected?
-        if (!g_btHoldAskMs) { g_btHoldAskMs = now; telAsk(most); return; }
+        // a leftover that CarPlay waits for goes out whatever the telephone unit says, so it is not waited for (car
+        // 2026-12-24: 2 s, the selection only at 39.9 s with the unit heard at 36.4 s)
+        const bool anyway = waits && g_btOnLeftover;
+        if (!g_btHoldAskMs) { g_btHoldAskMs = now; telAsk(most); if (!anyway) return; }
         bool known = false;
         const bool connected = carPhoneConnected(&known);
-        if (!known && now - g_btHoldAskMs < 2000) return;                   // the answers are on their way
+        if (!known && !anyway && now - g_btHoldAskMs < 2000) return;        // the answers are on their way
         g_btOnHoldUntil = 0;
         g_btHoldAskMs = 0;
         const char* const why = waits ? "nbt_carplay waits for the iPhone" : "no CarPlay session after the start's wait";
-        if (connected && !(waits && g_btOnLeftover)) {
+        if (connected && !anyway) {
             g_btOn = false;
             unlink(kBtRestore);
             printf("[BT] %s, and a phone is the car's telephone: left as it is\n", why);

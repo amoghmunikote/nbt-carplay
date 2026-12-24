@@ -88,6 +88,51 @@ void acp_cert_refused(void)
     pthread_mutex_unlock(&g_m);
 }
 
+/* Pacing. Addressed while it is busy, the chip does not acknowledge, and BMW's I2C driver takes 500 ms to say so. Car
+ * 2026-12-24 (slog, dev-i2c): the challenge written right after its length, the start right after the challenge and the
+ * status read 20 ms after the start each ran into that: 1.1 to 1.6 s for a signature that was there at the first read
+ * after such a pause. So a few ms between the writes (more when one is still blocked), and no read before the signature
+ * is ready. How long the chip signs is not known: g_wait ms after the start it was ready (530 with the margin, as in
+ * every log so far), g_short ms after it was not; acp_pace() narrows that down once. Kept in the state folder:
+ * "gap wait short". */
+#define TIMING_FILE "acp-timing"
+#define BLOCKED_MS 250     /* an access that took longer ran into the driver's 500 ms */
+#define GAP_MS 5
+#define GAP_MAX 40
+#define WAIT_SAFE 515
+#define WAIT_MARGIN 15
+#define WAIT_SHORT 20
+#define WAIT_FINE 24       /* g_wait and g_short this close: found */
+static unsigned g_gap = GAP_MS, g_wait = WAIT_SAFE, g_short = WAIT_SHORT;
+static int g_timing;       /* the file has been read */
+
+static void timing_load(void)   /* under g_m */
+{
+    char b[40];
+    unsigned gap, wait, tooshort;
+    int n;
+    if (g_timing)
+        return;
+    g_timing = 1;
+    n = state_read(TIMING_FILE, b, sizeof(b) - 1);
+    if (n <= 0)
+        return;
+    b[n] = 0;
+    if (sscanf(b, "%u %u %u", &gap, &wait, &tooshort) != 3 || gap < GAP_MS || gap > GAP_MAX || wait > WAIT_SAFE ||
+        tooshort < WAIT_SHORT || tooshort >= wait)
+        return;
+    g_gap = gap;
+    g_wait = wait;
+    g_short = tooshort;
+}
+
+static void timing_keep(void)
+{
+    char b[40];
+    const int n = snprintf(b, sizeof(b), "%u %u %u\n", g_gap, g_wait, g_short);
+    state_write(TIMING_FILE, b, (unsigned)n);
+}
+
 static int raw_write(const unsigned char* data, unsigned n)
 {
     int tries;
@@ -125,6 +170,22 @@ static int reg_write(unsigned reg, const unsigned char* data, unsigned n)
     b[0] = (unsigned char)reg;
     memcpy(b + 1, data, n);
     return raw_write(b, n + 1);
+}
+
+/* a register right after another one */
+static int reg_write_next(unsigned reg, const unsigned char* data, unsigned n)
+{
+    long long t;
+    int r;
+    usleep(g_gap * 1000);
+    t = ms_now();
+    r = reg_write(reg, data, n);
+    if (!r && ms_now() - t >= BLOCKED_MS && g_gap < GAP_MAX) {
+        g_gap = g_gap * 4 < GAP_MAX ? g_gap * 4 : GAP_MAX;
+        say("acp: the chip was still busy at register 0x%02x: %u ms between the writes from now on", reg, g_gap);
+        timing_keep();
+    }
+    return r;
 }
 
 int acp_open(void)
@@ -203,25 +264,32 @@ int acp_major(void)
     return g_version[2] ? g_version[2] : 2;
 }
 
-/* challenge length, challenge, start; the status polled until "signature ready" (0x10), up to 5 s */
-static int sign_once(const unsigned char* challenge, unsigned clen, unsigned char* sig, unsigned* slen, unsigned* reads)
+/* challenge length, challenge, start; wait ms later the status, polled until "signature ready" (0x10), up to 5 s.
+ * late: not ready at the first look */
+static int sign_once(const unsigned char* challenge, unsigned clen, unsigned char* sig, unsigned* slen, unsigned* reads,
+                     unsigned wait, int* late)
 {
     unsigned char b[2];
     unsigned i, status = 0, n;
     const long long t0 = ms_now();
     put16(b, clen);
-    if (reg_write(0x20, b, 2) || reg_write(0x21, challenge, clen))
+    if (reg_write(0x20, b, 2) || reg_write_next(0x21, challenge, clen))
         return -1;
     b[0] = 1;
-    if (reg_write(0x10, b, 1))
+    if (reg_write_next(0x10, b, 1))
         return -1;
+    *late = 0;
+    usleep(wait * 1000);
     for (i = 0; i < 250; ++i) {
-        usleep(20000);
-        if (reg_read(0x10, b, 1) == 0) {
+        const long long t = ms_now();
+        const int got = reg_read(0x10, b, 1) == 0;
+        if (got)
             status = b[0];
-            if ((status & 0x70) == 0x10 || (status & 0x80))
-                break;
-        }
+        if (!i)
+            *late = !got || ms_now() - t >= BLOCKED_MS || !((status & 0x70) == 0x10 || (status & 0x80));
+        if (got && ((status & 0x70) == 0x10 || (status & 0x80)))
+            break;
+        usleep(20000);
     }
     *reads += i + 1;   /* 20 ms each if none blocks */
     if ((status & 0x70) != 0x10) {
@@ -250,13 +318,19 @@ int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, 
     unsigned char prev[128];
     unsigned prevn = 0, reads = 0, tries;
     const long long t0 = ms_now();
-    int r = -1, fit = -1;
+    int r = -1, fit = -1, late = 0;
     if (clen == 0 || clen > 128 || acp_open())
         return -1;
     pthread_mutex_lock(&g_m);
+    timing_load();
     for (tries = 1; tries <= 3; ++tries) {
-        if ((r = sign_once(challenge, clen, sig, slen, &reads)) != 0)
+        if ((r = sign_once(challenge, clen, sig, slen, &reads, g_wait + WAIT_MARGIN, &late)) != 0)
             break;
+        if (late && g_wait < WAIT_SAFE) {   /* that was too short after all */
+            g_short = g_wait;
+            g_wait = g_wait + 40 < WAIT_SAFE ? g_wait + 40 : WAIT_SAFE;
+            timing_keep();
+        }
         fit = g_nocheck || !g_certn ? -1 : acp_signature_fits(g_cert, g_certn, challenge, clen, sig, *slen);
         if (fit)
             break;
@@ -271,12 +345,46 @@ int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, 
         memcpy(prev, sig, prevn = *slen);
     }
     if (!r)
-        say("acp: signed %u bytes in %lld ms, %u status reads, %s", clen, ms_now() - t0, reads,
-            fit > 0 ? "checked" : fit < 0 ? "not checked" : "does not fit");
+        say("acp: signed %u bytes in %lld ms, %u status reads%s, %s (%u ms between writes, status after %u ms)", clen,
+            ms_now() - t0, reads, late ? " (too early)" : "",
+            fit > 0 ? "checked" : fit < 0 ? "not checked" : "does not fit", g_gap, g_wait + WAIT_MARGIN);
     if (!r && fit > 0 && !g_kept)
         cert_keep();
     else if (!r && !fit)
         cert_drop();
     pthread_mutex_unlock(&g_m);
     return r;
+}
+
+/* One step of the search for the time the chip signs (see "Pacing"): a signature of random bytes, its status first read
+ * halfway between what was too short and what was enough. Only while nobody waits for the chip (nbt_carplay.c). 1 = more
+ * steps to go, 0 = found, or the chip did not play along. */
+int acp_pace(void)
+{
+    unsigned char challenge[20], sig[128];
+    unsigned slen = 0, reads = 0, wait;
+    int late = 0, more = 0;
+    if (acp_open())
+        return 0;
+    cp_random(challenge, sizeof(challenge));
+    pthread_mutex_lock(&g_m);
+    timing_load();
+    if (g_wait > g_short + WAIT_FINE) {
+        wait = (g_wait + g_short) / 2;
+        if (!g_certn)
+            cert_load();
+        if (!sign_once(challenge, sizeof(challenge), sig, &slen, &reads, wait, &late) &&
+            (g_nocheck || !g_certn || acp_signature_fits(g_cert, g_certn, challenge, sizeof(challenge), sig, slen))) {
+            if (late)
+                g_short = wait;
+            else
+                g_wait = wait;
+            timing_keep();
+            more = g_wait > g_short + WAIT_FINE;
+            say("acp: %u ms after the start the signature was %s%s", wait, late ? "not ready" : "ready",
+                more ? "" : ": the chip's time is found");
+        }
+    }
+    pthread_mutex_unlock(&g_m);
+    return more;
 }

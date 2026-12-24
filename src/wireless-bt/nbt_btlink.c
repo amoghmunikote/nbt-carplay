@@ -60,24 +60,27 @@ int main(void)
 {
     static struct wl_up last, now;
     int was = 0;
+    unsigned n;
     setvbuf(stdout, 0, _IOLBF, 0);
     signal(SIGTERM, stopped);
     signal(SIGINT, stopped);
     signal(SIGPIPE, SIG_IGN);
     if (aa_bt_start(AA_PORT)) {
-        puts("BTLINK_THREAD_FAILED");
+        bt_say("BTLINK_THREAD_FAILED");
         return 1;
     }
-    while (!g_stop) {
-        const int is = access_point(&now);
-        if (is != was || (is && memcmp(&now, &last, sizeof(now)))) {
-            aa_bt_update(is ? &now : 0);
-            puts(is ? "BTLINK_ACCESS_POINT up" : "BTLINK_ACCESS_POINT gone");
-            last = now;
-            was = is;
+    for (n = 0; !g_stop; ++n) {
+        if (n % 5 == 0) {
+            const int is = access_point(&now);
+            if (is != was || (is && memcmp(&now, &last, sizeof(now)))) {
+                aa_bt_update(is ? &now : 0);
+                bt_say(is ? "BTLINK_ACCESS_POINT up" : "BTLINK_ACCESS_POINT gone");
+                last = now;
+                was = is;
+            }
         }
         aa_bt_tick();
-        usleep(500000);
+        usleep(100000);
     }
     aa_bt_stop();
     return 0;

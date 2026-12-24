@@ -715,6 +715,52 @@ static void carplay_end(Child* carplay)
     unlink(NBT_RAM_PHONECALL);
 }
 
+/* ---- iDrive's start ------------------------------------------------------------------------------------------------- */
+
+/* "MARKER HMIReady" in the system log. A program of its own looks (car 2026-12-24: the marker at 36.0 s was seen here at
+ * 37.7 s, as each look reads the whole log and the "usb" tool came in between). 1 there, 0 not yet */
+static pid_t g_marker;   /* it, 0 = not started, -1 = the marker is there */
+
+static int hmi_marker(void)
+{
+    int status;
+    if (g_marker < 0)
+        return 1;
+    if (!g_marker) {
+        const pid_t p = fork();
+        if (!p) {
+            setpgid(0, 0);
+            signal(SIGINT, SIG_DFL);
+            signal(SIGTERM, SIG_DFL);
+            while (system("sloginfo 2>/dev/null | grep -q 'MARKER HMIReady'") != 0)
+                usleep(300000);
+            _exit(0);
+        }
+        if (p < 0)   /* no program: looked here */
+            return system("sloginfo 2>/dev/null | grep -q 'MARKER HMIReady'") == 0;
+        setpgid(p, p);
+        g_marker = p;
+        return 0;
+    }
+    if (waitpid(g_marker, &status, WNOHANG) != g_marker)
+        return 0;
+    if (WIFEXITED(status) && !WEXITSTATUS(status)) {
+        g_marker = -1;
+        return 1;
+    }
+    g_marker = 0;   /* killed: another one */
+    return 0;
+}
+
+static void hmi_marker_end(void)
+{
+    if (g_marker > 0) {
+        kill(-g_marker, SIGKILL);
+        waitpid(g_marker, 0, 0);
+        g_marker = 0;
+    }
+}
+
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
 
 int main(int argc, char** argv)
@@ -867,6 +913,7 @@ int main(int argc, char** argv)
     unlink(NBT_RAM_BT_OFF);   /* no CarPlay session yet (see nbt_knob's Bluetooth audio) */
     unlink(NBT_RAM_PHONECALL);   /* no call on the iPhone yet (cp_iap2.c, nbt_knob) */
     unlink(NBT_RAM_WIFI_HOLD);   /* wifi_hold() makes it */
+    unlink(NBT_RAM_BT_UP);   /* nbt_knob makes it */
     if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
         char* args[] = {"./nbt_knob", 0};
         setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
@@ -877,11 +924,14 @@ int main(int argc, char** argv)
      * (our plugin starts the service as soon as iDrive loads it) showed its first pictures from 23 s on, and from
      * ~26 s every upload waited 3 s (VideoFrame 0x800f0053) for good. At 26 s iDrive logs "MARKER HMIReady" and its
      * navigation guidance viewer attaches its views; started after that (phone plugged in later) it works. So right
-     * after boot the phone is not touched until "MARKER HMIReady" is in the system log, plus decoder.delay seconds
-     * (default 2). Later starts (mode change, service restart) do not wait: after 90 s of uptime the check is
-     * skipped, and the wait ends at 60 s of uptime at the latest. */
+     * after boot nbt_decoder is not started until "MARKER HMIReady" is in the system log, plus decoder.delay seconds
+     * (default 3: the marker is seen some 1.5 s sooner than when it was 2, and no picture comes that early). Later starts
+     * (mode change, service restart) do not wait: after 90 s of uptime the check is skipped, and the wait ends at 60 s of
+     * uptime at the latest. */
     if (dmode && ms() < 90000) {
-        long grace = 2;
+        long grace = 3;
+        long long next_stick = 0, until = 0;   /* until: the marker's time and the delay, 0 = no marker yet */
+        int stick = 0, up = 0;
         FILE* f = fopen("decoder.delay", "r");
         if (f) {
             long v;
@@ -889,30 +939,40 @@ int main(int argc, char** argv)
                 grace = v;
             fclose(f);
         }
-        while (!stopping && ms() < 60000 && system("sloginfo 2>/dev/null | grep -q 'MARKER HMIReady'") != 0) {
+        for (;;) {
+            const int marker = hmi_marker() || ms() >= 60000;
+            if (marker && !until) {
+                until = ms() + grace * 1000;
+                printf("[native] iDrive is ready at %lld ms\n", ms());
+            }
+            if (stopping || (until && ms() >= until))
+                break;
             /* the Wi-Fi stick does not wait for iDrive, nor for the ignition: it shows no picture. The gate with it, so
              * that iDrive's iPod driver never gets the iPhone's channel */
             wifi_hold(asleep());
-            if (able && stick_ready()) {
-                wireless_start(W_IAPGATE);
-                wireless_start(W_WIFI);
+            if (able && ms() >= next_stick) {
+                stick = stick_ready();
+                next_stick = ms() + (stick ? 2000 : 500);
+                if (stick) {
+                    wireless_start(W_IAPGATE);
+                    wireless_start(W_WIFI);
+                }
             }
-            report("waiting_for_hmi", session);
-            usleep(500000);
-        }
-        {
-            long long until = ms() + grace * 1000;
-            /* nbt_carplay and the Bluetooth side now: the car connects the iPhone from this moment on, and only
-             * nbt_decoder has to wait. The iPhone needs longer than that to its first picture; should it be faster,
-             * cp_screen.c drops frames till the decoder reads and then asks for a key frame */
-            wifi_hold(asleep());
-            if (!stopping && able && !asleep() && stick_ready() && !gated(gate)) {
+            /* nbt_carplay and the Bluetooth side as soon as the car's Bluetooth is there (nbt_knob hears its unit; with
+             * the marker at the latest): the car connects the iPhone from this moment on, and only nbt_decoder has to
+             * wait. The iPhone needs longer than that to its first picture; should it be faster, cp_screen.c drops frames
+             * till the decoder reads and then asks for a key frame */
+            if (!up && able && stick && !asleep() && !gated(gate) && (marker || access(NBT_RAM_BT_UP, F_OK) == 0)) {
+                up = 1;
+                printf("[native] the car's Bluetooth is there at %lld ms\n", ms());
                 wireless_up();
                 carplay = carplay_start(++session, dmode_sharp, dmode_want60);
             }
-            while (!stopping && ms() < until)
-                usleep(100000);
+            if (!up && ms() - g_last_report >= 500)
+                report("waiting_for_hmi", session);
+            usleep(100000);
         }
+        hmi_marker_end();
     }
 
     /* ---- one CarPlay session per loop pass ---- */

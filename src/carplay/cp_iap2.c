@@ -66,6 +66,8 @@ struct link {
     long long carplay_first_at, carplay_last_at;
     long long start_held_at, start_heard_at, start_asked_at;   /* iap2_bt_start_now() */
     int start_timed_out;
+    int start_wait;            /* ms on our Wi-Fi before CarPlayStartSession (iap2_bt_start_wait) */
+    int start_early;           /* it was sent after less than START_WAIT_MS: does the iPhone come? */
     int peer;                  /* our own Wi-Fi (wifi_gated): its 4e0e came (bt_phone) */
     int refused;               /* ... and names a phone that is not ticked for wireless */
     unsigned char bt[6];       /* ... that phone's Bluetooth address */
@@ -539,10 +541,47 @@ static void carplay_start(struct link* l)
 /* Car 2026-12-17, 4 of 4 sessions: an iPhone that joined our Wi-Fi only after CarPlayStartSession never opened port 7000, also
  * not when it was sent again in the same iAP2 session; one that was on the Wi-Fi already connected. So: 2 s after it is heard
  * there, and without that after 15 s all the same. One with its address from before it asked (it stayed on our Wi-Fi after
- * the session before) at once when heard (car 2026-12-18, f10test33: 2.1 s of each restart spent here) */
-int iap2_bt_start_now(long long now, long long held_at, long long heard_at, long long lease_at)
+ * the session before) at once when heard (car 2026-12-18, f10test33: 2.1 s of each restart spent here).
+ *
+ * The 2 s were a safe choice, not a measured one. Heard = it answers for its new address, which it does only once it has
+ * taken it (car 2026-12-23: 1.2 s after our DHCP answer, 2026-12-24: 0.35 s), and both times it opened port 7000 within
+ * 0.1 s of the message. So 0.5 s now (not tried in the car). An iPhone that is on the Wi-Fi and still does not come within
+ * 5 s: the session starts again, where it has its address already; after two of those in a row 2 s again, for good
+ * (START_EARLY_FILE in the state folder holds the count). */
+#define START_WAIT_MS 2000
+#define START_EARLY_MS 500
+#define START_EARLY_GONE_MS 5000
+#define START_EARLY_FILE "start-early-failed"
+
+static int start_early_failed(void)
 {
-    return held_at && ((heard_at && (now - heard_at >= 2000 || (lease_at && lease_at < held_at))) || now - held_at >= 15000);
+    char b[8];
+    const int n = state_read(START_EARLY_FILE, b, sizeof(b) - 1);
+    if (n <= 0)
+        return 0;
+    b[n] = 0;
+    return atoi(b);
+}
+
+static void start_early_result(int came)
+{
+    char b[16];
+    const int failed = start_early_failed();
+    if (came && !failed)
+        return;
+    snprintf(b, sizeof(b), "%d\n", came ? 0 : failed + 1);
+    state_write(START_EARLY_FILE, b, (unsigned)strlen(b));
+}
+
+int iap2_bt_start_wait(int failed)
+{
+    return failed < 2 ? START_EARLY_MS : START_WAIT_MS;
+}
+
+int iap2_bt_start_now(long long now, long long held_at, long long heard_at, long long lease_at, int wait_ms)
+{
+    return held_at &&
+           ((heard_at && (now - heard_at >= wait_ms || (lease_at && lease_at < held_at))) || now - held_at >= 15000);
 }
 
 int iap2_bt_start_retry(long long now, long long first_sent, long long last_sent, long long lease_ms, int sent_count,
@@ -1419,6 +1458,7 @@ static void on_message(struct link* l, unsigned id, const unsigned char* p, unsi
         if (l->mode == IAP2_BLUETOOTH && g_opt.wireless_local && !l->carplay_sent) {
             if (!l->start_held_at) {
                 l->start_held_at = ms_now();
+                l->start_wait = iap2_bt_start_wait(start_early_failed());
                 say("%s: CarPlayStartSession waits for the iPhone to be on our Wi-Fi", l->name);
                 cp_step(STEP_WIFI, "Wireless: iPhone joining the Wi-Fi");
             }
@@ -1624,7 +1664,9 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode)
     }
     while (!g_stop && !l->failed) {
         unsigned char b[16384];
-        const int n = io->read(io->ctx, b, sizeof(b), (unsigned)location_wait(&l->loc, 300));
+        /* while the iPhone joins our Wi-Fi: looked at more often */
+        const int n = io->read(io->ctx, b, sizeof(b),
+                               (unsigned)location_wait(&l->loc, l->start_held_at && !l->carplay_sent ? 40 : 300));
         const long long now = ms_now();
         if (n < 0) {
             say("%s: the connection ended", l->name);
@@ -1705,13 +1747,15 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode)
                 l->start_heard_at = now;
                 say("%s: the iPhone is on our Wi-Fi (%lld ms after it asked)", l->name, now - l->start_held_at);
             }
-            if (!l->start_heard_at && now - l->start_asked_at >= 500) {
+            if (!l->start_heard_at && now - l->start_asked_at >= 100) {
                 l->start_asked_at = now;
                 wifi_link_ask();
             }
-            if (iap2_bt_start_now(now, l->start_held_at, l->start_heard_at, wifi_link_lease_ms())) {
+            if (iap2_bt_start_now(now, l->start_held_at, l->start_heard_at, wifi_link_lease_ms(), l->start_wait)) {
                 if (!l->start_heard_at)
                     say("%s: the iPhone is not on our Wi-Fi after 15 s: CarPlayStartSession all the same", l->name);
+                else
+                    l->start_early = now - l->start_heard_at < START_WAIT_MS && wifi_link_lease_ms() >= l->start_held_at;
                 mdns_reannounce();
                 carplay_start(l);
             }
@@ -1719,6 +1763,21 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode)
         /* wireless Bluetooth link: if DHCP finished after CarPlayStartSession (car 2026-12-16: iPhone got an IP
          * right after 4301 and never opened port 7000 while /dev/IAP1 stayed open), re-send CarPlayStartSession and
          * re-announce mDNS; give up after 45 s so the session restarts instead of hanging forever */
+        if (mode == IAP2_BLUETOOTH && l->start_early) {
+            if (airplay_sessions()) {
+                start_early_result(1);
+                l->start_early = 0;
+            } else if (now - l->carplay_first_at >= START_EARLY_GONE_MS) {
+                l->start_early = 0;
+                if (wifi_link_station(0)) {   /* gone from the Wi-Fi: another reason, as below */
+                    say("%s: the iPhone did not come %d ms after it was on our Wi-Fi: starting again", l->name,
+                        l->start_wait);
+                    start_early_result(0);
+                    l->start_timed_out = 1;
+                    break;
+                }
+            }
+        }
         if (mode == IAP2_BLUETOOTH && l->carplay_sent) {
             const int act = iap2_bt_start_retry(now, l->carplay_first_at, l->carplay_last_at, wifi_link_lease_ms(),
                                                 l->carplay_sent, airplay_sessions());

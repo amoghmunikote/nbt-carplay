@@ -13,8 +13,11 @@ int aa_bt_start(unsigned short port);
 /* The access point a phone is told about; 0 = none now. */
 void aa_bt_update(const struct wl_up* up);
 
-/* Twice a second: what the car's phones are to be asked, and the answers that had to wait. */
+/* Ten times a second: what the car's phones are to be asked, and the answers that had to wait. */
 void aa_bt_tick(void);
+
+/* A line in the log, with the seconds since the start. */
+void bt_say(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* The links ended, both services deregistered, the thread joined. */
 void aa_bt_stop(void);

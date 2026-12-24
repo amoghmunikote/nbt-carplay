@@ -280,6 +280,178 @@ static int srp_start(struct srp* s, const char* user, const char* password)
     return r ? -1 : 0;
 }
 
+/* ---- the iPhone's proof, sooner ----
+ * S = (A v^u)^b took 0.65 s of the car's CPU while the iPhone waited (car 2026-12-23/24). It is A^b w^u with w = v^b, and
+ * w is known before the iPhone comes: its powers are made with the other numbers ahead. u has 512 bits, so with w^(2^256)
+ * ready too, u's halves and b (256 bits each) go through one and the same row of 256 squarings, four bits at a time.
+ * Montgomery multiplication on 32-bit limbs, the lowest first. srp_verify() takes the library's way after all when the
+ * iPhone's proof does not fit this one's result. */
+#define LIMBS 96
+
+struct modulus {
+    unsigned n[LIMBS], one[LIMBS], n0;   /* N, 2^3072 mod N, -1/N mod 2^32 */
+};
+
+static void mont_mul(unsigned* r, const unsigned* a, const unsigned* b, const struct modulus* m)
+{
+    unsigned t[LIMBS + 2], i, j, borrow = 0, keep;
+    memset(t, 0, sizeof(t));
+    for (i = 0; i < LIMBS; ++i) {
+        const unsigned bi = b[i];
+        unsigned q, c = 0;
+        unsigned long long x;
+        for (j = 0; j < LIMBS; ++j) {
+            x = (unsigned long long)a[j] * bi + t[j] + c;
+            t[j] = (unsigned)x;
+            c = (unsigned)(x >> 32);
+        }
+        x = (unsigned long long)t[LIMBS] + c;
+        t[LIMBS] = (unsigned)x;
+        t[LIMBS + 1] = (unsigned)(x >> 32);
+        q = t[0] * m->n0;
+        x = (unsigned long long)q * m->n[0] + t[0];
+        c = (unsigned)(x >> 32);
+        for (j = 1; j < LIMBS; ++j) {
+            x = (unsigned long long)q * m->n[j] + t[j] + c;
+            t[j - 1] = (unsigned)x;
+            c = (unsigned)(x >> 32);
+        }
+        x = (unsigned long long)t[LIMBS] + c;
+        t[LIMBS - 1] = (unsigned)x;
+        t[LIMBS] = t[LIMBS + 1] + (unsigned)(x >> 32);
+    }
+    for (j = 0; j < LIMBS; ++j) {   /* less N when it is not below N */
+        const unsigned long long x = (unsigned long long)t[j] - m->n[j] - borrow;
+        r[j] = (unsigned)x;
+        borrow = (unsigned)(x >> 32) & 1;
+    }
+    keep = 0u - (unsigned)(t[LIMBS] < borrow);
+    for (j = 0; j < LIMBS; ++j)
+        r[j] = (r[j] & ~keep) | (t[j] & keep);
+}
+
+static void limbs_read(unsigned* r, const unsigned char* b)   /* SRP_BYTES, the highest byte first */
+{
+    unsigned i;
+    for (i = 0; i < LIMBS; ++i) {
+        const unsigned char* p = b + SRP_BYTES - 4 - 4 * i;
+        r[i] = (unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3];
+    }
+}
+
+/* x (SRP_BYTES) as x 2^3072 mod N */
+static int mont_from(unsigned* r, const unsigned char* x, const mbedtls_mpi* N)
+{
+    unsigned char b[SRP_BYTES];
+    mbedtls_mpi t;
+    int e;
+    mbedtls_mpi_init(&t);
+    e = mbedtls_mpi_read_binary(&t, x, SRP_BYTES);
+    if (!e)
+        e = mbedtls_mpi_shift_l(&t, 32 * LIMBS);
+    if (!e)
+        e = mbedtls_mpi_mod_mpi(&t, &t, N);
+    if (!e)
+        e = mbedtls_mpi_write_binary(&t, b, SRP_BYTES);
+    if (!e)
+        limbs_read(r, b);
+    mbedtls_mpi_free(&t);
+    return e;
+}
+
+static int modulus_make(struct modulus* m, mbedtls_mpi* N)
+{
+    unsigned char b[SRP_BYTES];
+    unsigned i, inv = 1;
+    if (mbedtls_mpi_read_string(N, 16, N_HEX) || mbedtls_mpi_write_binary(N, b, SRP_BYTES))
+        return -1;
+    limbs_read(m->n, b);
+    for (i = 0; i < 5; ++i)   /* 1/N mod 2^32: twice as many bits right each time */
+        inv *= 2 - m->n[0] * inv;
+    m->n0 = 0u - inv;
+    memset(b, 0, sizeof(b));
+    b[SRP_BYTES - 1] = 1;
+    return mont_from(m->one, b, N);
+}
+
+static void powers(unsigned t[16][LIMBS], const unsigned* x, const struct modulus* m)
+{
+    unsigned i;
+    memcpy(t[0], m->one, sizeof(m->one));
+    memcpy(t[1], x, sizeof(m->one));
+    for (i = 2; i < 16; ++i)
+        mont_mul(t[i], t[i - 1], x, m);
+}
+
+static unsigned four_bits(const unsigned char* b, unsigned i)   /* the i-th from the top */
+{
+    return i & 1 ? b[i / 2] & 15 : b[i / 2] >> 4;
+}
+
+/* after srp_start(): the tables of v^b */
+static void srp_fast(struct srp* s)
+{
+    static struct modulus m;   /* one thread at a time (srp_ahead) */
+    static unsigned t[16][LIMBS];
+    unsigned x[LIMBS], i, k;
+    mbedtls_mpi N;
+    s->fast = 0;
+    mbedtls_mpi_init(&N);
+    if (!modulus_make(&m, &N) && !mont_from(x, s->v, &N)) {
+        powers(t, x, &m);
+        memcpy(x, m.one, sizeof(x));
+        for (i = 0; i < 64; ++i) {
+            for (k = 0; i && k < 4; ++k)
+                mont_mul(x, x, x, &m);
+            mont_mul(x, x, t[four_bits(s->b, i)], &m);
+        }
+        powers(s->w[0], x, &m);
+        for (i = 0; i < 256; ++i)
+            mont_mul(x, x, x, &m);
+        powers(s->w[1], x, &m);
+        s->fast = 1;
+    }
+    mbedtls_mpi_free(&N);
+    mbedtls_platform_zeroize(t, sizeof(t));
+    mbedtls_platform_zeroize(x, sizeof(x));
+}
+
+/* S (SRP_BYTES) from A mod N, u (64 bytes) and the tables */
+static int srp_fast_secret(const struct srp* s, const unsigned char* a, const unsigned char* u, unsigned char* S)
+{
+    struct modulus m;
+    unsigned t[16][LIMBS], x[LIMBS], one[LIMBS], i, k;
+    mbedtls_mpi N;
+    int r = -1;
+    mbedtls_mpi_init(&N);
+    if (!modulus_make(&m, &N) && !mont_from(x, a, &N)) {
+        powers(t, x, &m);
+        memcpy(x, m.one, sizeof(x));
+        for (i = 0; i < 64; ++i) {
+            for (k = 0; i && k < 4; ++k)
+                mont_mul(x, x, x, &m);
+            mont_mul(x, x, t[four_bits(s->b, i)], &m);
+            mont_mul(x, x, s->w[1][four_bits(u, i)], &m);
+            mont_mul(x, x, s->w[0][four_bits(u + 32, i)], &m);
+        }
+        memset(one, 0, sizeof(one));
+        one[0] = 1;
+        mont_mul(x, x, one, &m);
+        for (i = 0; i < LIMBS; ++i) {
+            unsigned char* p = S + SRP_BYTES - 4 - 4 * i;
+            p[0] = (unsigned char)(x[i] >> 24);
+            p[1] = (unsigned char)(x[i] >> 16);
+            p[2] = (unsigned char)(x[i] >> 8);
+            p[3] = (unsigned char)x[i];
+        }
+        r = 0;
+    }
+    mbedtls_mpi_free(&N);
+    mbedtls_platform_zeroize(t, sizeof(t));
+    mbedtls_platform_zeroize(x, sizeof(x));
+    return r;
+}
+
 /* The next pairing's numbers made ahead: an iPhone pairs anew on every connection, and they took 0.65 s of the car's CPU
  * while it waited (valinet/nbt-aacp 653c147, GPL-3.0). */
 static struct srp g_ahead;
@@ -289,7 +461,10 @@ static pthread_mutex_t g_ahead_m = PTHREAD_MUTEX_INITIALIZER;
 
 static void* ahead_thread(void* arg)
 {
-    return srp_start(&g_ahead, "Pair-Setup", "3939") ? 0 : arg;
+    if (srp_start(&g_ahead, "Pair-Setup", "3939"))
+        return 0;
+    srp_fast(&g_ahead);
+    return arg;
 }
 
 void srp_ahead(void)
@@ -309,11 +484,12 @@ int srp_next(struct srp* s)
     pthread_mutex_unlock(&g_ahead_m);
     if (made)
         return 0;
+    s->fast = 0;
     return srp_start(s, "Pair-Setup", "3939");
 }
 
-int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigned char* M1, unsigned M1n,
-               unsigned char K[64], unsigned char M2[64])
+static int srp_check(struct srp* s, const unsigned char* A, unsigned An, const unsigned char* M1, unsigned M1n,
+                     unsigned char K[64], unsigned char M2[64], int fast)
 {
     mbedtls_mpi N, a, v, u, b, S, t;
     mbedtls_sha512_context c;
@@ -351,14 +527,23 @@ int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigne
     if (!r)
         r = mbedtls_mpi_read_binary(&b, s->b, sizeof(s->b));
     /* S = (A v^u)^b mod N */
-    if (!r)
-        r = mbedtls_mpi_exp_mod(&t, &v, &u, &N, 0);
-    if (!r)
-        r = mbedtls_mpi_mul_mpi(&t, &t, &a);
-    if (!r)
-        r = mbedtls_mpi_mod_mpi(&t, &t, &N);
-    if (!r)
-        r = mbedtls_mpi_exp_mod(&S, &t, &b, &N, 0);
+    if (fast) {
+        if (!r)
+            r = mbedtls_mpi_write_binary(&t, nb, SRP_BYTES);   /* A mod N */
+        if (!r)
+            r = srp_fast_secret(s, nb, h, sb);
+        if (!r)
+            r = mbedtls_mpi_read_binary(&S, sb, SRP_BYTES);
+    } else {
+        if (!r)
+            r = mbedtls_mpi_exp_mod(&t, &v, &u, &N, 0);
+        if (!r)
+            r = mbedtls_mpi_mul_mpi(&t, &t, &a);
+        if (!r)
+            r = mbedtls_mpi_mod_mpi(&t, &t, &N);
+        if (!r)
+            r = mbedtls_mpi_exp_mod(&S, &t, &b, &N, 0);
+    }
     sn = (unsigned)mbedtls_mpi_size(&S);
     if (!r)
         r = mbedtls_mpi_write_binary(&S, sb, sn);
@@ -414,4 +599,12 @@ int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigne
         sha512_end(&c, M2);
     }
     return 0;
+}
+
+int srp_verify(struct srp* s, const unsigned char* A, unsigned An, const unsigned char* M1, unsigned M1n,
+               unsigned char K[64], unsigned char M2[64])
+{
+    if (s->fast && !srp_check(s, A, An, M1, M1n, K, M2, 1))
+        return 0;
+    return srp_check(s, A, An, M1, M1n, K, M2, 0);
 }

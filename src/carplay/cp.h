@@ -91,6 +91,7 @@ int acp_open(void);
 int acp_cert(const unsigned char** cert, unsigned* n);
 void acp_cert_refused(void);   /* the iPhone refused the authentication: a kept certificate is not used again */
 int acp_sign(const unsigned char* challenge, unsigned clen, unsigned char* sig, unsigned* slen);
+int acp_pace(void);    /* one step of the search for the time the chip signs; 1 = more to go */
 int acp_major(void);   /* authentication protocol major version (2 = 2.0B/C: SHA-1 digests) */
 
 /* ---- cp_net_*.c: sockets on the iPhone link (lwIP) or the host's (tests) ---- */
@@ -164,7 +165,8 @@ int iap2_bt_start_retry(long long now, long long first_sent, long long last_sent
                         int airplay_up);
 /* local wireless: CarPlayStartSession held back since held_at (the iPhone's 4300) until the iPhone is on our Wi-Fi: 1 = send
  * it now. heard_at: when its address was first heard after held_at (0: not yet); lease_at: its DHCP lease (0: none) */
-int iap2_bt_start_now(long long now, long long held_at, long long heard_at, long long lease_at);
+int iap2_bt_start_now(long long now, long long held_at, long long heard_at, long long lease_at, int wait_ms);
+int iap2_bt_start_wait(int failed);
 
 /* ---- cp_airplay.c ---- */
 

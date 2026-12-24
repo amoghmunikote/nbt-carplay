@@ -996,6 +996,7 @@ static void pair_setup(struct session* s, const struct request* q, struct respon
         unsigned char M2[64];
         const int an = tlv_get(q->body, q->body_n, T_KEY, A, sizeof(A));
         const int pn = tlv_get(q->body, q->body_n, T_PROOF, proof, sizeof(proof));
+        const long long t0 = ms_now();
         if (!s->srp_ready || an <= 0 || pn != 64 ||
             srp_verify(&s->srp, A, (unsigned)an, proof, (unsigned)pn, s->K, M2)) {
             say("airplay: pair-setup M3: wrong proof (A %d bytes)", an);
@@ -1003,7 +1004,7 @@ static void pair_setup(struct session* s, const struct request* q, struct respon
             return;
         }
         s->have_K = 1;
-        say("airplay: pair-setup M3 -> M4");
+        say("airplay: pair-setup M3 -> M4 (SRP in %lld ms)", ms_now() - t0);
         tlv_byte(out, &at, T_STATE, 4);
         tlv_put(out, &at, T_PROOF, M2, 64);
     } else if (st[0] == 5) {   /* M5 -> M6: Ed25519 identities */

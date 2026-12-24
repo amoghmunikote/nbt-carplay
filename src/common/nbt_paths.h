@@ -11,6 +11,7 @@
 #define NBT_RAM_AUXSOURCE           "/fs/ram3/nbt-cp-auxsource"
 #define NBT_RAM_BT_MODE             "/fs/ram3/nbt-cp-bt-mode"
 #define NBT_RAM_BT_WAIT             "/fs/ram3/nbt-cp-bt-wait"
+#define NBT_RAM_BT_UP               "/fs/ram3/nbt-cp-bt-up"   /* nbt_knob has heard the car's Bluetooth unit */
 #define NBT_RAM_WIFI_HOLD           "/fs/ram3/nbt-cp-wifi-hold"   /* native_service -> nbt_wifi: no phone, the stick stays on */
 #define NBT_RAM_WIFI_SOCKET         "/fs/ram3/nbt-cp-native/wifi.sock"
 #define NBT_RAM_BT_LIST             "/fs/ram3/nbt-bt-list"   /* the car's device list, for cp_iap2.c */

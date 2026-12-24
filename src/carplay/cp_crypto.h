@@ -39,6 +39,8 @@ struct srp {
     unsigned char b[32];
     unsigned char v[384];
     char user[32];
+    int fast;                      /* the two tables below are there (srp_ahead) */
+    unsigned w[2][16][96];         /* powers 0 to 15 of v^b, and of that ^ 2^256 */
 };
 void srp_ahead(void);          /* makes the next pairing's numbers in a thread */
 int srp_next(struct srp* s);   /* those, or new ones; user "Pair-Setup", PIN 3939 */
