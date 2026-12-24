@@ -41,6 +41,16 @@ inline bool parkDisplayOpening(int macroApp, bool open)
     return open && macroApp == kParkDisplayApp;
 }
 
+// What to remember at the display's opening: 1 = our page was on screen, its close goes back there. Car 2026-12-24:
+// iDrive opens the display a second time in the same parking (1.6 s after the first), when it already covers our
+// page; taking that one's focus lost the return (two of three times). So while parking is on, only "yes" is taken.
+inline int parkSavedHold(int saved, bool holdFocused, bool parkingOn)
+{
+    if (holdFocused)
+        return 1;
+    return parkingOn ? saved : 0;
+}
+
 // our page got the focus while the parking assistant counts as on: over when the gear is not R (gear -1 = not known
 // yet) and it has been on for kPdcFocusMinMs
 inline bool pdcOverOnOurFocus(bool pdcOn, int gear, long long msSinceOn)

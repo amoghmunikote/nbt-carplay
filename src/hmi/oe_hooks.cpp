@@ -109,7 +109,7 @@ static void oeHookActivateMacroApplication(void* self,int macroApp,bool open){
     const bool inMacro=(curApp==10||curApp==11||curApp==12);
     if(open){
         if(!inMacro){
-            g_oeMacroSavedHold=entry.holdFocused()?1:0;
+            g_oeMacroSavedHold=parkSavedHold(g_oeMacroSavedHold,entry.holdFocused(),g_pdcActive);
             char msg[160];
             snprintf(msg,sizeof msg,"oe hook: activateMacroApplication(app=%d, open=1) curApp=%d holdFocused=%d",
                      macroApp,curApp,g_oeMacroSavedHold);
